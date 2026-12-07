@@ -13,6 +13,7 @@ HELP.md
 .env.*
 *.local.properties
 application-local.properties
+application.yml
 
 ### Logs ###
 *.log
