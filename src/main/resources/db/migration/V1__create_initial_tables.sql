@@ -15,8 +15,8 @@ CREATE TABLE charities (
 
 CREATE TABLE transactions (
   id bigserial PRIMARY KEY,
-  user_id REFERENCES users(id),
-  charity_id REFERENCES charities(id),
+  user_id BIGINT REFERENCES users(id),
+  charity_id BIGINT REFERENCES charities(id),
   points_amount INT,
   created_at TIMESTAMP
 );
