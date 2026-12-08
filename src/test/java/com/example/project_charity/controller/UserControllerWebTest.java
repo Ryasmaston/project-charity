@@ -2,9 +2,14 @@ package com.example.project_charity.controller;
 
 import com.example.project_charity.auth0.Auth0ManagementClient;
 import com.example.project_charity.config.SecurityConfig;
+import com.example.project_charity.model.Charity;
+import com.example.project_charity.model.Transaction;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
+import com.example.project_charity.service.CharityNotFoundException;
+import com.example.project_charity.service.InsufficientPointsException;
+import com.example.project_charity.service.TransactionService;
 import com.example.project_charity.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +34,7 @@ import java.util.Optional;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -83,6 +89,9 @@ class UserControllerWebTest {
 
     @MockitoBean
     private UserService userService;
+
+    @MockitoBean
+    private TransactionService transactionService;
 
     private final User alice = new User(1L, "auth0|alice", "alice", "alice@example.com", 1000);
 
@@ -183,6 +192,99 @@ class UserControllerWebTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"amount\": 250}"))
                 .andExpect(status().isNotFound());
+    }
+
+    private static final String DONATE_BODY = "{\"charityId\": 2, \"amount\": 300}";
+
+    @Test
+    void donateReturns201WithDonationSummary() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+        Charity charity = new Charity();
+        charity.setId(2L);
+        charity.setAuth0Id("auth0|charity");
+        charity.setName("Save the Owls");
+        charity.setPoints(300);
+        User aliceAfter = new User(1L, "auth0|alice", "alice", "alice@example.com", 700);
+        Transaction transaction = new Transaction(aliceAfter, charity, 300);
+        transaction.setId(10L);
+        when(transactionService.donate(1L, 2L, 300)).thenReturn(transaction);
+
+        mvc.perform(post("/api/users/me/donations").with(asAlice())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(DONATE_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.transactionId").value(10))
+                .andExpect(jsonPath("$.charityId").value(2))
+                .andExpect(jsonPath("$.charityName").value("Save the Owls"))
+                .andExpect(jsonPath("$.amount").value(300))
+                .andExpect(jsonPath("$.userPointsRemaining").value(700))
+                .andExpect(jsonPath("$.createdAt").exists())
+                .andExpect(jsonPath("$..auth0Id").doesNotExist());
+    }
+
+    @Test
+    void donateWithInvalidBodyReturns400() throws Exception {
+        for (String body : List.of(
+                "{\"charityId\": 2, \"amount\": 0}",
+                "{\"charityId\": 2, \"amount\": -5}",
+                "{\"charityId\": 2, \"amount\": 10001}",
+                "{\"charityId\": 2}",
+                "{\"amount\": 300}",
+                "{}")) {
+            mvc.perform(post("/api/users/me/donations").with(asAlice())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt());
+    }
+
+    @Test
+    void donateWithoutUserRoleReturns403() throws Exception {
+        mvc.perform(post("/api/users/me/donations")
+                        .with(oidcLogin()
+                                .idToken(t -> t.subject("auth0|alice"))
+                                .authorities(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_PENDING)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(DONATE_BODY))
+                .andExpect(status().isForbidden());
+
+        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt());
+    }
+
+    @Test
+    void donateWithoutLocalAccountReturns404() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.empty());
+
+        mvc.perform(post("/api/users/me/donations").with(asAlice())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(DONATE_BODY))
+                .andExpect(status().isNotFound());
+
+        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt());
+    }
+
+    @Test
+    void donateToUnknownCharityReturns404() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+        when(transactionService.donate(1L, 2L, 300)).thenThrow(new CharityNotFoundException("Charity not found: 2"));
+
+        mvc.perform(post("/api/users/me/donations").with(asAlice())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(DONATE_BODY))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void donateWithNotEnoughPointsReturns409() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+        when(transactionService.donate(1L, 2L, 300)).thenThrow(new InsufficientPointsException("Not enough points"));
+
+        mvc.perform(post("/api/users/me/donations").with(asAlice())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(DONATE_BODY))
+                .andExpect(status().isConflict());
     }
 
     @Test

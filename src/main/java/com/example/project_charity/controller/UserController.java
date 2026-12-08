@@ -1,8 +1,12 @@
 package com.example.project_charity.controller;
 
 import com.example.project_charity.auth0.Auth0ManagementClient;
+import com.example.project_charity.model.Transaction;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
+import com.example.project_charity.service.CharityNotFoundException;
+import com.example.project_charity.service.InsufficientPointsException;
+import com.example.project_charity.service.TransactionService;
 import com.example.project_charity.service.UserService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -22,9 +26,11 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.List;
 
 @RestController
@@ -34,11 +40,14 @@ public class UserController {
     private final UserRepository userRepository;
     private final Auth0ManagementClient auth0Client;
     private final UserService userService;
+    private final TransactionService transactionService;
 
-    public UserController(UserRepository userRepository, Auth0ManagementClient auth0Client, UserService userService) {
+    public UserController(UserRepository userRepository, Auth0ManagementClient auth0Client,
+                          UserService userService, TransactionService transactionService) {
         this.userRepository = userRepository;
         this.auth0Client = auth0Client;
         this.userService = userService;
+        this.transactionService = transactionService;
     }
 
     public record UpdateUserRequest(
@@ -47,6 +56,19 @@ public class UserController {
             String password) {}
 
     public record AddPointsRequest(@NotNull @Positive @Max(10_000) Integer amount) {}
+
+    public record DonateRequest(
+            @NotNull @Positive Long charityId,
+            @NotNull @Positive @Max(10_000) Integer amount) {}
+
+    // What a donation returns: no nested User/Charity, so no auth0Ids leak
+    public record DonationResponse(Long transactionId, Long charityId, String charityName,
+                                   int amount, int userPointsRemaining, Instant createdAt) {
+        static DonationResponse from(Transaction t) {
+            return new DonationResponse(t.getId(), t.getCharity().getId(), t.getCharity().getName(),
+                    t.getPointsAmount(), t.getUser().getPoints(), t.getCreatedAt());
+        }
+    }
 
     // READ (all)
     @GetMapping
@@ -74,6 +96,23 @@ public class UserController {
         User me = userRepository.findByAuth0Id(principal.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         return userService.addPoints(me.getId(), request.amount());
+    }
+
+    // DONATE: the logged-in user gives some of their points to a charity
+    @PostMapping("/me/donations")
+    @ResponseStatus(HttpStatus.CREATED)
+    public DonationResponse donate(@AuthenticationPrincipal OidcUser principal,
+                                   @Valid @RequestBody DonateRequest request) {
+        User me = userRepository.findByAuth0Id(principal.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        try {
+            Transaction transaction = transactionService.donate(me.getId(), request.charityId(), request.amount());
+            return DonationResponse.from(transaction);
+        } catch (CharityNotFoundException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Charity not found");
+        } catch (InsufficientPointsException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Not enough points");
+        }
     }
 
     // UPDATE: only the logged-in user's own account; only non-null fields are changed and
