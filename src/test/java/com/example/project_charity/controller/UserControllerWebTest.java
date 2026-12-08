@@ -5,6 +5,7 @@ import com.example.project_charity.config.SecurityConfig;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
+import com.example.project_charity.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -27,6 +28,7 @@ import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -79,6 +81,9 @@ class UserControllerWebTest {
     @MockitoBean
     private AccountRoleResolver roleResolver;
 
+    @MockitoBean
+    private UserService userService;
+
     private final User alice = new User(1L, "auth0|alice", "alice", "alice@example.com", 1000);
 
     // Logged in as alice, with the role the login gives a user account
@@ -130,6 +135,54 @@ class UserControllerWebTest {
         mvc.perform(get("/api/users/me").with(oidcLogin().idToken(t -> t.subject("auth0|alice"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("alice"));
+    }
+
+    @Test
+    void addPointsTopsUpOwnBalance() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+        when(userService.addPoints(1L, 250))
+                .thenReturn(new User(1L, "auth0|alice", "alice", "alice@example.com", 1250));
+
+        mvc.perform(post("/api/users/me/points").with(asAlice())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\": 250}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.points").value(1250));
+    }
+
+    @Test
+    void addPointsWithInvalidAmountReturns400() throws Exception {
+        for (String body : List.of("{\"amount\": 0}", "{\"amount\": -5}", "{}", "{\"amount\": 10001}")) {
+            mvc.perform(post("/api/users/me/points").with(asAlice())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+
+        verify(userService, never()).addPoints(any(), anyInt());
+    }
+
+    @Test
+    void addPointsWithoutUserRoleReturns403() throws Exception {
+        mvc.perform(post("/api/users/me/points")
+                        .with(oidcLogin()
+                                .idToken(t -> t.subject("auth0|alice"))
+                                .authorities(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_PENDING)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\": 250}"))
+                .andExpect(status().isForbidden());
+
+        verify(userService, never()).addPoints(any(), anyInt());
+    }
+
+    @Test
+    void addPointsWithoutLocalAccountReturns404() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.empty());
+
+        mvc.perform(post("/api/users/me/points").with(asAlice())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\": 250}"))
+                .andExpect(status().isNotFound());
     }
 
     @Test
