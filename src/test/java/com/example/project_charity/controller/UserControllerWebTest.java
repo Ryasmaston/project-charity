@@ -1,0 +1,184 @@
+package com.example.project_charity.controller;
+
+import com.example.project_charity.auth0.Auth0ManagementClient;
+import com.example.project_charity.config.SecurityConfig;
+import com.example.project_charity.model.User;
+import com.example.project_charity.repository.UserRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(UserController.class)
+@Import({SecurityConfig.class, UserControllerWebTest.TestOAuthConfig.class})
+@TestPropertySource(properties = {
+        "okta.oauth2.issuer=https://test.auth0.example/",
+        "okta.oauth2.client-id=test-client-id",
+        "okta.oauth2.client-secret=test-client-secret"
+})
+class UserControllerWebTest {
+
+    @TestConfiguration
+    static class TestOAuthConfig {
+        @Bean
+        ClientRegistrationRepository clientRegistrationRepository() {
+            return new InMemoryClientRegistrationRepository(ClientRegistration.withRegistrationId("okta")
+                    .clientId("test-client-id")
+                    .clientSecret("test-client-secret")
+                    .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                    .redirectUri("{baseUrl}/login/oauth2/code/{registrationId}")
+                    .scope("openid", "profile", "email")
+                    .authorizationUri("https://test.auth0.example/authorize")
+                    .tokenUri("https://test.auth0.example/oauth/token")
+                    .jwkSetUri("https://test.auth0.example/.well-known/jwks.json")
+                    .userNameAttributeName("sub")
+                    .build());
+        }
+    }
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private UserRepository userRepository;
+
+    @MockitoBean
+    private Auth0ManagementClient auth0Client;
+
+    private final User alice = new User(1L, "auth0|alice", "alice", "alice@example.com", 1000);
+
+    @Test
+    void unauthenticatedRequestRedirectsToLogin() throws Exception {
+        mvc.perform(get("/api/users"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", containsString("/oauth2/authorization/okta")));
+    }
+
+    @Test
+    void logoutRedirectsToAuth0Logout() throws Exception {
+        mvc.perform(post("/logout")
+                        .with(oidcLogin()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("https://test.auth0.example/v2/logout?client_id=test-client-id&returnTo=http://localhost"));
+    }
+
+    @Test
+    void getAllUsersReturnsJson() throws Exception {
+        when(userRepository.findAll()).thenReturn(List.of(alice));
+
+        mvc.perform(get("/api/users").with(oidcLogin()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].username").value("alice"))
+                .andExpect(jsonPath("$[0].email").value("alice@example.com"))
+                .andExpect(jsonPath("$[0].points").value(1000));
+    }
+
+    @Test
+    void getUnknownUserReturns404() throws Exception {
+        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+
+        mvc.perform(get("/api/users/99").with(oidcLogin()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void meReturnsLoggedInUser() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+
+        mvc.perform(get("/api/users/me").with(oidcLogin().idToken(t -> t.subject("auth0|alice"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value("alice"));
+    }
+
+    @Test
+    void afterLoginRedirectsToMe() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+
+        mvc.perform(get("/api/users/after-login").with(oidcLogin().idToken(t -> t.subject("auth0|alice"))))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/api/users/me"));
+    }
+
+    @Test
+    void patchUpdatesPoints() throws Exception {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        mvc.perform(patch("/api/users/1").with(oidcLogin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"points\": 5}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.points").value(5));
+    }
+
+    @Test
+    void patchWithInvalidEmailReturns400() throws Exception {
+        mvc.perform(patch("/api/users/1").with(oidcLogin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"not-an-email\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void patchWithTooLongUsernameReturns400() throws Exception {
+        mvc.perform(patch("/api/users/1").with(oidcLogin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\": \"" + "x".repeat(51) + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void patchWithTakenUsernameReturns409() throws Exception {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
+        when(userRepository.existsByUsername("bob")).thenReturn(true);
+
+        mvc.perform(patch("/api/users/1").with(oidcLogin())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\": \"bob\"}"))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void deleteReturns204() throws Exception {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
+
+        mvc.perform(delete("/api/users/1").with(oidcLogin()))
+                .andExpect(status().isNoContent());
+
+        verify(auth0Client).deleteUser("auth0|alice");
+        verify(userRepository).delete(alice);
+    }
+}
