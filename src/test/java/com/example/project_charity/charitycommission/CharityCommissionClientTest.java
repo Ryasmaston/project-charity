@@ -1,5 +1,12 @@
 package com.example.project_charity.charitycommission;
 
+import com.example.project_charity.charitycommission.CharityDetailsResponse.Classification;
+import com.example.project_charity.charitycommission.RegisterResponses.FinancialYearResponse;
+import com.example.project_charity.charitycommission.RegisterResponses.GoverningDocumentResponse;
+import com.example.project_charity.charitycommission.RegisterResponses.GovernanceResponse;
+import com.example.project_charity.charitycommission.RegisterResponses.OtherRegulatorResponse;
+import com.example.project_charity.charitycommission.RegisterResponses.PolicyResponse;
+import com.example.project_charity.charitycommission.RegisterResponses.RegulatoryReportResponse;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -87,6 +94,18 @@ class CharityCommissionClientTest {
         assertThat(details.website()).isEqualTo("www.oxfam.org.uk");
         assertThat(details.classifications()).hasSize(14)
                 .first().isEqualTo(new Classification("What", "105", "The Prevention Or Relief Of Poverty"));
+        assertThat(details.dateOfRegistration()).startsWith("1965-09-07");
+        assertThat(details.reportingStatus()).isEqualTo("Submission Received");
+        assertThat(details.insolvent()).isFalse();
+        assertThat(details.latestYearEnd()).startsWith("2025-03-31");
+        assertThat(details.latestIncome()).isEqualTo(339_366_903L);
+        assertThat(details.latestExpenditure()).isEqualTo(362_636_196L);
+        assertThat(details.countries()).hasSize(3)
+                .first().isEqualTo(new CharityDetailsResponse.Country("Afghanistan", "Asia"));
+        assertThat(details.otherNames()).containsExactly(new CharityDetailsResponse.OtherName("OXFAM GB", "W"));
+        assertThat(details.trustees()).isEmpty();
+        assertThat(details.regions()).isEmpty();
+        assertThat(details.localAuthorities()).isEmpty();
     }
 
     @Test
@@ -107,6 +126,65 @@ class CharityCommissionClientTest {
 
         assertThat(client.getOverview(202918).orElseThrow().activities())
                 .startsWith("Oxfam's objects are to prevent and relieve poverty");
+    }
+
+    @Test
+    void mapsOverviewPeopleAndPayBands() throws IOException {
+        replies.put("/register/api/charityoverview/202918/0", new Reply(200, fixture("charityoverview.json")));
+        replies.put("/register/api/charityoverview/1/0", new Reply(200,
+                "{\"exp_charitable_activities\": 300.0, \"band_60001_70000\": 50, \"band_over_500000\": null}"));
+
+        CharityOverviewResponse oxfam = client.getOverview(202918).orElseThrow();
+        assertThat(oxfam.employees()).isEqualTo(4084L);
+        assertThat(oxfam.volunteers()).isEqualTo(28920L);
+        assertThat(oxfam.trustees()).isEqualTo(10L);
+
+        CharityOverviewResponse other = client.getOverview(1).orElseThrow();
+        assertThat(other.spendingCharitableActivities()).isEqualTo(300L);
+        assertThat(other.otherFields()).containsEntry("band_60001_70000", 50);
+    }
+
+    @Test
+    void singleRecordEndpointsAcceptObjectOrOneItemList() {
+        replies.put("/register/api/charityoverview/1/0", new Reply(200, "{\"activities\": \"An object.\"}"));
+        replies.put("/register/api/charityoverview/2/0", new Reply(200, "[{\"activities\": \"In a list.\"}]"));
+        replies.put("/register/api/charityoverview/3/0", new Reply(200, "[]"));
+
+        assertThat(client.getOverview(1)).map(CharityOverviewResponse::activities).contains("An object.");
+        assertThat(client.getOverview(2)).map(CharityOverviewResponse::activities).contains("In a list.");
+        assertThat(client.getOverview(3)).isEmpty();
+        assertThat(client.getOverview(4)).isEmpty();
+    }
+
+    @Test
+    void listEndpointsAcceptListOrLoneObject() throws IOException {
+        replies.put("/register/api/charityfinancialhistory/202918/0",
+                new Reply(200, fixture("charityfinancialhistory.json")));
+        replies.put("/register/api/charitypolicyinformation/202918/0",
+                new Reply(200, "{\"policy_desc\": \"Safeguarding vulnerable beneficiaries\"}"));
+
+        assertThat(client.getFinancialHistory(202918)).hasSize(2)
+                .first().isEqualTo(new FinancialYearResponse("2025-03-31T00:00:00", 339_366_903L, 362_636_196L));
+        assertThat(client.getPolicies(202918))
+                .containsExactly(new PolicyResponse("Safeguarding vulnerable beneficiaries"));
+        assertThat(client.getRegulatoryReports(202918)).isEmpty();
+    }
+
+    @Test
+    void mapsGovernanceDocumentAndRegulators() {
+        replies.put("/register/api/charitygovernanceinformation/1/0", new Reply(200, "{\"gift_aid\": true, \"has_land\": false}"));
+        replies.put("/register/api/charitygoverningdocument/1/0",
+                new Reply(200, "{\"charitable_objects\": \"To relieve poverty.\", \"area_of_benefit\": \"Worldwide\"}"));
+        replies.put("/register/api/CharityOtherRegulators/1/0",
+                new Reply(200, "[{\"regulator_desc\": \"Ofsted\", \"regulator_web\": \"www.ofsted.gov.uk\"}]"));
+        replies.put("/register/api/charityregulatoryreport/1/0",
+                new Reply(200, "[{\"report_name\": \"Official warning\", \"report_location\": null, \"date_published\": \"2023-01-05T00:00:00\"}]"));
+
+        assertThat(client.getGovernance(1)).contains(new GovernanceResponse(true));
+        assertThat(client.getGoverningDocument(1)).contains(new GoverningDocumentResponse("To relieve poverty.", "Worldwide"));
+        assertThat(client.getOtherRegulators(1)).containsExactly(new OtherRegulatorResponse("Ofsted", "www.ofsted.gov.uk"));
+        assertThat(client.getRegulatoryReports(1))
+                .containsExactly(new RegulatoryReportResponse("Official warning", null, "2023-01-05T00:00:00"));
     }
 
     @Test
