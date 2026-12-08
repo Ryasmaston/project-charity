@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Project Charity</title>
+    <!-- Tailwind's browser build: fine for a demo page, swap for a proper build before production -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-stone-50 text-stone-800 antialiased">
+
+<header class="border-b border-stone-200 bg-white">
+    <div class="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+        <div class="flex items-center gap-3">
+            <span class="grid h-9 w-9 place-items-center rounded-lg bg-emerald-600 font-bold text-white">PC</span>
+            <div>
+                <h1 class="text-lg font-semibold leading-tight">Project Charity</h1>
+                <p class="text-xs text-stone-500">Route showcase</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-4">
+            <span id="whoami" class="text-sm text-stone-600">Loading…</span>
+            <form method="post" action="/logout">
+                <button class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:bg-stone-100">Log out</button>
+            </form>
+        </div>
+    </div>
+</header>
+
+<main class="mx-auto grid max-w-6xl gap-6 px-6 py-8 lg:grid-cols-3">
+
+    <!-- Left: the logged-in account -->
+    <section class="space-y-6 lg:col-span-2">
+
+        <!-- Shown when the login has no account yet (ROLE_PENDING) -->
+        <div id="pending-panel" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-6">
+            <h2 class="text-base font-semibold">Choose your account type</h2>
+            <p class="mt-1 text-sm text-stone-600">First login: pick what kind of account this is.
+                <code class="route">POST /api/account/type</code></p>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                <button id="choose-user" class="rounded-lg border border-stone-300 bg-white p-4 text-left hover:border-emerald-500">
+                    <span class="block font-medium">I'm a user</span>
+                    <span class="text-sm text-stone-500">Start with 1000 points to donate</span>
+                </button>
+                <form id="choose-charity" class="rounded-lg border border-stone-300 bg-white p-4">
+                    <span class="block font-medium">I'm a charity</span>
+                    <input name="name" required maxlength="50" placeholder="Charity name"
+                           class="mt-2 w-full rounded-md border border-stone-300 px-2 py-1.5 text-sm">
+                    <button class="mt-2 w-full rounded-md bg-emerald-600 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">
+                        Create charity
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Shown for user accounts (ROLE_USER) -->
+        <div id="user-panel" class="hidden space-y-6">
+            <div class="rounded-xl border border-stone-200 bg-white p-6">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <p class="text-xs uppercase tracking-wide text-stone-500">User account <code class="route">GET /api/users/me</code></p>
+                        <h2 id="user-name" class="mt-1 text-2xl font-semibold"></h2>
+                        <p id="user-email" class="text-sm text-stone-500"></p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs uppercase tracking-wide text-stone-500">Points</p>
+                        <p id="user-points" class="text-3xl font-semibold text-emerald-600 tabular-nums"></p>
+                    </div>
+                </div>
+                <form id="add-points" class="mt-6 flex gap-2">
+                    <input name="amount" type="number" min="1" max="10000" required placeholder="Amount (1–10,000)"
+                           class="w-48 rounded-md border border-stone-300 px-3 py-1.5 text-sm">
+                    <button class="rounded-md bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">Add points</button>
+                    <code class="route self-center">POST /api/users/me/points</code>
+                </form>
+            </div>
+
+            <form id="user-edit" class="rounded-xl border border-stone-200 bg-white p-6">
+                <h3 class="font-semibold">Edit profile <code class="route">PATCH /api/users/{id}</code></h3>
+                <p class="text-sm text-stone-500">Leave a field blank to keep it unchanged.</p>
+                <div class="mt-4 grid gap-3 sm:grid-cols-3">
+                    <input name="username" maxlength="50" placeholder="New username" class="rounded-md border border-stone-300 px-3 py-1.5 text-sm">
+                    <input name="email" type="email" maxlength="100" placeholder="New email" class="rounded-md border border-stone-300 px-3 py-1.5 text-sm">
+                    <input name="password" type="password" placeholder="New password" class="rounded-md border border-stone-300 px-3 py-1.5 text-sm">
+                </div>
+                <div class="mt-4 flex justify-between">
+                    <button class="rounded-md bg-stone-800 px-4 py-1.5 text-sm font-medium text-white hover:bg-stone-700">Save changes</button>
+                    <button type="button" id="user-delete" class="rounded-md border border-red-300 px-4 py-1.5 text-sm text-red-700 hover:bg-red-50">
+                        Delete account <code class="text-xs">DELETE /api/users/{id}</code>
+                    </button>
+                </div>
+            </form>
+
+            <div class="rounded-xl border border-dashed border-stone-300 p-6 text-sm text-stone-500">
+                <span class="font-medium text-stone-700">Donating</span>: <code>TransactionService.donate</code> exists,
+                but no route calls it yet. Once there is one, a "Donate" button can go on each charity in the list.
+            </div>
+        </div>
+
+        <!-- Shown for charity accounts (ROLE_CHARITY) -->
+        <div id="charity-panel" class="hidden space-y-6">
+            <div class="rounded-xl border border-stone-200 bg-white p-6">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <p class="text-xs uppercase tracking-wide text-stone-500">Charity account <code class="route">GET /api/charities/me</code></p>
+                        <h2 id="charity-name" class="mt-1 text-2xl font-semibold"></h2>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs uppercase tracking-wide text-stone-500">Points received</p>
+                        <p id="charity-points" class="text-3xl font-semibold text-emerald-600 tabular-nums"></p>
+                    </div>
+                </div>
+            </div>
+
+            <form id="charity-edit" class="rounded-xl border border-stone-200 bg-white p-6">
+                <h3 class="font-semibold">Edit charity <code class="route">PATCH /api/charities/{id}</code></h3>
+                <input name="name" required maxlength="50" placeholder="New name"
+                       class="mt-4 w-full rounded-md border border-stone-300 px-3 py-1.5 text-sm sm:w-80">
+                <div class="mt-4 flex justify-between">
+                    <button class="rounded-md bg-stone-800 px-4 py-1.5 text-sm font-medium text-white hover:bg-stone-700">Save name</button>
+                    <button type="button" id="charity-delete" class="rounded-md border border-red-300 px-4 py-1.5 text-sm text-red-700 hover:bg-red-50">
+                        Delete charity <code class="text-xs">DELETE /api/charities/{id}</code>
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Browse: visible to every logged-in account -->
+        <div class="grid gap-6 sm:grid-cols-2">
+            <div class="rounded-xl border border-stone-200 bg-white p-6">
+                <div class="flex items-baseline justify-between">
+                    <h3 class="font-semibold">Charities</h3>
+                    <a href="/charities" class="text-xs text-emerald-700 hover:underline">Server page →</a>
+                </div>
+                <p class="text-xs text-stone-500"><code class="route">GET /api/charities</code> · click one for <code class="route">GET /api/charities/{id}</code></p>
+                <ul id="charity-list" class="mt-4 divide-y divide-stone-100"></ul>
+            </div>
+            <div class="rounded-xl border border-stone-200 bg-white p-6">
+                <h3 class="font-semibold">Users</h3>
+                <p class="text-xs text-stone-500"><code class="route">GET /api/users</code> · click one for <code class="route">GET /api/users/{id}</code></p>
+                <ul id="user-list" class="mt-4 divide-y divide-stone-100"></ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- Right: every request the page makes, with its status -->
+    <aside class="rounded-xl border border-stone-200 bg-stone-900 p-4 text-stone-100 lg:sticky lg:top-6 lg:self-start">
+        <div class="flex items-center justify-between">
+            <h3 class="text-sm font-semibold">Request log</h3>
+            <button id="clear-log" class="text-xs text-stone-400 hover:text-white">Clear</button>
+        </div>
+        <ol id="log" class="mt-3 max-h-[70vh] space-y-2 overflow-y-auto font-mono text-xs"></ol>
+    </aside>
+</main>
+
+<div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 hidden -translate-x-1/2 rounded-lg px-4 py-2 text-sm text-white shadow-lg"></div>
+
+<style type="text/tailwindcss">
+    .route { @apply rounded bg-stone-100 px-1.5 py-0.5 font-mono text-[11px] text-stone-600; }
+</style>
+
+<script>
+    const $ = (id) => document.getElementById(id);
+    let me = null; // { type: 'USER' | 'CHARITY' | 'PENDING', data }
+
+    // ---- API helper: every call is shown in the request log ----
+    async function api(method, url, body) {
+        const res = await fetch(url, {
+            method,
+            headers: body ? { 'Content-Type': 'application/json' } : {},
+            body: body ? JSON.stringify(body) : undefined,
+            redirect: 'manual', // a redirect here means the session has expired
+        });
+        if (res.type === 'opaqueredirect') {
+            logRequest(method, url, 302, 'Session expired: reload to log in again');
+            throw { status: 302 };
+        }
+        const text = await res.text();
+        let data = null;
+        try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+        logRequest(method, url, res.status, data);
+        if (!res.ok) throw { status: res.status, data };
+        return data;
+    }
+
+    function logRequest(method, url, status, data) {
+        const li = document.createElement('li');
+        li.className = 'rounded-md bg-stone-800 p-2';
+        const colour = status < 300 ? 'text-emerald-400' : status < 500 ? 'text-amber-400' : 'text-red-400';
+        const head = document.createElement('div');
+        head.className = 'flex justify-between gap-2';
+        const left = document.createElement('span');
+        left.textContent = `${method} ${url}`;
+        const right = document.createElement('span');
+        right.className = colour;
+        right.textContent = status;
+        head.append(left, right);
+        li.append(head);
+        if (data != null && data !== '') {
+            const pre = document.createElement('pre');
+            pre.className = 'mt-1 max-h-32 overflow-auto whitespace-pre-wrap text-stone-400';
+            pre.textContent = typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+            li.append(pre);
+        }
+        $('log').prepend(li);
+    }
+
+    function toast(message, ok = true) {
+        const t = $('toast');
+        t.textContent = message;
+        t.className = t.className.replace(/bg-\S+/g, '') + (ok ? ' bg-emerald-600' : ' bg-red-600');
+        t.classList.remove('hidden');
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => t.classList.add('hidden'), 2500);
+    }
+
+    const errorText = (e) => ({
+        400: 'That input was rejected (400)',
+        403: "You're not allowed to do that (403)",
+        404: 'Not found (404)',
+        409: 'Already taken or already exists (409)',
+    })[e.status] || `Something went wrong (${e.status})`;
+
+    // ---- Work out which account type this login has ----
+    async function loadMe() {
+        try {
+            me = { type: 'USER', data: await api('GET', '/api/users/me') };
+        } catch (e) {
+            if (e.status !== 404) return;
+            try {
+                me = { type: 'CHARITY', data: await api('GET', '/api/charities/me') };
+            } catch (e2) {
+                if (e2.status !== 404) return;
+                me = { type: 'PENDING', data: null };
+            }
+        }
+        render();
+    }
+
+    function render() {
+        $('pending-panel').classList.toggle('hidden', me.type !== 'PENDING');
+        $('user-panel').classList.toggle('hidden', me.type !== 'USER');
+        $('charity-panel').classList.toggle('hidden', me.type !== 'CHARITY');
+
+        if (me.type === 'USER') {
+            $('whoami').textContent = `${me.data.username} · user`;
+            $('user-name').textContent = me.data.username;
+            $('user-email').textContent = me.data.email;
+            $('user-points').textContent = (me.data.points ?? 0).toLocaleString();
+        } else if (me.type === 'CHARITY') {
+            $('whoami').textContent = `${me.data.name} · charity`;
+            $('charity-name').textContent = me.data.name;
+            $('charity-points').textContent = (me.data.points ?? 0).toLocaleString();
+        } else {
+            $('whoami').textContent = 'New login · no account yet';
+        }
+    }
+
+    // ---- Browse lists ----
+    function renderList(el, items, label, url) {
+        el.replaceChildren();
+        if (!items.length) {
+            const li = document.createElement('li');
+            li.className = 'py-2 text-sm text-stone-400';
+            li.textContent = 'None yet';
+            el.append(li);
+            return;
+        }
+        for (const item of items) {
+            const li = document.createElement('li');
+            const btn = document.createElement('button');
+            btn.className = 'flex w-full justify-between py-2 text-left text-sm hover:text-emerald-700';
+            const name = document.createElement('span');
+            name.textContent = label(item);
+            const pts = document.createElement('span');
+            pts.className = 'tabular-nums text-stone-500';
+            pts.textContent = `${(item.points ?? 0).toLocaleString()} pts`;
+            btn.append(name, pts);
+            btn.onclick = () => api('GET', url(item)).catch(() => {});
+            li.append(btn);
+            el.append(li);
+        }
+    }
+
+    async function loadLists() {
+        try {
+            renderList($('charity-list'), await api('GET', '/api/charities'), c => c.name, c => `/api/charities/${c.id}`);
+        } catch {}
+        try {
+            renderList($('user-list'), await api('GET', '/api/users'), u => u.username, u => `/api/users/${u.id}`);
+        } catch {}
+    }
+
+    async function refresh() {
+        await loadMe();
+        await loadLists();
+    }
+
+    // ---- Choose account type ----
+    async function chooseType(body) {
+        try {
+            await api('POST', '/api/account/type', body);
+            toast('Account created');
+            await refresh();
+        } catch (e) { toast(errorText(e), false); }
+    }
+    $('choose-user').onclick = () => chooseType({ type: 'USER' });
+    $('choose-charity').onsubmit = (ev) => {
+        ev.preventDefault();
+        chooseType({ type: 'CHARITY', name: ev.target.name.value });
+    };
+
+    // ---- User actions ----
+    $('add-points').onsubmit = async (ev) => {
+        ev.preventDefault();
+        try {
+            await api('POST', '/api/users/me/points', { amount: Number(ev.target.amount.value) });
+            ev.target.reset();
+            toast('Points added');
+            await refresh();
+        } catch (e) { toast(errorText(e), false); }
+    };
+
+    $('user-edit').onsubmit = async (ev) => {
+        ev.preventDefault();
+        const body = {};
+        for (const field of ['username', 'email', 'password']) {
+            const value = ev.target[field].value.trim();
+            if (value) body[field] = value;
+        }
+        if (!Object.keys(body).length) return toast('Nothing to change', false);
+        try {
+            await api('PATCH', `/api/users/${me.data.id}`, body);
+            ev.target.reset();
+            toast('Profile updated');
+            await refresh();
+        } catch (e) { toast(errorText(e), false); }
+    };
+
+    $('user-delete').onclick = async () => {
+        if (!confirm('Delete your user account? This also removes it from Auth0.')) return;
+        try {
+            await api('DELETE', `/api/users/${me.data.id}`);
+            document.querySelector('form[action="/logout"]').submit();
+        } catch (e) { toast(errorText(e), false); }
+    };
+
+    // ---- Charity actions ----
+    $('charity-edit').onsubmit = async (ev) => {
+        ev.preventDefault();
+        try {
+            await api('PATCH', `/api/charities/${me.data.id}`, { name: ev.target.name.value.trim() });
+            ev.target.reset();
+            toast('Charity updated');
+            await refresh();
+        } catch (e) { toast(errorText(e), false); }
+    };
+
+    $('charity-delete').onclick = async () => {
+        if (!confirm('Delete your charity?')) return;
+        try {
+            await api('DELETE', `/api/charities/${me.data.id}`);
+            document.querySelector('form[action="/logout"]').submit();
+        } catch (e) { toast(errorText(e), false); }
+    };
+
+    $('clear-log').onclick = () => $('log').replaceChildren();
+
+    refresh();
+</script>
+</body>
+</html>
