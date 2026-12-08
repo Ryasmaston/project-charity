@@ -70,6 +70,15 @@ public class UserController {
         }
     }
 
+    // One line of donation history: no nested User/Charity, so no auth0Ids leak
+    public record DonationSummary(Long transactionId, Long charityId, String charityName,
+                                  int amount, Instant createdAt) {
+        static DonationSummary from(Transaction t) {
+            return new DonationSummary(t.getId(), t.getCharity().getId(), t.getCharity().getName(),
+                    t.getPointsAmount(), t.getCreatedAt());
+        }
+    }
+
     // READ (all)
     @GetMapping
     public List<User> getAllUsers() {
@@ -96,6 +105,14 @@ public class UserController {
         User me = userRepository.findByAuth0Id(principal.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         return userService.addPoints(me.getId(), request.amount());
+    }
+
+    // READ the logged-in user's donations, newest first
+    @GetMapping("/me/donations")
+    public List<DonationSummary> getMyDonations(@AuthenticationPrincipal OidcUser principal) {
+        User me = userRepository.findByAuth0Id(principal.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        return transactionService.donationsBy(me.getId()).stream().map(DonationSummary::from).toList();
     }
 
     // DONATE: the logged-in user gives some of their points to a charity
