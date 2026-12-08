@@ -17,6 +17,6 @@ public class CharitiesPageController {
     @GetMapping("/charities")
     public String listCharities(Model model) {
         model.addAttribute("charities", charityRepository.findAll());
-        return "charities/index";
+        return "charities/charities";
     }
 }
