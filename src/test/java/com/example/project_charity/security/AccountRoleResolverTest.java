@@ -1,6 +1,8 @@
 package com.example.project_charity.security;
 
+import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.User;
+import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,6 +21,9 @@ class AccountRoleResolverTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private CharityRepository charityRepository;
+
     @InjectMocks
     private AccountRoleResolver resolver;
 
@@ -30,8 +35,17 @@ class AccountRoleResolverTest {
     }
 
     @Test
+    void existingCharityGetsCharityRole() {
+        when(userRepository.findByAuth0Id("auth0|oxfam")).thenReturn(Optional.empty());
+        when(charityRepository.findByAuth0Id("auth0|oxfam"))
+                .thenReturn(Optional.of(new Charity("auth0|oxfam", "Oxfam", 0)));
+        assertThat(resolver.roleFor("auth0|oxfam").getAuthority()).isEqualTo(AccountRoleResolver.ROLE_CHARITY);
+    }
+
+    @Test
     void unknownLoginIsPending() {
         when(userRepository.findByAuth0Id("auth0|new")).thenReturn(Optional.empty());
+        when(charityRepository.findByAuth0Id("auth0|new")).thenReturn(Optional.empty());
         assertThat(resolver.roleFor("auth0|new").getAuthority()).isEqualTo(AccountRoleResolver.ROLE_PENDING);
     }
 }
