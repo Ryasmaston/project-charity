@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.servlet.view.RedirectView;
 
 import java.util.List;
 
@@ -38,8 +37,7 @@ public class UserController {
     public record UpdateUserRequest(
             @Size(max = 50) String username,
             @Email @Size(max = 100) String email,
-            String password,
-            Integer points) {}
+            String password) {}
 
     // READ (all)
     @GetMapping
@@ -53,24 +51,6 @@ public class UserController {
         return findOr404(id);
     }
 
-    // CREATE: Auth0 handles sign-up/login, then redirects here (see SecurityConfig).
-    // Creates the local user on first login, keyed by the Auth0 user id ("sub").
-    @GetMapping("/after-login")
-    @Transactional
-    public RedirectView afterLogin(@AuthenticationPrincipal OidcUser principal) {
-        String auth0Id = principal.getSubject();
-        String email = principal.getEmail();
-
-        if (userRepository.findByAuth0Id(auth0Id).isEmpty()) {
-            // Link a pre-existing local row with the same email, otherwise create a new one
-            User user = userRepository.findByEmail(email)
-                    .orElseGet(() -> new User(null, uniqueUsername(principal), email, 1000));
-            user.setAuth0Id(auth0Id);
-            userRepository.save(user);
-        }
-        return new RedirectView("/api/users/me");
-    }
-
     // READ (logged-in user)
     @GetMapping("/me")
     public User getMe(@AuthenticationPrincipal OidcUser principal) {
@@ -78,11 +58,13 @@ public class UserController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
-    // UPDATE: only non-null fields are changed; identity fields are synced to Auth0
+    // UPDATE: only the logged-in user's own account; only non-null fields are changed and
+    // identity fields are synced to Auth0. Points aren't editable here: they change through transactions.
     @PatchMapping("/{id}")
     @Transactional
-    public User updateUser(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request) {
-        User user = findOr404(id);
+    public User updateUser(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request,
+                           @AuthenticationPrincipal OidcUser principal) {
+        User user = findOwnedOr403(id, principal);
 
         if (request.username() != null && !request.username().equals(user.getUsername())) {
             if (userRepository.existsByUsername(request.username())) {
@@ -108,18 +90,14 @@ public class UserController {
             auth0Client.updatePassword(user.getAuth0Id(), request.password());
         }
 
-        if (request.points() != null) {
-            user.setPoints(request.points());
-        }
-
         return userRepository.save(user);
     }
 
-    // DELETE: remove from Auth0, then locally
+    // DELETE: only the logged-in user's own account; remove from Auth0, then locally
     @DeleteMapping("/{id}")
     @Transactional
-    public ResponseEntity<Void> deleteUser(@PathVariable Long id) {
-        User user = findOr404(id);
+    public ResponseEntity<Void> deleteUser(@PathVariable Long id, @AuthenticationPrincipal OidcUser principal) {
+        User user = findOwnedOr403(id, principal);
         if (user.getAuth0Id() != null) {
             auth0Client.deleteUser(user.getAuth0Id());
         }
@@ -127,17 +105,13 @@ public class UserController {
         return ResponseEntity.noContent().build();
     }
 
-    // Base the username on Auth0's nickname (or the email prefix), adding a number if it's taken
-    private String uniqueUsername(OidcUser principal) {
-        String base = principal.getNickName() != null ? principal.getNickName()
-                : principal.getEmail().split("@")[0];
-        base = base.length() > 45 ? base.substring(0, 45) : base;
-        String candidate = base;
-        int suffix = 1;
-        while (userRepository.existsByUsername(candidate)) {
-            candidate = base + suffix++;
+    // Users can only change their own account
+    private User findOwnedOr403(Long id, OidcUser principal) {
+        User user = findOr404(id);
+        if (!principal.getSubject().equals(user.getAuth0Id())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only change your own account");
         }
-        return candidate;
+        return user;
     }
 
     private User findOr404(Long id) {

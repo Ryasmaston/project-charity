@@ -4,6 +4,7 @@ import com.example.project_charity.auth0.Auth0ManagementClient;
 import com.example.project_charity.config.SecurityConfig;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
+import com.example.project_charity.security.AccountRoleResolver;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -11,6 +12,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
@@ -18,6 +20,7 @@ import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.OidcLoginRequestPostProcessor;
 
 import java.util.List;
 import java.util.Optional;
@@ -73,7 +76,17 @@ class UserControllerWebTest {
     @MockitoBean
     private Auth0ManagementClient auth0Client;
 
+    @MockitoBean
+    private AccountRoleResolver roleResolver;
+
     private final User alice = new User(1L, "auth0|alice", "alice", "alice@example.com", 1000);
+
+    // Logged in as alice, with the role the login gives a user account
+    private static OidcLoginRequestPostProcessor asAlice() {
+        return oidcLogin()
+                .idToken(t -> t.subject("auth0|alice"))
+                .authorities(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_USER));
+    }
 
     @Test
     void unauthenticatedRequestRedirectsToLogin() throws Exception {
@@ -120,29 +133,58 @@ class UserControllerWebTest {
     }
 
     @Test
-    void afterLoginRedirectsToMe() throws Exception {
-        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
-
-        mvc.perform(get("/api/users/after-login").with(oidcLogin().idToken(t -> t.subject("auth0|alice"))))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/api/users/me"));
-    }
-
-    @Test
-    void patchUpdatesPoints() throws Exception {
+    void patchUpdatesOwnUsername() throws Exception {
         when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        mvc.perform(patch("/api/users/1").with(oidcLogin())
+        mvc.perform(patch("/api/users/1").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"points\": 5}"))
+                        .content("{\"username\": \"alicia\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.points").value(5));
+                .andExpect(jsonPath("$.username").value("alicia"));
+    }
+
+    @Test
+    void patchIgnoresPoints() throws Exception {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        mvc.perform(patch("/api/users/1").with(asAlice())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"points\": 999999}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.points").value(1000));
+    }
+
+    @Test
+    void patchAnotherUsersAccountReturns403() throws Exception {
+        User bob = new User(2L, "auth0|bob", "bob", "bob@example.com", 50);
+        when(userRepository.findById(2L)).thenReturn(Optional.of(bob));
+
+        mvc.perform(patch("/api/users/2").with(asAlice())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\": \"hacked\"}"))
+                .andExpect(status().isForbidden());
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void patchWithoutUserRoleReturns403() throws Exception {
+        mvc.perform(patch("/api/users/1")
+                        .with(oidcLogin()
+                                .idToken(t -> t.subject("auth0|alice"))
+                                .authorities(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_PENDING)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\": \"alicia\"}"))
+                .andExpect(status().isForbidden());
+
+        verify(userRepository, never()).findById(any());
     }
 
     @Test
     void patchWithInvalidEmailReturns400() throws Exception {
-        mvc.perform(patch("/api/users/1").with(oidcLogin())
+        mvc.perform(patch("/api/users/1").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\": \"not-an-email\"}"))
                 .andExpect(status().isBadRequest());
@@ -152,7 +194,7 @@ class UserControllerWebTest {
 
     @Test
     void patchWithTooLongUsernameReturns400() throws Exception {
-        mvc.perform(patch("/api/users/1").with(oidcLogin())
+        mvc.perform(patch("/api/users/1").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\": \"" + "x".repeat(51) + "\"}"))
                 .andExpect(status().isBadRequest());
@@ -165,7 +207,7 @@ class UserControllerWebTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
         when(userRepository.existsByUsername("bob")).thenReturn(true);
 
-        mvc.perform(patch("/api/users/1").with(oidcLogin())
+        mvc.perform(patch("/api/users/1").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"username\": \"bob\"}"))
                 .andExpect(status().isConflict());
@@ -175,10 +217,22 @@ class UserControllerWebTest {
     void deleteReturns204() throws Exception {
         when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
 
-        mvc.perform(delete("/api/users/1").with(oidcLogin()))
+        mvc.perform(delete("/api/users/1").with(asAlice()))
                 .andExpect(status().isNoContent());
 
         verify(auth0Client).deleteUser("auth0|alice");
         verify(userRepository).delete(alice);
+    }
+
+    @Test
+    void deleteAnotherUsersAccountReturns403() throws Exception {
+        User bob = new User(2L, "auth0|bob", "bob", "bob@example.com", 50);
+        when(userRepository.findById(2L)).thenReturn(Optional.of(bob));
+
+        mvc.perform(delete("/api/users/2").with(asAlice()))
+                .andExpect(status().isForbidden());
+
+        verify(auth0Client, never()).deleteUser(any());
+        verify(userRepository, never()).delete(any());
     }
 }
