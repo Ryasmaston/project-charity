@@ -7,6 +7,8 @@ import jakarta.validation.constraints.Size;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,7 +34,7 @@ public class CharitiesController {
     public record UpdateCharityRequest(
             @Size(min = 1, max = 50) String name) {}
 
-    // CREATE: not yet. Waiting on Auth0 management (next ticket)
+    // CREATE lives in AccountController: first login chooses USER or CHARITY.
 
     // READ (all)
     @GetMapping
@@ -46,12 +48,20 @@ public class CharitiesController {
         return findOr404(id);
     }
 
-    // UPDATE: only non-null fields are changed.
+    // READ (logged-in charity)
+    @GetMapping("/me")
+    public Charity getMe(@AuthenticationPrincipal OidcUser principal) {
+        return charityRepository.findByAuth0Id(principal.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Charity not found"));
+    }
+
+    // UPDATE: only the logged-in charity's own account; only non-null fields are changed.
     // Points aren't editable here: they change through transactions.
     @PatchMapping("/{id}")
     @Transactional
-    public Charity updateCharity(@PathVariable Long id, @Valid @RequestBody UpdateCharityRequest request) {
-        Charity charity = findOr404(id);
+    public Charity updateCharity(@PathVariable Long id, @Valid @RequestBody UpdateCharityRequest request,
+                                 @AuthenticationPrincipal OidcUser principal) {
+        Charity charity = findOwnedOr403(id, principal);
 
         if (request.name() != null && !request.name().equals(charity.getName())) {
             if (charityRepository.existsByName(request.name())) {
@@ -63,10 +73,10 @@ public class CharitiesController {
         return charityRepository.save(charity);
     }
 
-    // DELETE: refused if the charity already has transactions, so donation history isn't lost
+    // DELETE: only the logged-in charity's own account; refused if the charity already has transactions, so donation history isn't lost
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteCharity(@PathVariable Long id) {
-        Charity charity = findOr404(id);
+    public ResponseEntity<Void> deleteCharity(@PathVariable Long id, @AuthenticationPrincipal OidcUser principal) {
+        Charity charity = findOwnedOr403(id, principal);
         try {
             charityRepository.delete(charity);
         } catch (DataIntegrityViolationException e) {
@@ -74,6 +84,15 @@ public class CharitiesController {
                     "Charity has transactions and can't be deleted");
         }
         return ResponseEntity.noContent().build();
+    }
+
+    // Charities can only change their own account
+    private Charity findOwnedOr403(Long id, OidcUser principal) {
+        Charity charity = findOr404(id);
+        if (!principal.getSubject().equals(charity.getAuth0Id())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only change your own charity");
+        }
+        return charity;
     }
 
     private Charity findOr404(Long id) {

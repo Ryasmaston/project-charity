@@ -1,12 +1,15 @@
 package com.example.project_charity.controller;
 
+import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.User;
+import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -42,26 +45,26 @@ public class AccountController {
 
     public enum AccountType { USER, CHARITY }
 
-    public record ChooseTypeRequest(@NotNull AccountType type) {}
+    // name is required for CHARITY (the charity's public name); USER takes its username from Auth0
+    public record ChooseTypeRequest(@NotNull AccountType type, @Size(max = 50) String name) {}
 
     private final UserRepository userRepository;
+    private final CharityRepository charityRepository;
     private final AccountRoleResolver roleResolver;
     private final SecurityContextRepository securityContextRepository = new DelegatingSecurityContextRepository(
             new RequestAttributeSecurityContextRepository(), new HttpSessionSecurityContextRepository());
 
-    public AccountController(UserRepository userRepository, AccountRoleResolver roleResolver) {
+    public AccountController(UserRepository userRepository, CharityRepository charityRepository,
+                             AccountRoleResolver roleResolver) {
         this.userRepository = userRepository;
+        this.charityRepository = charityRepository;
         this.roleResolver = roleResolver;
     }
 
-    // Send the person to their account, or to choose an account type on first login
+    // Send everyone to the home page; it works out the account type (user, charity or none yet)
     @GetMapping("/after-login")
-    public RedirectView afterLogin(@AuthenticationPrincipal OidcUser principal) {
-        if (userRepository.findByAuth0Id(principal.getSubject()).isPresent()) {
-            return new RedirectView("/api/users/me");
-        }
-        // TODO (charity): if CharityRepository has this auth0Id, redirect to /api/charities/me
-        return new RedirectView("/api/account/choose-type");
+    public RedirectView afterLogin() {
+        return new RedirectView("/");
     }
 
     @GetMapping("/choose-type")
@@ -77,14 +80,14 @@ public class AccountController {
                                             HttpServletRequest httpRequest,
                                             HttpServletResponse httpResponse) {
         String auth0Id = principal.getSubject();
-        if (userRepository.findByAuth0Id(auth0Id).isPresent()) {
+        if (userRepository.findByAuth0Id(auth0Id).isPresent() || charityRepository.findByAuth0Id(auth0Id).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Account already exists");
         }
-        // TODO (charity): also 409 if CharityRepository has this auth0Id
 
         if (request.type() == AccountType.CHARITY) {
-            // TODO (charity): create the Charity row here and return it with Location /api/charities/me
-            throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED, "Charity accounts are not available yet");
+            Charity saved = createCharity(auth0Id, request.name());
+            refreshRole(auth0Id, httpRequest, httpResponse);
+            return ResponseEntity.created(URI.create("/api/charities/me")).body(saved);
         }
 
         // Link a pre-existing local row with the same email, otherwise create a new one
@@ -98,6 +101,18 @@ public class AccountController {
 
         refreshRole(auth0Id, httpRequest, httpResponse);
         return ResponseEntity.created(URI.create("/api/users/me")).body(saved);
+    }
+
+    // Charities start with 0 points: they receive points from users' transactions
+    private Charity createCharity(String auth0Id, String name) {
+        if (name == null || name.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A charity needs a name");
+        }
+        String trimmed = name.trim();
+        if (charityRepository.existsByName(trimmed)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Charity name already taken");
+        }
+        return charityRepository.save(new Charity(auth0Id, trimmed, 0));
     }
 
     // Roles are worked out at login, so swap ROLE_PENDING for the new role in the current session
