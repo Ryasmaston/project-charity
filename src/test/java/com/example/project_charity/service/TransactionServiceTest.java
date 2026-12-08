@@ -13,6 +13,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -154,5 +155,13 @@ class TransactionServiceTest {
         transactionService.donate(1L, 2L, 30);
 
         assertThat(charity.getPoints()).isEqualTo(30);
+    }
+
+    @Test
+    void donationsByReturnsUsersTransactionsFromRepository() {
+        Transaction transaction = new Transaction(user, charity, 30);
+        when(transactionRepository.findByUserIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(transaction));
+
+        assertThat(transactionService.donationsBy(1L)).containsExactly(transaction);
     }
 }

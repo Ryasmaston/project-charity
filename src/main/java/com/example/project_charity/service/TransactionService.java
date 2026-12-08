@@ -10,6 +10,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Service
 @RequiredArgsConstructor   // Lombok: constructor injection for the final fields
 public class TransactionService {
@@ -41,5 +43,10 @@ public class TransactionService {
         else {
             throw new InsufficientPointsException("Not enough points");
         }
+    }
+
+    // A user's donations, newest first
+    public List<Transaction> donationsBy(Long userId) {
+        return transactionRepository.findByUserIdOrderByCreatedAtDesc(userId);
     }
 }

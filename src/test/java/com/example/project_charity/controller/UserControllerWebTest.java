@@ -194,6 +194,33 @@ class UserControllerWebTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void myDonationsReturnsSummariesWithoutAuth0Ids() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+        Charity charity = new Charity("auth0|charity", "Save the Owls", 300);
+        charity.setId(2L);
+        Transaction transaction = new Transaction(alice, charity, 300);
+        transaction.setId(10L);
+        when(transactionService.donationsBy(1L)).thenReturn(List.of(transaction));
+
+        mvc.perform(get("/api/users/me/donations").with(asAlice()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].transactionId").value(10))
+                .andExpect(jsonPath("$[0].charityId").value(2))
+                .andExpect(jsonPath("$[0].charityName").value("Save the Owls"))
+                .andExpect(jsonPath("$[0].amount").value(300))
+                .andExpect(jsonPath("$[0].createdAt").exists())
+                .andExpect(jsonPath("$..auth0Id").doesNotExist());
+    }
+
+    @Test
+    void myDonationsWithoutLocalAccountReturns404() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.empty());
+
+        mvc.perform(get("/api/users/me/donations").with(asAlice()))
+                .andExpect(status().isNotFound());
+    }
+
     private static final String DONATE_BODY = "{\"charityId\": 2, \"amount\": 300}";
 
     @Test

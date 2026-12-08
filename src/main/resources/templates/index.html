@@ -98,12 +98,11 @@
         <div id="charity-grid" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
     </section>
 
-    <!-- Recent activity (placeholder until transactions have a route) -->
+    <!-- Recent activity: a user's own donations (charities see a placeholder for now) -->
     <section id="activity-section" class="hidden">
         <h2 id="activity-title" class="text-xl font-semibold">Your recent donations</h2>
-        <div class="mt-4 rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
-            Nothing here yet. Donations will show up here once they're live.
-        </div>
+        <ul id="activity-list" class="mt-4 hidden divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white"></ul>
+        <div id="activity-empty" class="mt-4 rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500"></div>
     </section>
 </main>
 
@@ -145,9 +144,10 @@
         t._timer = setTimeout(() => t.classList.add('hidden'), 2500);
     }
 
-    const errorText = (e) => ({
+    const errorText = (e, conflict = 'That name is already taken') => ({
         400: 'Please check what you entered',
-        409: 'That name is already taken',
+        404: 'That charity no longer exists',
+        409: conflict,
     })[e.status] || 'Something went wrong, please try again';
 
     // Work out whether this login is a user, a charity, or hasn't chosen yet
@@ -197,15 +197,65 @@
             card.append(initial, name, raised);
 
             if (me.type === 'USER') {
-                const donate = document.createElement('button');
-                donate.disabled = true;
-                donate.title = 'Coming soon';
-                donate.className = 'mt-4 rounded-md border border-stone-200 py-2 text-sm text-stone-400';
-                donate.textContent = 'Donate · coming soon';
-                card.append(donate);
+                card.append(donateForm(charity));
             }
             grid.append(card);
         }
+    }
+
+    function donateForm(charity) {
+        const form = document.createElement('form');
+        form.className = 'mt-4 flex gap-2';
+
+        const amount = document.createElement('input');
+        amount.name = 'amount';
+        amount.type = 'number';
+        amount.min = '1';
+        amount.max = '10000';
+        amount.required = true;
+        amount.placeholder = 'Points';
+        amount.className = 'w-full min-w-0 rounded-md border border-stone-300 px-3 py-2 text-sm';
+
+        const button = document.createElement('button');
+        button.className = 'rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700';
+        button.textContent = 'Donate';
+
+        form.append(amount, button);
+        form.onsubmit = async (ev) => {
+            ev.preventDefault();
+            button.disabled = true;
+            try {
+                await api('POST', '/api/users/me/donations', { charityId: charity.id, amount: Number(amount.value) });
+                toast(`Donated ${fmt(Number(amount.value))} points to ${charity.name}`);
+                await render();
+            } catch (e) {
+                toast(errorText(e, 'Not enough points'), false);
+                button.disabled = false;
+            }
+        };
+        return form;
+    }
+
+    function renderActivity(donations) {
+        const list = $('activity-list');
+        list.replaceChildren();
+        for (const d of donations.slice(0, 10)) {
+            const row = document.createElement('li');
+            row.className = 'flex items-center justify-between px-5 py-3 text-sm';
+
+            const what = document.createElement('span');
+            what.textContent = d.charityName;
+
+            const detail = document.createElement('span');
+            detail.className = 'text-stone-500 tabular-nums';
+            detail.textContent = `${fmt(d.amount)} pts · ${new Date(d.createdAt).toLocaleDateString()}`;
+
+            row.append(what, detail);
+            list.append(row);
+        }
+        show('activity-list', donations.length > 0);
+        show('activity-empty', donations.length === 0);
+        $('activity-empty').textContent = 'No donations yet. Pick a charity above to get started.';
     }
 
     async function render() {
@@ -223,10 +273,14 @@
             $('user-points').textContent = fmt(me.data.points);
             $('nav-points').textContent = `${fmt(me.data.points)} pts`;
             $('activity-title').textContent = 'Your recent donations';
+            renderActivity(await api('GET', '/api/users/me/donations'));
         } else if (me.type === 'CHARITY') {
             $('charity-name').textContent = me.data.name;
             $('charity-points').textContent = fmt(me.data.points);
             $('activity-title').textContent = 'Recent donations received';
+            show('activity-list', false);
+            show('activity-empty');
+            $('activity-empty').textContent = "Nothing here yet. Donations you receive will show up here soon.";
         }
 
         if (me.type !== 'PENDING') {
