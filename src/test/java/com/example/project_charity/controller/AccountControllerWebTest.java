@@ -1,7 +1,9 @@
 package com.example.project_charity.controller;
 
 import com.example.project_charity.config.SecurityConfig;
+import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.User;
+import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import org.junit.jupiter.api.Test;
@@ -49,26 +51,18 @@ class AccountControllerWebTest {
     private UserRepository userRepository;
 
     @MockitoBean
+    private CharityRepository charityRepository;
+
+    @MockitoBean
     private AccountRoleResolver roleResolver;
 
     private final User alice = new User(1L, "auth0|alice", "alice", "alice@example.com", 1000);
 
     @Test
-    void afterLoginRedirectsExistingUserToMe() throws Exception {
-        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
-
-        mvc.perform(get("/api/account/after-login").with(oidcLogin().idToken(t -> t.subject("auth0|alice"))))
+    void afterLoginRedirectsToHomePage() throws Exception {
+        mvc.perform(get("/api/account/after-login").with(oidcLogin()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/api/users/me"));
-    }
-
-    @Test
-    void afterLoginRedirectsNewLoginToChooseType() throws Exception {
-        when(userRepository.findByAuth0Id("auth0|new")).thenReturn(Optional.empty());
-
-        mvc.perform(get("/api/account/after-login").with(oidcLogin().idToken(t -> t.subject("auth0|new"))))
-                .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/api/account/choose-type"));
+                .andExpect(redirectedUrl("/"));
     }
 
     @Test
@@ -107,14 +101,40 @@ class AccountControllerWebTest {
     }
 
     @Test
-    void choosingCharityReturns501ForNow() throws Exception {
-        when(userRepository.findByAuth0Id("auth0|new")).thenReturn(Optional.empty());
+    void choosingCharityCreatesCharityAndSwapsPendingRoleForCharityRole() throws Exception {
+        when(charityRepository.save(any(Charity.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(roleResolver.roleFor("auth0|oxfam")).thenReturn(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_CHARITY));
+        MockHttpSession session = new MockHttpSession();
 
-        mvc.perform(post("/api/account/type")
-                        .with(oidcLogin().idToken(t -> t.subject("auth0|new")))
+        mvc.perform(post("/api/account/type").session(session)
+                        .with(oidcLogin()
+                                .idToken(t -> t.subject("auth0|oxfam"))
+                                .authorities(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_PENDING)))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\": \"CHARITY\"}"))
-                .andExpect(status().isNotImplemented());
+                        .content("{\"type\": \"CHARITY\", \"name\": \"Oxfam\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/charities/me"))
+                .andExpect(jsonPath("$.name").value("Oxfam"))
+                .andExpect(jsonPath("$.points").value(0));
+
+        SecurityContext saved = (SecurityContext) session.getAttribute(
+                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
+        assertThat(saved.getAuthentication().getAuthorities())
+                .extracting(GrantedAuthority::getAuthority)
+                .contains(AccountRoleResolver.ROLE_CHARITY)
+                .doesNotContain(AccountRoleResolver.ROLE_PENDING);
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void choosingCharityWithTooLongNameReturns400() throws Exception {
+        mvc.perform(post("/api/account/type")
+                        .with(oidcLogin().idToken(t -> t.subject("auth0|oxfam")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\": \"CHARITY\", \"name\": \"" + "x".repeat(51) + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(charityRepository, never()).save(any());
     }
 
     @Test
