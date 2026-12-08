@@ -4,6 +4,7 @@ import com.example.project_charity.auth0.Auth0ManagementClient;
 import com.example.project_charity.controller.UserController.UpdateUserRequest;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
+import com.example.project_charity.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,6 +43,9 @@ class UserControllerTest {
     @Mock
     private Auth0ManagementClient auth0Client;
 
+    @Mock
+    private UserService userService;
+
     @InjectMocks
     private UserController controller;
 
@@ -71,6 +75,28 @@ class UserControllerTest {
 
     private void stubSaveReturnsArgument() {
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+    }
+
+    @Test
+    void addPointsTopsUpTheLoggedInUser() {
+        User toppedUp = new User(1L, "auth0|alice", "alice", "alice@example.com", 1250);
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+        when(userService.addPoints(1L, 250)).thenReturn(toppedUp);
+
+        User result = controller.addPoints(ALICE_LOGIN, new UserController.AddPointsRequest(250));
+
+        assertThat(result.getPoints()).isEqualTo(1250);
+        verify(userService).addPoints(1L, 250);
+    }
+
+    @Test
+    void addPointsWithoutLocalAccountReturns404() {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> controller.addPoints(ALICE_LOGIN, new UserController.AddPointsRequest(250)))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        verifyNoInteractions(userService);
     }
 
     @Test

@@ -3,8 +3,12 @@ package com.example.project_charity.controller;
 import com.example.project_charity.auth0.Auth0ManagementClient;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
+import com.example.project_charity.service.UserService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +19,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,16 +33,20 @@ public class UserController {
 
     private final UserRepository userRepository;
     private final Auth0ManagementClient auth0Client;
+    private final UserService userService;
 
-    public UserController(UserRepository userRepository, Auth0ManagementClient auth0Client) {
+    public UserController(UserRepository userRepository, Auth0ManagementClient auth0Client, UserService userService) {
         this.userRepository = userRepository;
         this.auth0Client = auth0Client;
+        this.userService = userService;
     }
 
     public record UpdateUserRequest(
             @Size(max = 50) String username,
             @Email @Size(max = 100) String email,
             String password) {}
+
+    public record AddPointsRequest(@NotNull @Positive @Max(10_000) Integer amount) {}
 
     // READ (all)
     @GetMapping
@@ -56,6 +65,15 @@ public class UserController {
     public User getMe(@AuthenticationPrincipal OidcUser principal) {
         return userRepository.findByAuth0Id(principal.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+    }
+
+    // PURCHASE (for now just adds points): always the logged-in user's own account
+    @PostMapping("/me/points")
+    public User addPoints(@AuthenticationPrincipal OidcUser principal,
+                          @Valid @RequestBody AddPointsRequest request) {
+        User me = userRepository.findByAuth0Id(principal.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        return userService.addPoints(me.getId(), request.amount());
     }
 
     // UPDATE: only the logged-in user's own account; only non-null fields are changed and
