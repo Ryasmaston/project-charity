@@ -1,22 +1,27 @@
 package com.example.project_charity.config;
 
-import jakarta.servlet.ServletException;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
+import com.example.project_charity.security.AccountRoleResolver;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
+import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.logout.LogoutHandler;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.io.IOException;
+import java.util.HashSet;
+import java.util.Set;
 
-import static org.springframework.security.config.Customizer.withDefaults;
+import static com.example.project_charity.security.AccountRoleResolver.ROLE_USER;
 
 @Configuration
 @EnableWebSecurity
@@ -28,25 +33,38 @@ public class SecurityConfig {
     private String clientId;
 
     @Bean
-    public SecurityFilterChain configure(HttpSecurity http) throws Exception {
+    public SecurityFilterChain configure(HttpSecurity http,
+                                         OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/images/**", "/error").permitAll()
+                        // Only user accounts can change or delete users (ownership is checked in UserController)
+                        .requestMatchers(HttpMethod.PATCH, "/api/users/**").hasAuthority(ROLE_USER)
+                        .requestMatchers(HttpMethod.DELETE, "/api/users/**").hasAuthority(ROLE_USER)
+                        // TODO (charity): PATCH/DELETE /api/charities/** -> hasAuthority(ROLE_CHARITY)
                         .anyRequest().authenticated()
                 )
                 .oauth2Login(oauth2 -> oauth2
-                        .successHandler(new AuthenticationSuccessHandler() {
-                            @Override
-                            public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response, Authentication authentication) throws IOException, ServletException {
-                                response.sendRedirect("/api/users/after-login");
-                            }
-                        })
+                        .userInfoEndpoint(userInfo -> userInfo.oidcUserService(oidcUserService))
+                        .successHandler((request, response, authentication) ->
+                                response.sendRedirect("/api/account/after-login"))
                 )
-
                 .logout(logout -> logout
                         .addLogoutHandler(logoutHandler()));
         return http.build();
+    }
+
+    // Adds the account-type role (ROLE_USER / ROLE_PENDING / later ROLE_CHARITY) at login
+    @Bean
+    public OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService(AccountRoleResolver roleResolver) {
+        OidcUserService delegate = new OidcUserService();
+        return request -> {
+            OidcUser oidcUser = delegate.loadUser(request);
+            Set<GrantedAuthority> authorities = new HashSet<>(oidcUser.getAuthorities());
+            authorities.add(roleResolver.roleFor(oidcUser.getSubject()));
+            return new DefaultOidcUser(authorities, oidcUser.getIdToken(), oidcUser.getUserInfo(), "sub");
+        };
     }
 
     private LogoutHandler logoutHandler() {
