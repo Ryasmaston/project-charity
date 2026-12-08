@@ -39,7 +39,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/images/**", "/error").permitAll()
-                        // Only user accounts can change or delete users (ownership is checked in UserController)
+                        // Only user accounts can change, top up or delete users (ownership is checked in UserController)
+                        .requestMatchers(HttpMethod.POST, "/api/users/**").hasAuthority(ROLE_USER)
                         .requestMatchers(HttpMethod.PATCH, "/api/users/**").hasAuthority(ROLE_USER)
                         .requestMatchers(HttpMethod.DELETE, "/api/users/**").hasAuthority(ROLE_USER)
                         // TODO (charity): PATCH/DELETE /api/charities/** -> hasAuthority(ROLE_CHARITY)
