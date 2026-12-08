@@ -1,7 +1,7 @@
 package com.example.project_charity.service;
 
 import com.example.project_charity.charitycommission.CharityDetailsResponse;
-import com.example.project_charity.charitycommission.Classification;
+import com.example.project_charity.charitycommission.CharityDetailsResponse.Classification;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -17,8 +17,9 @@ class ClassicCharityPolicyTest {
         List<Classification> classifications = Arrays.stream(whatCodes)
                 .map(code -> new Classification("What", code, "desc " + code))
                 .toList();
-        return new CharityDetailsResponse(1L, name, status, null, null, null, null, null, null, null,
-                null, null, null, classifications);
+        return CharityDetailsResponse.builder()
+                .registeredNumber(1L).name(name).registrationStatus(status).classifications(classifications)
+                .build();
     }
 
     @Test

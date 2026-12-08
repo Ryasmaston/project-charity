@@ -1,7 +1,7 @@
 package com.example.project_charity.service;
 
 import com.example.project_charity.charitycommission.CharityDetailsResponse;
-import com.example.project_charity.charitycommission.Classification;
+import com.example.project_charity.charitycommission.CharityDetailsResponse.Classification;
 import org.springframework.stereotype.Component;
 
 import java.util.Set;
