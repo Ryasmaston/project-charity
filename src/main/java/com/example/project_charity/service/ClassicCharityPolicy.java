@@ -25,6 +25,8 @@ public class ClassicCharityPolicy {
 
     private static final Pattern SCHOOL_NAME =
             Pattern.compile("\\b(school|college|academy|prep|preparatory)\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TRUST_OR_FOUNDATION_NAME =
+            Pattern.compile("\\b(trust|foundation)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern UNIVERSITY_OR_HEALTH_NAME =
             Pattern.compile("\\b(university|nhs|hospital|hospitals|health board)\\b", Pattern.CASE_INSENSITIVE);
 
@@ -35,8 +37,8 @@ public class ClassicCharityPolicy {
 
     /**
      * Status, private-school, religious and university/NHS checks: everything that needs only the
-     * main details. Grant-making trusts are excluded separately in CharityProfileService, from the
-     * API's checkprimarygrants answer, so that extra call is only made for charities that pass here.
+     * main details. Grant-making trusts are checked separately (see {@link #isGrantMakingTrust}),
+     * because that needs an extra API call.
      */
     public boolean passesDetailChecks(CharityDetailsResponse details) {
         String name = details.name() == null ? "" : details.name();
@@ -51,5 +53,18 @@ public class ClassicCharityPolicy {
         boolean universityOrHealth = UNIVERSITY_OR_HEALTH_NAME.matcher(name).find();
 
         return registered && !privateSchool && !mainlyReligious && !universityOrHealth;
+    }
+
+    /** Only a name with "Trust" or "Foundation" can make a charity a grant-making trust; others skip the grants call. */
+    public boolean mightBeGrantMakingTrust(CharityDetailsResponse details) {
+        return details.name() != null && TRUST_OR_FOUNDATION_NAME.matcher(details.name()).find();
+    }
+
+    /**
+     * Grant-making trusts and foundations are excluded, but big grant-funding charities such as
+     * Cancer Research UK are kept: the name must say Trust or Foundation as well.
+     */
+    public boolean isGrantMakingTrust(CharityDetailsResponse details, boolean primarilyGrantMaking) {
+        return primarilyGrantMaking && mightBeGrantMakingTrust(details);
     }
 }

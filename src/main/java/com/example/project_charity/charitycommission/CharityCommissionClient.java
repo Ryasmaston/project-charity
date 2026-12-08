@@ -1,14 +1,21 @@
 package com.example.project_charity.charitycommission;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.client.BufferingClientHttpRequestFactory;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -21,6 +28,8 @@ import java.util.function.Supplier;
 @Component
 public class CharityCommissionClient {
 
+    private static final Logger log = LoggerFactory.getLogger(CharityCommissionClient.class);
+
     static final String KEY_HEADER = "Ocp-Apim-Subscription-Key";
     private static final int MAIN_CHARITY = 0;
 
@@ -32,6 +41,12 @@ public class CharityCommissionClient {
         this.restClient = RestClient.builder()
                 .baseUrl(baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl)
                 .defaultHeader(KEY_HEADER, apiKey)
+                .requestFactory(new BufferingClientHttpRequestFactory(new SimpleClientHttpRequestFactory()))
+                .requestInterceptor((request, body, execution) -> {
+                    ClientHttpResponse response = execution.execute(request, body);
+                    logResponse(request.getURI().getPath(), response);
+                    return response;
+                })
                 .build();
     }
 
@@ -44,12 +59,13 @@ public class CharityCommissionClient {
                 .filter(d -> d.name() != null);
     }
 
-    @Cacheable("charityContact")
-    public Optional<CharityContactResponse> getContactInformation(long registeredNumber) {
+    /** Summary of the charity's latest annual return, including its activities text. */
+    @Cacheable("charityOverview")
+    public Optional<CharityOverviewResponse> getOverview(long registeredNumber) {
         return lookup(() -> restClient.get()
-                .uri("/charitycontactinformation/{number}/{suffix}", registeredNumber, MAIN_CHARITY)
+                .uri("/charityoverview/{number}/{suffix}", registeredNumber, MAIN_CHARITY)
                 .retrieve()
-                .body(CharityContactResponse.class));
+                .body(CharityOverviewResponse.class));
     }
 
     /** True when the Commission records the charity's primary purpose as grant making. */
@@ -72,6 +88,14 @@ public class CharityCommissionClient {
                 .orElse(List.of());
     }
 
+    /** At DEBUG, logs each raw API response (path, status, body). Never logs the subscription key. */
+    private static void logResponse(String path, ClientHttpResponse response) throws IOException {
+        if (log.isDebugEnabled()) {
+            String body = new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8);
+            log.debug("Charity Commission {} -> {}: {}", path, response.getStatusCode().value(), body);
+        }
+    }
+
     private static <T> Optional<T> lookup(Supplier<T> call) {
         try {
             return Optional.ofNullable(call.get());
@@ -82,7 +106,7 @@ public class CharityCommissionClient {
         }
     }
 
-    /** checkprimarygrants may answer with a bare boolean or an object holding one; accept either. */
+    /** checkprimarygrants answers {"primary_purpose_grant_making": true|false}; a bare boolean is accepted too. */
     private static boolean firstBoolean(JsonNode node) {
         if (node.isBoolean()) {
             return node.booleanValue();

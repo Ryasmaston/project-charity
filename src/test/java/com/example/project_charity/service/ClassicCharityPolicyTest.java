@@ -17,7 +17,8 @@ class ClassicCharityPolicyTest {
         List<Classification> classifications = Arrays.stream(whatCodes)
                 .map(code -> new Classification("What", code, "desc " + code))
                 .toList();
-        return new CharityDetailsResponse(1L, name, status, null, null, classifications);
+        return new CharityDetailsResponse(1L, name, status, null, null, null, null, null, null, null,
+                null, null, null, classifications);
     }
 
     @Test
@@ -62,5 +63,20 @@ class ClassicCharityPolicyTest {
         assertThat(policy.passesDetailChecks(charity("Royal Free Hospital Charity", "R", "103"))).isFalse();
         assertThat(policy.passesDetailChecks(charity("Leeds NHS Trust Charitable Fund", "R", "103"))).isFalse();
         assertThat(policy.passesDetailChecks(charity("University of Somewhere", "R", "102"))).isFalse();
+    }
+
+    @Test
+    void excludesOnlyGrantMakersNamedTrustOrFoundation() {
+        assertThat(policy.isGrantMakingTrust(charity("The Smith Family Trust", "R", "105"), true)).isTrue();
+        assertThat(policy.isGrantMakingTrust(charity("Jones Foundation", "R", "105"), true)).isTrue();
+        assertThat(policy.isGrantMakingTrust(charity("Cancer Research UK", "R", "103"), true)).isFalse();
+        assertThat(policy.isGrantMakingTrust(charity("National Trust", "R", "112"), false)).isFalse();
+    }
+
+    @Test
+    void onlyTrustAndFoundationNamesNeedTheGrantsCheck() {
+        assertThat(policy.mightBeGrantMakingTrust(charity("Canal & River Trust", "R", "112"))).isTrue();
+        assertThat(policy.mightBeGrantMakingTrust(charity("Trustworthy Pets", "R", "111"))).isFalse();
+        assertThat(policy.mightBeGrantMakingTrust(charity("OXFAM", "R", "105"))).isFalse();
     }
 }

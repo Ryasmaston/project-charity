@@ -80,8 +80,12 @@ class CharityCommissionClientTest {
         assertThat(details.registeredNumber()).isEqualTo(202918L);
         assertThat(details.name()).isEqualTo("OXFAM");
         assertThat(details.registrationStatus()).isEqualTo("R");
-        assertThat(details.activities()).startsWith("Working with others");
-        assertThat(details.classifications()).hasSize(4)
+        assertThat(details.addressLine2()).isEqualTo("2600 John Smith Drive");
+        assertThat(details.postcode()).isEqualTo("OX4 2JY");
+        assertThat(details.phone()).isEqualTo("08703332444");
+        assertThat(details.email()).isEqualTo("heretohelp@oxfam.org.uk");
+        assertThat(details.website()).isEqualTo("www.oxfam.org.uk");
+        assertThat(details.classifications()).hasSize(14)
                 .first().isEqualTo(new Classification("What", "105", "The Prevention Or Relief Of Poverty"));
     }
 
@@ -98,23 +102,17 @@ class CharityCommissionClientTest {
     }
 
     @Test
-    void mapsContactInformation() throws IOException {
-        replies.put("/register/api/charitycontactinformation/202918/0",
-                new Reply(200, fixture("charitycontactinformation.json")));
+    void mapsOverviewActivities() throws IOException {
+        replies.put("/register/api/charityoverview/202918/0", new Reply(200, fixture("charityoverview.json")));
 
-        CharityContactResponse contact = client.getContactInformation(202918).orElseThrow();
-
-        assertThat(contact.addressLine1()).isEqualTo("Oxfam House");
-        assertThat(contact.postcode()).isEqualTo("OX4 2JY");
-        assertThat(contact.phone()).isEqualTo("0300 200 1300");
-        assertThat(contact.email()).isEqualTo("enquiries@oxfam.org.uk");
-        assertThat(contact.website()).isEqualTo("www.oxfam.org.uk");
+        assertThat(client.getOverview(202918).orElseThrow().activities())
+                .startsWith("Oxfam's objects are to prevent and relieve poverty");
     }
 
     @Test
-    void readsPrimaryGrantsAsBareBooleanOrObject() {
+    void readsPrimaryGrantsAsBareBooleanOrObject() throws IOException {
         replies.put("/register/api/checkprimarygrants/1/0", new Reply(200, "true"));
-        replies.put("/register/api/checkprimarygrants/2/0", new Reply(200, "{\"is_primary_grant_maker\": true}"));
+        replies.put("/register/api/checkprimarygrants/2/0", new Reply(200, fixture("checkprimarygrants.json")));
         replies.put("/register/api/checkprimarygrants/3/0", new Reply(200, "false"));
 
         assertThat(client.isPrimarilyGrantMaking(1)).isTrue();

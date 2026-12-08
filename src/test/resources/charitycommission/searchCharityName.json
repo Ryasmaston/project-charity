@@ -1,5 +1,29 @@
 [
-  {"reg_charity_number": 202918, "group_subsid_suffix": 0, "charity_name": "OXFAM", "reg_status": "R"},
-  {"reg_charity_number": 202918, "group_subsid_suffix": 1, "charity_name": "OXFAM SUBSIDIARY", "reg_status": "R"},
-  {"reg_charity_number": 111111, "group_subsid_suffix": 0, "charity_name": "OLD OXFAM SHOP", "reg_status": "RM"}
+  {
+    "organisation_number": 202918,
+    "reg_charity_number": 202918,
+    "group_subsid_suffix": 0,
+    "charity_name": "OXFAM",
+    "reg_status": "R",
+    "date_of_registration": "1965-09-07T00:00:00",
+    "date_of_removal": null
+  },
+  {
+    "organisation_number": 277444,
+    "reg_charity_number": 277444,
+    "group_subsid_suffix": 0,
+    "charity_name": "OXFAM (INDIA) TRUST",
+    "reg_status": "RM",
+    "date_of_registration": "1979-03-06T00:00:00",
+    "date_of_removal": "2019-02-01T00:00:00"
+  },
+  {
+    "organisation_number": 4014325,
+    "reg_charity_number": 1108700,
+    "group_subsid_suffix": 0,
+    "charity_name": "OXFAM INTERNATIONAL TSUNAMI FUND",
+    "reg_status": "RM",
+    "date_of_registration": "2005-03-23T00:00:00",
+    "date_of_removal": "2009-10-06T00:00:00"
+  }
 ]

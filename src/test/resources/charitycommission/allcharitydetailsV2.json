@@ -1,15 +1,135 @@
 {
-  "organisation_number": 1234,
+  "organisation_number": 202918,
   "reg_charity_number": 202918,
   "group_subsid_suffix": 0,
   "charity_name": "OXFAM",
   "charity_type": "Charitable company",
+  "insolvent": false,
+  "in_administration": false,
+  "prev_excepted_ind": false,
+  "cif_cdf_ind": null,
+  "cio_dissolution_ind": false,
+  "interim_manager_ind": false,
+  "date_of_interim_manager_appt": null,
   "reg_status": "R",
-  "charity_activities": "Working with others to overcome poverty.",
+  "date_of_registration": "1965-09-07T00:00:00",
+  "date_of_removal": null,
+  "latest_acc_fin_year_start_date": "2024-04-01T00:00:00",
+  "latest_acc_fin_year_end_date": "2025-03-31T00:00:00",
+  "latest_income": 339366903.0,
+  "latest_expenditure": 362636196.0,
+  "address_line_one": "Oxfam",
+  "address_line_two": "2600 John Smith Drive",
+  "address_line_three": "Oxford Business Park South",
+  "address_line_four": "Oxford",
+  "address_line_five": null,
+  "address_post_code": "OX4 2JY",
+  "phone": "08703332444",
+  "email": "heretohelp@oxfam.org.uk",
+  "web": "www.oxfam.org.uk",
+  "charity_co_reg_number": "612172",
+  "reporting_status": "Submission Received",
+  "removal_reason": null,
+  "cio_ind": false,
+  "last_modified_time": "2025-12-18T11:20:58.037",
+  "trustee_names": [],
   "who_what_where": [
-    {"classification_code": "105", "classification_type": "What", "classification_desc": "The Prevention Or Relief Of Poverty"},
-    {"classification_code": "106", "classification_type": "What", "classification_desc": "Overseas Aid/famine Relief"},
-    {"classification_code": "207", "classification_type": "Who", "classification_desc": "The General Public/mankind"},
-    {"classification_code": "302", "classification_type": "How", "classification_desc": "Makes Grants To Organisations"}
+    {
+      "classification_code": "105",
+      "classification_type": "What",
+      "classification_desc": "The Prevention Or Relief Of Poverty"
+    },
+    {
+      "classification_code": "106",
+      "classification_type": "What",
+      "classification_desc": "Overseas Aid/famine Relief"
+    },
+    {
+      "classification_code": "115",
+      "classification_type": "What",
+      "classification_desc": "Human Rights/religious Or Racial Harmony/equality Or Diversity"
+    },
+    {
+      "classification_code": "201",
+      "classification_type": "Who",
+      "classification_desc": "Children/young People"
+    },
+    {
+      "classification_code": "202",
+      "classification_type": "Who",
+      "classification_desc": "Elderly/old People"
+    },
+    {
+      "classification_code": "203",
+      "classification_type": "Who",
+      "classification_desc": "People With Disabilities"
+    },
+    {
+      "classification_code": "205",
+      "classification_type": "Who",
+      "classification_desc": "Other Charities Or Voluntary Bodies"
+    },
+    {
+      "classification_code": "207",
+      "classification_type": "Who",
+      "classification_desc": "The General Public/mankind"
+    },
+    {
+      "classification_code": "302",
+      "classification_type": "How",
+      "classification_desc": "Makes Grants To Organisations"
+    },
+    {
+      "classification_code": "303",
+      "classification_type": "How",
+      "classification_desc": "Provides Other Finance"
+    },
+    {
+      "classification_code": "306",
+      "classification_type": "How",
+      "classification_desc": "Provides Services"
+    },
+    {
+      "classification_code": "307",
+      "classification_type": "How",
+      "classification_desc": "Provides Advocacy/advice/information"
+    },
+    {
+      "classification_code": "308",
+      "classification_type": "How",
+      "classification_desc": "Sponsors Or Undertakes Research"
+    },
+    {
+      "classification_code": "310",
+      "classification_type": "How",
+      "classification_desc": "Other Charitable Activities"
+    }
+  ],
+  "CharityAoOCountryContinent": [
+    {
+      "country": "Afghanistan",
+      "continent": "Asia"
+    },
+    {
+      "country": "Angola",
+      "continent": "Africa"
+    },
+    {
+      "country": "Armenia",
+      "continent": "Asia"
+    }
+  ],
+  "CharityAoOLocalAuthority": [],
+  "CharityAoORegion": [],
+  "other_names": [
+    {
+      "other_name": "OXFAM GB",
+      "name_type": "W"
+    }
+  ],
+  "constituency_name": [
+    {
+      "constituency_name": "Oxford East"
+    }
   ]
 }

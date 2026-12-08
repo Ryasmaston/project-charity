@@ -1,8 +1,8 @@
 package com.example.project_charity.service;
 
 import com.example.project_charity.charitycommission.CharityCommissionClient;
-import com.example.project_charity.charitycommission.CharityContactResponse;
 import com.example.project_charity.charitycommission.CharityDetailsResponse;
+import com.example.project_charity.charitycommission.CharityOverviewResponse;
 import com.example.project_charity.charitycommission.CharitySearchResult;
 import com.example.project_charity.charitycommission.Classification;
 import org.springframework.stereotype.Service;
@@ -17,7 +17,7 @@ import java.util.stream.Stream;
 @Service
 public class CharityProfileService {
 
-    /** Each search result costs up to three (cached) API calls, so only check the top few. */
+    /** Each search result costs up to three (cached) API calls (details, overview, and grants for Trusts/Foundations), so only check the top few. */
     static final int MAX_SEARCH_RESULTS = 10;
 
     private final CharityCommissionClient client;
@@ -32,11 +32,17 @@ public class CharityProfileService {
     public Optional<CharityProfile> findClassicCharity(long registeredNumber) {
         Optional<CharityDetailsResponse> details = client.getCharityDetails(registeredNumber)
                 .filter(policy::passesDetailChecks);
-        if (details.isEmpty() || client.isPrimarilyGrantMaking(registeredNumber)) {
+        if (details.isEmpty()) {
             return Optional.empty();
         }
-        CharityContactResponse contact = client.getContactInformation(registeredNumber).orElse(null);
-        return Optional.of(toProfile(registeredNumber, details.get(), contact));
+        if (policy.mightBeGrantMakingTrust(details.get())
+                && policy.isGrantMakingTrust(details.get(), client.isPrimarilyGrantMaking(registeredNumber))) {
+            return Optional.empty();
+        }
+        String activities = client.getOverview(registeredNumber)
+                .map(CharityOverviewResponse::activities)
+                .orElse(null);
+        return Optional.of(toProfile(registeredNumber, details.get(), activities));
     }
 
     /** Name search, keeping only classic charities. */
@@ -53,23 +59,14 @@ public class CharityProfileService {
                 .toList();
     }
 
-    private static CharityProfile toProfile(long number, CharityDetailsResponse d, CharityContactResponse c) {
-        String address = null;
-        String phone = null;
-        String email = null;
-        String website = null;
-        if (c != null) {
-            address = Stream.of(c.addressLine1(), c.addressLine2(), c.addressLine3(),
-                            c.addressLine4(), c.addressLine5(), c.postcode())
-                    .map(CharityProfileService::blankToNull)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.collectingAndThen(Collectors.joining(", "), CharityProfileService::blankToNull));
-            phone = blankToNull(c.phone());
-            email = blankToNull(c.email());
-            website = toLink(c.website());
-        }
-        return new CharityProfile(number, d.name().trim(), blankToNull(d.activities()),
-                address, phone, email, website,
+    private static CharityProfile toProfile(long number, CharityDetailsResponse d, String activities) {
+        String address = Stream.of(d.addressLine1(), d.addressLine2(), d.addressLine3(),
+                        d.addressLine4(), d.addressLine5(), d.postcode())
+                .map(CharityProfileService::blankToNull)
+                .filter(Objects::nonNull)
+                .collect(Collectors.collectingAndThen(Collectors.joining(", "), CharityProfileService::blankToNull));
+        return new CharityProfile(number, d.name().trim(), blankToNull(activities),
+                address, blankToNull(d.phone()), blankToNull(d.email()), toLink(d.website()),
                 descriptions(d, "What"), descriptions(d, "Who"), descriptions(d, "How"));
     }
 
