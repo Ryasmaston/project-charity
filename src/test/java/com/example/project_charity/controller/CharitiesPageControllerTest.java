@@ -28,12 +28,12 @@ public class CharitiesPageControllerTest {
     private CharityRepository charityRepository;
 
     @Test
-    public void testGetCharitiesReturnsIndexView() throws Exception {
+    public void testGetCharitiesReturnsCharitiesView() throws Exception {
         when(charityRepository.findAll()).thenReturn(List.of());
 
         mockMvc.perform(get("/charities"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("charities/index"));
+                .andExpect(view().name("charities/charities"));
     }
 
     @Test

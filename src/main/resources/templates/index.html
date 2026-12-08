@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Project Charity</title>
+    <!-- Tailwind's browser build: fine for an MVP mock-up, swap for a proper build before production -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
+
+<!-- Nav -->
+<header class="border-b border-stone-200 bg-white">
+    <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+        <a href="/" class="flex items-center gap-2">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-600 text-sm font-bold text-white">PC</span>
+            <span class="font-semibold">Project Charity</span>
+        </a>
+        <div class="flex items-center gap-5 text-sm">
+            <a href="/" class="font-medium text-stone-900">Home</a>
+            <a href="/charities" class="text-stone-500 hover:text-stone-900">Charities</a>
+            <span id="nav-points" class="hidden rounded-full bg-emerald-50 px-3 py-1 font-medium text-emerald-700 tabular-nums"></span>
+            <form method="post" action="/logout">
+                <button class="text-stone-500 hover:text-stone-900">Log out</button>
+            </form>
+        </div>
+    </nav>
+</header>
+
+<main class="mx-auto w-full max-w-5xl flex-1 space-y-10 px-6 py-10">
+
+    <!-- First login: choose an account type -->
+    <section id="onboarding" class="hidden">
+        <div class="mx-auto max-w-2xl text-center">
+            <h1 class="text-3xl font-semibold">Welcome to Project Charity</h1>
+            <p class="mt-2 text-stone-500">Are you here to give, or to receive?</p>
+        </div>
+        <div class="mx-auto mt-8 grid max-w-2xl gap-4 sm:grid-cols-2">
+            <button id="choose-user"
+                    class="rounded-xl border border-stone-200 bg-white p-6 text-left shadow-sm transition hover:border-emerald-500">
+                <span class="text-2xl">🙋</span>
+                <span class="mt-3 block font-semibold">I want to donate</span>
+                <span class="mt-1 block text-sm text-stone-500">Get 1,000 points to give to the charities you care about.</span>
+            </button>
+            <form id="choose-charity" class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+                <span class="text-2xl">🏠</span>
+                <span class="mt-3 block font-semibold">I'm a charity</span>
+                <input name="name" required maxlength="50" placeholder="Charity name"
+                       class="mt-3 w-full rounded-md border border-stone-300 px-3 py-2 text-sm">
+                <button class="mt-3 w-full rounded-md bg-emerald-600 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+                    Register charity
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- Hero: user -->
+    <section id="user-hero" class="hidden rounded-2xl bg-emerald-600 p-8 text-white">
+        <div class="flex flex-wrap items-end justify-between gap-6">
+            <div>
+                <p class="text-sm text-emerald-100">Welcome back</p>
+                <h1 id="user-name" class="text-3xl font-semibold"></h1>
+            </div>
+            <div class="text-right">
+                <p class="text-sm text-emerald-100">Your points</p>
+                <p id="user-points" class="text-4xl font-semibold tabular-nums"></p>
+            </div>
+        </div>
+        <form id="add-points" class="mt-6 flex flex-wrap gap-2">
+            <input name="amount" type="number" min="1" max="10000" required placeholder="Amount"
+                   class="w-36 rounded-md border-0 px-3 py-2 text-sm text-stone-800">
+            <button class="rounded-md bg-white px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50">
+                Top up points
+            </button>
+        </form>
+    </section>
+
+    <!-- Hero: charity -->
+    <section id="charity-hero" class="hidden rounded-2xl bg-stone-900 p-8 text-white">
+        <div class="flex flex-wrap items-end justify-between gap-6">
+            <div>
+                <p class="text-sm text-stone-400">Your charity</p>
+                <h1 id="charity-name" class="text-3xl font-semibold"></h1>
+            </div>
+            <div class="text-right">
+                <p class="text-sm text-stone-400">Points raised</p>
+                <p id="charity-points" class="text-4xl font-semibold text-emerald-400 tabular-nums"></p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Charities to support -->
+    <section id="charities-section" class="hidden">
+        <div class="flex items-baseline justify-between">
+            <h2 class="text-xl font-semibold">Charities</h2>
+            <a href="/charities" class="text-sm text-emerald-700 hover:underline">See all →</a>
+        </div>
+        <div id="charity-grid" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+    </section>
+
+    <!-- Recent activity (placeholder until transactions have a route) -->
+    <section id="activity-section" class="hidden">
+        <h2 id="activity-title" class="text-xl font-semibold">Your recent donations</h2>
+        <div class="mt-4 rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
+            Nothing here yet. Donations will show up here once they're live.
+        </div>
+    </section>
+</main>
+
+<footer class="border-t border-stone-200 py-6 text-center text-xs text-stone-400">
+    Project Charity · MVP
+</footer>
+
+<div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 hidden -translate-x-1/2 rounded-lg px-4 py-2 text-sm text-white shadow-lg"></div>
+
+<script>
+    const $ = (id) => document.getElementById(id);
+    const show = (id, visible = true) => $(id).classList.toggle('hidden', !visible);
+    const fmt = (n) => (n ?? 0).toLocaleString();
+    let me = null; // { type: 'USER' | 'CHARITY' | 'PENDING', data }
+
+    async function api(method, url, body) {
+        const res = await fetch(url, {
+            method,
+            headers: body ? { 'Content-Type': 'application/json' } : {},
+            body: body ? JSON.stringify(body) : undefined,
+            redirect: 'manual', // a redirect here means the session has expired
+        });
+        if (res.type === 'opaqueredirect') {
+            location.reload();
+            throw { status: 302 };
+        }
+        const text = await res.text();
+        const data = text ? JSON.parse(text) : null;
+        if (!res.ok) throw { status: res.status, data };
+        return data;
+    }
+
+    function toast(message, ok = true) {
+        const t = $('toast');
+        t.textContent = message;
+        t.classList.remove('hidden', 'bg-emerald-600', 'bg-red-600');
+        t.classList.add(ok ? 'bg-emerald-600' : 'bg-red-600');
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => t.classList.add('hidden'), 2500);
+    }
+
+    const errorText = (e) => ({
+        400: 'Please check what you entered',
+        409: 'That name is already taken',
+    })[e.status] || 'Something went wrong, please try again';
+
+    // Work out whether this login is a user, a charity, or hasn't chosen yet
+    async function loadMe() {
+        try {
+            return { type: 'USER', data: await api('GET', '/api/users/me') };
+        } catch (e) {
+            if (e.status !== 404) throw e;
+        }
+        try {
+            return { type: 'CHARITY', data: await api('GET', '/api/charities/me') };
+        } catch (e) {
+            if (e.status !== 404) throw e;
+        }
+        return { type: 'PENDING', data: null };
+    }
+
+    function renderCharities(charities) {
+        const grid = $('charity-grid');
+        grid.replaceChildren();
+        const others = me.type === 'CHARITY' ? charities.filter(c => c.id !== me.data.id) : charities;
+
+        if (!others.length) {
+            const empty = document.createElement('p');
+            empty.className = 'text-sm text-stone-500';
+            empty.textContent = 'No charities yet.';
+            grid.append(empty);
+            return;
+        }
+
+        for (const charity of others) {
+            const card = document.createElement('div');
+            card.className = 'flex flex-col rounded-xl border border-stone-200 bg-white p-5 shadow-sm';
+
+            const initial = document.createElement('span');
+            initial.className = 'grid h-10 w-10 place-items-center rounded-full bg-emerald-50 font-semibold text-emerald-700';
+            initial.textContent = charity.name.charAt(0).toUpperCase();
+
+            const name = document.createElement('h3');
+            name.className = 'mt-3 font-semibold';
+            name.textContent = charity.name;
+
+            const raised = document.createElement('p');
+            raised.className = 'text-sm text-stone-500';
+            raised.textContent = `${fmt(charity.points)} points raised`;
+
+            card.append(initial, name, raised);
+
+            if (me.type === 'USER') {
+                const donate = document.createElement('button');
+                donate.disabled = true;
+                donate.title = 'Coming soon';
+                donate.className = 'mt-4 rounded-md border border-stone-200 py-2 text-sm text-stone-400';
+                donate.textContent = 'Donate · coming soon';
+                card.append(donate);
+            }
+            grid.append(card);
+        }
+    }
+
+    async function render() {
+        me = await loadMe();
+
+        show('onboarding', me.type === 'PENDING');
+        show('user-hero', me.type === 'USER');
+        show('charity-hero', me.type === 'CHARITY');
+        show('charities-section', me.type !== 'PENDING');
+        show('activity-section', me.type !== 'PENDING');
+        show('nav-points', me.type === 'USER');
+
+        if (me.type === 'USER') {
+            $('user-name').textContent = me.data.username;
+            $('user-points').textContent = fmt(me.data.points);
+            $('nav-points').textContent = `${fmt(me.data.points)} pts`;
+            $('activity-title').textContent = 'Your recent donations';
+        } else if (me.type === 'CHARITY') {
+            $('charity-name').textContent = me.data.name;
+            $('charity-points').textContent = fmt(me.data.points);
+            $('activity-title').textContent = 'Recent donations received';
+        }
+
+        if (me.type !== 'PENDING') {
+            renderCharities(await api('GET', '/api/charities'));
+        }
+    }
+
+    async function chooseType(body) {
+        try {
+            await api('POST', '/api/account/type', body);
+            await render();
+        } catch (e) { toast(errorText(e), false); }
+    }
+
+    $('choose-user').onclick = () => chooseType({ type: 'USER' });
+    $('choose-charity').onsubmit = (ev) => {
+        ev.preventDefault();
+        chooseType({ type: 'CHARITY', name: ev.target.name.value.trim() });
+    };
+
+    $('add-points').onsubmit = async (ev) => {
+        ev.preventDefault();
+        try {
+            await api('POST', '/api/users/me/points', { amount: Number(ev.target.amount.value) });
+            ev.target.reset();
+            toast('Points added');
+            await render();
+        } catch (e) { toast(errorText(e), false); }
+    };
+
+    render().catch(() => toast("Couldn't load your account", false));
+</script>
+</body>
+</html>

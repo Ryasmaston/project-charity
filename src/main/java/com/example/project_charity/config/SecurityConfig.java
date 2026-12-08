@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
 
+import static com.example.project_charity.security.AccountRoleResolver.ROLE_CHARITY;
 import static com.example.project_charity.security.AccountRoleResolver.ROLE_USER;
 
 @Configuration
@@ -43,7 +44,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/users/**").hasAuthority(ROLE_USER)
                         .requestMatchers(HttpMethod.PATCH, "/api/users/**").hasAuthority(ROLE_USER)
                         .requestMatchers(HttpMethod.DELETE, "/api/users/**").hasAuthority(ROLE_USER)
-                        // TODO (charity): PATCH/DELETE /api/charities/** -> hasAuthority(ROLE_CHARITY)
+                        // Only charity accounts can change or delete charities (ownership is checked in CharitiesController)
+                        .requestMatchers(HttpMethod.PATCH, "/api/charities/**").hasAuthority(ROLE_CHARITY)
+                        .requestMatchers(HttpMethod.DELETE, "/api/charities/**").hasAuthority(ROLE_CHARITY)
                         .anyRequest().authenticated()
                 )
                 .oauth2Login(oauth2 -> oauth2
@@ -56,7 +59,7 @@ public class SecurityConfig {
         return http.build();
     }
 
-    // Adds the account-type role (ROLE_USER / ROLE_PENDING / later ROLE_CHARITY) at login
+    // Adds the account-type role (ROLE_USER / ROLE_CHARITY / ROLE_PENDING) at login
     @Bean
     public OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService(AccountRoleResolver roleResolver) {
         OidcUserService delegate = new OidcUserService();
