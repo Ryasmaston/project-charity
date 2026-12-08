@@ -28,10 +28,10 @@ public class TransactionService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
         Charity charity = charityRepository.findById(charityId)
-                .orElseThrow(() -> new IllegalArgumentException("Charity not found: " + charityId));
-        int userBalance = user.getPoints();
-        int charityBalance = charity.getPoints();
-
+                .orElseThrow(() -> new CharityNotFoundException("Charity not found: " + charityId));
+        // points columns are nullable: treat a missing balance as 0
+        int userBalance = user.getPoints() == null ? 0 : user.getPoints();
+        int charityBalance = charity.getPoints() == null ? 0 : charity.getPoints();
 
         if (pointsAmount <= userBalance) {
             user.setPoints(userBalance - pointsAmount);
@@ -39,7 +39,7 @@ public class TransactionService {
             return transactionRepository.save(new Transaction(user, charity, pointsAmount));
         }
         else {
-            throw new IllegalArgumentException("Not enough points");
+            throw new InsufficientPointsException("Not enough points");
         }
     }
 }

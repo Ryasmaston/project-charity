@@ -2,8 +2,13 @@ package com.example.project_charity.controller;
 
 import com.example.project_charity.auth0.Auth0ManagementClient;
 import com.example.project_charity.controller.UserController.UpdateUserRequest;
+import com.example.project_charity.model.Charity;
+import com.example.project_charity.model.Transaction;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
+import com.example.project_charity.service.CharityNotFoundException;
+import com.example.project_charity.service.InsufficientPointsException;
+import com.example.project_charity.service.TransactionService;
 import com.example.project_charity.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +50,9 @@ class UserControllerTest {
 
     @Mock
     private UserService userService;
+
+    @Mock
+    private TransactionService transactionService;
 
     @InjectMocks
     private UserController controller;
@@ -97,6 +105,58 @@ class UserControllerTest {
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         verifyNoInteractions(userService);
+    }
+
+    @Test
+    void donateReturnsSummaryOfTheDonation() {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+        Charity charity = new Charity();
+        charity.setId(2L);
+        charity.setName("Save the Owls");
+        alice.setPoints(700);
+        Transaction transaction = new Transaction(alice, charity, 300);
+        transaction.setId(10L);
+        when(transactionService.donate(1L, 2L, 300)).thenReturn(transaction);
+
+        UserController.DonationResponse result =
+                controller.donate(ALICE_LOGIN, new UserController.DonateRequest(2L, 300));
+
+        assertThat(result.transactionId()).isEqualTo(10L);
+        assertThat(result.charityId()).isEqualTo(2L);
+        assertThat(result.charityName()).isEqualTo("Save the Owls");
+        assertThat(result.amount()).isEqualTo(300);
+        assertThat(result.userPointsRemaining()).isEqualTo(700);
+        assertThat(result.createdAt()).isEqualTo(transaction.getCreatedAt());
+    }
+
+    @Test
+    void donateWithoutLocalAccountReturns404() {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> controller.donate(ALICE_LOGIN, new UserController.DonateRequest(2L, 300)))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        verifyNoInteractions(transactionService);
+    }
+
+    @Test
+    void donateToUnknownCharityReturns404() {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+        when(transactionService.donate(1L, 99L, 300)).thenThrow(new CharityNotFoundException("Charity not found: 99"));
+
+        assertThatThrownBy(() -> controller.donate(ALICE_LOGIN, new UserController.DonateRequest(99L, 300)))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void donateWithNotEnoughPointsReturns409() {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+        when(transactionService.donate(1L, 2L, 5000)).thenThrow(new InsufficientPointsException("Not enough points"));
+
+        assertThatThrownBy(() -> controller.donate(ALICE_LOGIN, new UserController.DonateRequest(2L, 5000)))
+                .isInstanceOf(ResponseStatusException.class)
+                .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
     }
 
     @Test

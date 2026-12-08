@@ -82,7 +82,7 @@ class TransactionServiceTest {
         when(charityRepository.findById(2L)).thenReturn(Optional.of(charity));
 
         assertThatThrownBy(() -> transactionService.donate(1L, 2L, 101))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(InsufficientPointsException.class)
                 .hasMessage("Not enough points");
 
         assertThat(user.getPoints()).isEqualTo(100);
@@ -125,10 +125,34 @@ class TransactionServiceTest {
         when(charityRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> transactionService.donate(1L, 99L, 10))
-                .isInstanceOf(IllegalArgumentException.class)
+                .isInstanceOf(CharityNotFoundException.class)
                 .hasMessage("Charity not found: 99");
 
         assertThat(user.getPoints()).isEqualTo(100);
         verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
+    void donateFromUserWithNullPointsThrowsNotEnoughPoints() {
+        user.setPoints(null);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(charityRepository.findById(2L)).thenReturn(Optional.of(charity));
+
+        assertThatThrownBy(() -> transactionService.donate(1L, 2L, 10))
+                .isInstanceOf(InsufficientPointsException.class);
+
+        verify(transactionRepository, never()).save(any());
+    }
+
+    @Test
+    void donateToCharityWithNullPointsStartsFromZero() {
+        charity.setPoints(null);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(charityRepository.findById(2L)).thenReturn(Optional.of(charity));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        transactionService.donate(1L, 2L, 30);
+
+        assertThat(charity.getPoints()).isEqualTo(30);
     }
 }
