@@ -21,6 +21,10 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class PieService {
 
+    // One per colour in the homepage's checked palette (PIE_COLOURS in index.html): keep the two in step.
+    // Past this, slices turn into slivers and colours stop being distinguishable.
+    public static final int MAX_SLICES = 8;
+
     private final PieRepository pieRepository;
     private final UserRepository userRepository;
     private final CharityRepository charityRepository;
@@ -146,6 +150,9 @@ public class PieService {
     private void validateSlices(List<PieSliceRequest> slices) {
         if (slices == null || slices.isEmpty()) {
             throw new InvalidPieException("A pie needs at least one charity");
+        }
+        if (slices.size() > MAX_SLICES) {
+            throw new InvalidPieException("A pie can have at most " + MAX_SLICES + " charities");
         }
         Set<Long> charityIds = new HashSet<>();
         int total = 0;

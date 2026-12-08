@@ -140,6 +140,20 @@ class PieServiceTest {
     }
 
     @Test
+    void createPieRejectsMoreThanEightCharities() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
+        List<PieSliceRequest> nineSlices = List.of(
+                new PieSliceRequest(1L, 10), new PieSliceRequest(2L, 10), new PieSliceRequest(3L, 10),
+                new PieSliceRequest(4L, 10), new PieSliceRequest(5L, 10), new PieSliceRequest(6L, 10),
+                new PieSliceRequest(7L, 10), new PieSliceRequest(8L, 10), new PieSliceRequest(9L, 20));
+
+        assertThatThrownBy(() -> pieService.createPie(1L, "Monthly", nineSlices))
+                .isInstanceOf(InvalidPieException.class)
+                .hasMessage("A pie can have at most 8 charities");
+        verify(pieRepository, never()).save(any());
+    }
+
+    @Test
     void createPieRejectsABlankName() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
 
