@@ -2,7 +2,9 @@ package com.example.project_charity.controller;
 
 import com.example.project_charity.controller.AccountController.AccountType;
 import com.example.project_charity.controller.AccountController.ChooseTypeRequest;
+import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.User;
+import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import org.junit.jupiter.api.Test;
@@ -41,6 +43,9 @@ class AccountControllerTest {
     private UserRepository userRepository;
 
     @Mock
+    private CharityRepository charityRepository;
+
+    @Mock
     private AccountRoleResolver roleResolver;
 
     @InjectMocks
@@ -60,7 +65,7 @@ class AccountControllerTest {
     }
 
     private ResponseEntity<?> chooseUser(OidcUser principal) {
-        return controller.setAccountType(principal, new ChooseTypeRequest(AccountType.USER),
+        return controller.setAccountType(principal, new ChooseTypeRequest(AccountType.USER, null),
                 new MockHttpServletRequest(), new MockHttpServletResponse());
     }
 
@@ -71,19 +76,8 @@ class AccountControllerTest {
     }
 
     @Test
-    void afterLoginRedirectsExistingUserToMe() {
-        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
-        assertThat(controller.afterLogin(oidcUser("auth0|alice", "alice@example.com", "alice")).getUrl())
-                .isEqualTo("/api/users/me");
-        verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    void afterLoginRedirectsNewLoginToChooseType() {
-        when(userRepository.findByAuth0Id("auth0|new")).thenReturn(Optional.empty());
-        assertThat(controller.afterLogin(oidcUser("auth0|new", "new@example.com", "newbie")).getUrl())
-                .isEqualTo("/api/account/choose-type");
-        verify(userRepository, never()).save(any());
+    void afterLoginRedirectsToHomePage() {
+        assertThat(controller.afterLogin().getUrl()).isEqualTo("/");
     }
 
     @Test
@@ -172,13 +166,55 @@ class AccountControllerTest {
     }
 
     @Test
-    void choosingCharityIsNotImplementedYet() {
-        when(userRepository.findByAuth0Id("auth0|new")).thenReturn(Optional.empty());
+    void choosingTypeWhenCharityAlreadyExistsReturns409() {
+        when(userRepository.findByAuth0Id("auth0|oxfam")).thenReturn(Optional.empty());
+        when(charityRepository.findByAuth0Id("auth0|oxfam")).thenReturn(Optional.of(new Charity("auth0|oxfam", "Oxfam", 0)));
 
-        assertThatThrownBy(() -> controller.setAccountType(oidcUser("auth0|new", "c@example.com", null),
-                new ChooseTypeRequest(AccountType.CHARITY), new MockHttpServletRequest(), new MockHttpServletResponse()))
+        assertThatThrownBy(() -> chooseUser(oidcUser("auth0|oxfam", "info@oxfam.example", null)))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
-                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_IMPLEMENTED));
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
         verify(userRepository, never()).save(any());
+        verify(charityRepository, never()).save(any());
+    }
+
+    private ResponseEntity<?> chooseCharity(String name) {
+        return controller.setAccountType(oidcUser("auth0|oxfam", "info@oxfam.example", null),
+                new ChooseTypeRequest(AccountType.CHARITY, name),
+                new MockHttpServletRequest(), new MockHttpServletResponse());
+    }
+
+    @Test
+    void choosingCharityCreatesCharityWithZeroPoints() {
+        when(charityRepository.existsByName("Oxfam")).thenReturn(false);
+        when(charityRepository.save(any(Charity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ResponseEntity<?> response = chooseCharity("  Oxfam ");
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.getHeaders().getLocation()).hasToString("/api/charities/me");
+        ArgumentCaptor<Charity> saved = ArgumentCaptor.forClass(Charity.class);
+        verify(charityRepository).save(saved.capture());
+        assertThat(saved.getValue().getAuth0Id()).isEqualTo("auth0|oxfam");
+        assertThat(saved.getValue().getName()).isEqualTo("Oxfam");
+        assertThat(saved.getValue().getPoints()).isZero();
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void choosingCharityWithoutNameReturns400() {
+        assertThatThrownBy(() -> chooseCharity("  "))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        verify(charityRepository, never()).save(any());
+    }
+
+    @Test
+    void choosingCharityWithTakenNameReturns409() {
+        when(charityRepository.existsByName("Oxfam")).thenReturn(true);
+
+        assertThatThrownBy(() -> chooseCharity("Oxfam"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+        verify(charityRepository, never()).save(any());
     }
 }
