@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Charities</title>
+</head>
+<body>
+<h1>Charities</h1>
+
+<p th:if="${#lists.isEmpty(charities)}">No charities yet.</p>
+
+<table th:unless="${#lists.isEmpty(charities)}">
+    <thead>
+    <tr>
+        <th>Name</th>
+        <th>Points</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="charity : ${charities}">
+        <td th:text="${charity.name}">Charity name</td>
+        <td th:text="${charity.points}">0</td>
+    </tr>
+    </tbody>
+</table>
+</body>
+</html>
