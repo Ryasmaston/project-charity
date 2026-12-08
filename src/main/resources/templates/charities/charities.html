@@ -7,6 +7,25 @@
 <body>
 <h1>Charities</h1>
 
+<form method="get" action="/charities">
+    <label for="q">Find a registered charity</label>
+    <input id="q" name="q" type="search" th:value="${q}" placeholder="e.g. Oxfam" required>
+    <button type="submit">Search</button>
+</form>
+
+<section th:if="${q != null}">
+    <h2>Results for "<span th:text="${q}">query</span>"</h2>
+    <p th:if="${#lists.isEmpty(searchResults)}">No matching charities.</p>
+    <ul th:unless="${#lists.isEmpty(searchResults)}">
+        <li th:each="result : ${searchResults}">
+            <a th:href="@{/charities/{number}(number=${result.registeredNumber})}" th:text="${result.name}">Charity name</a>
+            (<span th:text="${result.registeredNumber}">0000000</span>)
+        </li>
+    </ul>
+</section>
+
+<h2>Charities on Project Charity</h2>
+
 <p th:if="${#lists.isEmpty(charities)}">No charities yet.</p>
 
 <table th:unless="${#lists.isEmpty(charities)}">

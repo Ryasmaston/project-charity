@@ -1,0 +1,15 @@
+{
+  "organisation_number": 1234,
+  "reg_charity_number": 202918,
+  "group_subsid_suffix": 0,
+  "charity_name": "OXFAM",
+  "charity_type": "Charitable company",
+  "reg_status": "R",
+  "charity_activities": "Working with others to overcome poverty.",
+  "who_what_where": [
+    {"classification_code": "105", "classification_type": "What", "classification_desc": "The Prevention Or Relief Of Poverty"},
+    {"classification_code": "106", "classification_type": "What", "classification_desc": "Overseas Aid/famine Relief"},
+    {"classification_code": "207", "classification_type": "Who", "classification_desc": "The General Public/mankind"},
+    {"classification_code": "302", "classification_type": "How", "classification_desc": "Makes Grants To Organisations"}
+  ]
+}

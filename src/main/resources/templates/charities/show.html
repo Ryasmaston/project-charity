@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${charity.name} + ' · Project Charity'">Charity · Project Charity</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
+
+<header class="border-b border-stone-200 bg-white">
+    <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+        <a href="/" class="flex items-center gap-2">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-600 text-sm font-bold text-white">PC</span>
+            <span class="font-semibold">Project Charity</span>
+        </a>
+        <div class="flex items-center gap-5 text-sm">
+            <a href="/" class="text-stone-500 hover:text-stone-900">Home</a>
+            <a href="/charities" class="font-medium text-stone-900">Charities</a>
+            <form method="post" action="/logout">
+                <button class="text-stone-500 hover:text-stone-900">Log out</button>
+            </form>
+        </div>
+    </nav>
+</header>
+
+<main class="mx-auto w-full max-w-5xl flex-1 space-y-8 px-6 py-10">
+    <a href="/charities" class="text-sm text-stone-500 hover:text-stone-900">&larr; All charities</a>
+
+    <section>
+        <h1 class="text-3xl font-semibold text-stone-900" th:text="${charity.name}">Charity name</h1>
+        <p class="mt-1 text-sm text-stone-500">
+            Registered charity number <span class="tabular-nums" th:text="${charity.registeredNumber}">0000000</span>
+        </p>
+    </section>
+
+    <div class="grid gap-6 md:grid-cols-3">
+        <section class="space-y-5 rounded-xl border border-stone-200 bg-white p-6 shadow-sm md:col-span-2">
+            <h2 class="text-lg font-semibold text-stone-900">What we do</h2>
+            <p class="leading-relaxed text-stone-700" th:if="${charity.activities}" th:text="${charity.activities}">Activities</p>
+
+            <div th:if="${!#lists.isEmpty(charity.whatItDoes)}">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Causes</h3>
+                <ul class="mt-2 flex flex-wrap gap-2">
+                    <li th:each="item : ${charity.whatItDoes}" th:text="${item}"
+                        class="rounded-full bg-emerald-50 px-3 py-1 text-sm text-emerald-700">Cause</li>
+                </ul>
+            </div>
+            <div th:if="${!#lists.isEmpty(charity.whoItHelps)}">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Who it helps</h3>
+                <ul class="mt-2 flex flex-wrap gap-2">
+                    <li th:each="item : ${charity.whoItHelps}" th:text="${item}"
+                        class="rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-700">Group</li>
+                </ul>
+            </div>
+            <div th:if="${!#lists.isEmpty(charity.howItHelps)}">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">How it helps</h3>
+                <ul class="mt-2 flex flex-wrap gap-2">
+                    <li th:each="item : ${charity.howItHelps}" th:text="${item}"
+                        class="rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-700">Method</li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+            <h2 class="text-lg font-semibold text-stone-900">Contact</h2>
+            <dl class="space-y-3 text-sm">
+                <div th:if="${charity.address}">
+                    <dt class="text-stone-500">Address</dt>
+                    <dd th:text="${charity.address}">Address</dd>
+                </div>
+                <div th:if="${charity.phone}">
+                    <dt class="text-stone-500">Phone</dt>
+                    <dd><a class="text-emerald-700 hover:underline" th:href="'tel:' + ${charity.phone}" th:text="${charity.phone}">Phone</a></dd>
+                </div>
+                <div th:if="${charity.email}">
+                    <dt class="text-stone-500">Email</dt>
+                    <dd><a class="break-all text-emerald-700 hover:underline" th:href="'mailto:' + ${charity.email}" th:text="${charity.email}">Email</a></dd>
+                </div>
+                <div th:if="${charity.website}">
+                    <dt class="text-stone-500">Website</dt>
+                    <dd><a class="break-all text-emerald-700 hover:underline" th:href="${charity.website}" th:text="${charity.website}"
+                           target="_blank" rel="noopener noreferrer">Website</a></dd>
+                </div>
+            </dl>
+            <p class="text-sm text-stone-500"
+               th:if="${charity.address == null and charity.phone == null and charity.email == null and charity.website == null}">
+                No public contact details are listed for this charity.
+            </p>
+        </section>
+    </div>
+
+    <p class="text-xs text-stone-400">
+        Data from the Charity Commission Register of Charities, under the Open Government Licence v3.0.
+    </p>
+</main>
+
+<footer class="border-t border-stone-200 py-6 text-center text-xs text-stone-400">
+    Project Charity · MVP
+</footer>
+</body>
+</html>
