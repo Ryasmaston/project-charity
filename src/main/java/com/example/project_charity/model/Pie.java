@@ -27,6 +27,17 @@ public class Pie {
 
     private String name;
 
+    @Enumerated(EnumType.STRING)
+    private PieVisibility visibility = PieVisibility.PRIVATE;
+
+    // The public pie this one was copied from, if any. A plain id rather than a relation: the copy is a
+    // snapshot, so nothing needs loading from the original, and the database sets it to null if the original is deleted.
+    @Column(name = "copied_from_pie_id")
+    private Long copiedFromPieId;
+
+    // When the pie was last made public; null while it has never been shared
+    private Instant sharedAt;
+
     // The column's DEFAULT now() isn't used because Hibernate inserts the field's value, so set it here
     @CreationTimestamp
     private Instant createdAt;
