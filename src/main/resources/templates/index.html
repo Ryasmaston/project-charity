@@ -96,6 +96,12 @@
                 <input id="pie-name" maxlength="50" placeholder="Pie name, e.g. Monthly giving" aria-label="Pie name"
                        class="w-full rounded-md border border-stone-300 px-3 py-2 text-sm sm:w-72">
             </div>
+            <p id="pie-editor-source" class="mt-2 hidden text-sm text-stone-500"></p>
+            <label class="mt-3 flex items-center gap-2 text-sm text-stone-600">
+                <input id="pie-public" type="checkbox" class="h-4 w-4 accent-emerald-600">
+                <span>Share on the <a href="/pies" class="text-emerald-700 hover:underline">Pies page</a>
+                    so others can copy it (shows your username)</span>
+            </label>
 
             <div class="mt-6 grid items-start gap-8 md:grid-cols-[12rem_1fr]">
                 <div class="mx-auto text-center">
@@ -328,7 +334,9 @@
     // PIE_COLOURS, MAX_SLICES, SVG_NS, totalOf, splitAmount, drawDonut and linkedDonut come from /js/pie-chart.js
 
     let allCharities = [];
-    let editor = null; // the pie being edited: { id, slices: [{ charityId, percentage, colour }], highlight }
+    let myPies = [];
+    // the pie being edited: { id, copiedFromPieId, slices: [{ charityId, percentage, colour }], highlight }
+    let editor = null;
 
     const charityName = (id) => allCharities.find(c => c.id === id)?.name ?? 'Unknown charity';
     const apiMessage = (e, conflict) => e.data?.message || errorText(e, conflict);
@@ -336,6 +344,7 @@
     // ----- Saved pies -----
 
     function renderPies(pies) {
+        myPies = pies;
         const list = $('pie-list');
         list.replaceChildren(...pies.map(pieCard));
         show('pie-empty', pies.length === 0 && !editor);
@@ -384,7 +393,21 @@
         legend.append(...legendRows);
         linkedDonut(chart, slices, legendRows);
 
-        info.append(name, legend);
+        const sharing = document.createElement('p');
+        sharing.className = 'text-xs text-stone-500';
+        if (pie.visibility === 'PUBLIC') {
+            const link = document.createElement('a');
+            link.href = `/pies/${pie.id}`;
+            link.className = 'text-emerald-700 hover:underline';
+            link.textContent = 'Shared publicly';
+            const copies = pie.copyCount === 0 ? 'not copied yet'
+                : pie.copyCount === 1 ? 'copied once' : `copied ${fmt(pie.copyCount)} times`;
+            sharing.append(link, ` · ${copies}`);
+        } else {
+            sharing.textContent = 'Private';
+        }
+
+        info.append(name, sharing, legend);
         top.append(chart, info);
         card.append(top);
 
@@ -476,21 +499,29 @@
 
     // ----- Editor -----
 
-    function openEditor(pie = null) {
+    // pie: one of your pies, to edit. draft: a new pie to start from, e.g. a copy of someone else's:
+    // { title, name, slices, copiedFromPieId, source }. Neither: a blank new pie.
+    function openEditor(pie = null, draft = null) {
+        const start = pie ?? draft;
         editor = {
             id: pie?.id ?? null,
-            slices: pie
-                ? pie.slices
+            copiedFromPieId: draft?.copiedFromPieId ?? null,
+            slices: start
+                ? start.slices
                     .filter(s => allCharities.some(c => c.id === s.charityId))
+                    .slice(0, MAX_SLICES)
                     .map((s, i) => ({ charityId: s.charityId, percentage: s.percentage, colour: PIE_COLOURS[i] }))
                 : [],
             highlight: null,
         };
-        if (!pie && allCharities.length) {
+        if (!start && allCharities.length) {
             editor.slices.push({ charityId: allCharities[0].id, percentage: 100, colour: PIE_COLOURS[0] });
         }
-        $('pie-editor-title').textContent = pie ? `Edit "${pie.name}"` : 'New pie';
-        $('pie-name').value = pie?.name ?? '';
+        $('pie-editor-title').textContent = pie ? `Edit "${pie.name}"` : draft?.title ?? 'New pie';
+        $('pie-name').value = start?.name ?? '';
+        $('pie-public').checked = pie?.visibility === 'PUBLIC';
+        $('pie-editor-source').textContent = draft?.source ?? '';
+        show('pie-editor-source', Boolean(draft?.source));
         show('pie-editor');
         show('new-pie', false);
         show('pie-empty', false);
@@ -666,7 +697,11 @@
         const body = {
             name: $('pie-name').value.trim(),
             slices: editor.slices.map(s => ({ charityId: s.charityId, percentage: s.percentage })),
+            visibility: $('pie-public').checked ? 'PUBLIC' : 'PRIVATE',
         };
+        if (!editor.id && editor.copiedFromPieId) {
+            body.copiedFromPieId = editor.copiedFromPieId;
+        }
         try {
             if (editor.id) {
                 await api('PUT', `/api/users/me/pies/${editor.id}`, body);
@@ -678,6 +713,44 @@
             await render();
         } catch (e) { toast(apiMessage(e, 'You already have a pie with that name'), false); }
     };
+
+    // ----- Drafts -----
+
+    // A link like /?draft=pie:5 (the "Copy to my pies" button on /pies) opens the editor already filled in.
+    // Nothing is saved until the user presses Save. Future kinds of draft (e.g. curated pies) go in the switch.
+    async function openDraft(spec) {
+        const [kind, id] = spec.split(':');
+        if (me.type !== 'USER') {
+            toast('Only donor accounts can copy pies', false);
+            return;
+        }
+        switch (kind) {
+            case 'pie': {
+                if (!/^\d+$/.test(id ?? '')) return;
+                let pie;
+                try {
+                    pie = await api('GET', `/api/pies/${id}`);
+                } catch (e) {
+                    toast(e.status === 404 ? "That pie isn't available any more" : errorText(e), false);
+                    return;
+                }
+                if (pie.mine) {
+                    toast('That pie is already yours');
+                    return;
+                }
+                const owner = pie.ownerName ?? 'Project Charity';
+                const taken = myPies.some(p => p.name.toLowerCase() === pie.name.toLowerCase());
+                openEditor(null, {
+                    title: `Copy "${pie.name}"`,
+                    name: taken ? `${pie.name} (${owner})`.slice(0, 50) : pie.name,
+                    slices: pie.slices,
+                    copiedFromPieId: pie.id,
+                    source: `Copied from ${owner}'s pie. Change anything you like: their pie won't be affected.`,
+                });
+                break;
+            }
+        }
+    }
 
     // ---------- Page ----------
 
@@ -740,7 +813,17 @@
         } catch (e) { toast(errorText(e), false); }
     };
 
-    render().catch(() => toast("Couldn't load your account", false));
+    const draft = new URLSearchParams(location.search).get('draft');
+    if (draft) {
+        history.replaceState(null, '', location.pathname); // so a reload doesn't open it again
+    }
+    render()
+        .then(() => {
+            // e.g. /#pies-section from the Pies page: the section was hidden until now, so scroll to it by hand
+            if (location.hash === '#pies-section') $('pies-section').scrollIntoView();
+            if (draft) return openDraft(draft);
+        })
+        .catch(() => toast("Couldn't load your account", false));
 </script>
 </body>
 </html>
