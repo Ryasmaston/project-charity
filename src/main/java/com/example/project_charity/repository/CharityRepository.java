@@ -8,5 +8,7 @@ import java.util.Optional;
 public interface CharityRepository extends JpaRepository<Charity, Long> {
     boolean existsByName(String name);
 
+    Optional<Charity> findByName(String name);
+
     Optional<Charity> findByAuth0Id(String auth0Id);
 }
