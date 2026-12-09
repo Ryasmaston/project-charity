@@ -1,1 +1,0 @@
-Ask clarifying questions until you’re at least 95% sure of what I’m asking before giving detailed answers.

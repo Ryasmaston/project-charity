@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${charity.name} + ' · Project Charity'">Charity · Project Charity</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
+
+<header class="border-b border-stone-200 bg-white">
+    <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+        <a href="/" class="flex items-center gap-2">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-600 text-sm font-bold text-white">PC</span>
+            <span class="font-semibold">Project Charity</span>
+        </a>
+        <div class="flex items-center gap-5 text-sm">
+            <a href="/" class="text-stone-500 hover:text-stone-900">Home</a>
+            <a href="/charities" class="font-medium text-stone-900">Charities</a>
+            <form method="post" action="/logout">
+                <button class="text-stone-500 hover:text-stone-900">Log out</button>
+            </form>
+        </div>
+    </nav>
+</header>
+
+<main class="mx-auto w-full max-w-5xl flex-1 space-y-8 px-6 py-10">
+    <a href="/charities" class="text-sm text-stone-500 hover:text-stone-900">&larr; All charities</a>
+
+    <section>
+        <h1 class="text-3xl font-semibold text-stone-900" th:text="${charity.name}">Charity name</h1>
+        <p class="mt-1 text-sm text-stone-500">
+            Registered charity number <span class="tabular-nums" th:text="${charity.registeredNumber}">0000000</span>
+            <th:block th:if="${charity.charityType}"> · <span th:text="${charity.charityType}">Type</span></th:block>
+            <th:block th:if="${charity.registeredSince}"> · Registered since <span th:text="${charity.registeredSince}">date</span></th:block>
+        </p>
+        <p class="mt-1 text-sm text-stone-500" th:if="${!#lists.isEmpty(charity.otherNames)}">
+            Also known as <span th:text="${#strings.listJoin(charity.otherNames, ', ')}">Other names</span>
+        </p>
+    </section>
+
+    <section th:if="${!#lists.isEmpty(charity.warnings)}" class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <ul class="list-disc space-y-1 pl-5">
+            <li th:each="warning : ${charity.warnings}" th:text="${warning}">Warning</li>
+        </ul>
+    </section>
+
+    <div class="grid gap-6 md:grid-cols-3">
+        <div class="space-y-6 md:col-span-2">
+            <section class="space-y-5 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+                <h2 class="text-lg font-semibold text-stone-900">What we do</h2>
+                <p class="leading-relaxed text-stone-700" th:if="${charity.activities}" th:text="${charity.activities}">Activities</p>
+
+                <div th:if="${!#lists.isEmpty(charity.whatItDoes)}">
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Causes</h3>
+                    <ul class="mt-2 flex flex-wrap gap-2">
+                        <li th:each="item : ${charity.whatItDoes}" th:text="${item}"
+                            class="rounded-full bg-emerald-50 px-3 py-1 text-sm text-emerald-700">Cause</li>
+                    </ul>
+                </div>
+                <div th:if="${!#lists.isEmpty(charity.whoItHelps)}">
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Who it helps</h3>
+                    <ul class="mt-2 flex flex-wrap gap-2">
+                        <li th:each="item : ${charity.whoItHelps}" th:text="${item}"
+                            class="rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-700">Group</li>
+                    </ul>
+                </div>
+                <div th:if="${!#lists.isEmpty(charity.howItHelps)}">
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">How it helps</h3>
+                    <ul class="mt-2 flex flex-wrap gap-2">
+                        <li th:each="item : ${charity.howItHelps}" th:text="${item}"
+                            class="rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-700">Method</li>
+                    </ul>
+                </div>
+                <details th:if="${charity.charitableObjects}" class="text-sm">
+                    <summary class="cursor-pointer font-medium text-emerald-700">Charitable objects (from its governing document)</summary>
+                    <p class="mt-2 whitespace-pre-line leading-relaxed text-stone-700" th:text="${charity.charitableObjects}">Objects</p>
+                </details>
+            </section>
+
+            <section th:if="${charity.hasWhereItWorks()}" class="space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+                <h2 class="text-lg font-semibold text-stone-900">Where it works</h2>
+                <div th:if="${!#lists.isEmpty(charity.areasInUk)}">
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">England and Wales</h3>
+                    <ul class="mt-2 flex flex-wrap gap-2">
+                        <li th:each="area : ${charity.areasInUk}" th:text="${area}"
+                            class="rounded-full bg-stone-100 px-3 py-1 text-sm text-stone-700">Area</li>
+                    </ul>
+                </div>
+                <div th:each="entry : ${charity.countriesByContinent}">
+                    <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500" th:text="${entry.key}">Continent</h3>
+                    <p class="mt-1 text-sm text-stone-700" th:text="${#strings.listJoin(entry.value, ', ')}">Countries</p>
+                </div>
+                <p th:if="${charity.areaOfBenefit}" class="text-sm text-stone-500">
+                    Area of benefit: <span th:text="${charity.areaOfBenefit}">Area</span>
+                </p>
+            </section>
+        </div>
+
+        <div class="space-y-6">
+            <section class="space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+                <h2 class="text-lg font-semibold text-stone-900">Contact</h2>
+                <dl class="space-y-3 text-sm">
+                    <div th:if="${charity.address}">
+                        <dt class="text-stone-500">Address</dt>
+                        <dd th:text="${charity.address}">Address</dd>
+                    </div>
+                    <div th:if="${charity.phone}">
+                        <dt class="text-stone-500">Phone</dt>
+                        <dd><a class="text-emerald-700 hover:underline" th:href="'tel:' + ${charity.phone}" th:text="${charity.phone}">Phone</a></dd>
+                    </div>
+                    <div th:if="${charity.email}">
+                        <dt class="text-stone-500">Email</dt>
+                        <dd><a class="break-all text-emerald-700 hover:underline" th:href="'mailto:' + ${charity.email}" th:text="${charity.email}">Email</a></dd>
+                    </div>
+                    <div th:if="${charity.website}">
+                        <dt class="text-stone-500">Website</dt>
+                        <dd><a class="break-all text-emerald-700 hover:underline" th:href="${charity.website}" th:text="${charity.website}"
+                               target="_blank" rel="noopener noreferrer">Website</a></dd>
+                    </div>
+                </dl>
+                <p class="text-sm text-stone-500" th:if="${!charity.hasContactDetails()}">
+                    No public contact details are listed for this charity.
+                </p>
+            </section>
+
+            <section th:if="${charity.finances != null or charity.people != null or charity.giftAid != null}"
+                     class="space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+                <h2 class="text-lg font-semibold text-stone-900">At a glance</h2>
+                <dl class="space-y-3 text-sm">
+                    <th:block th:if="${charity.finances}">
+                        <div th:if="${charity.finances.income != null}">
+                            <dt class="text-stone-500">Income</dt>
+                            <dd class="tabular-nums" th:text="'£' + ${#numbers.formatInteger(charity.finances.income, 1, 'COMMA')}">£0</dd>
+                        </div>
+                        <div th:if="${charity.finances.expenditure != null}">
+                            <dt class="text-stone-500">Spending</dt>
+                            <dd class="tabular-nums" th:text="'£' + ${#numbers.formatInteger(charity.finances.expenditure, 1, 'COMMA')}">£0</dd>
+                        </div>
+                        <p th:if="${charity.finances.yearEnd}" class="text-xs text-stone-400">
+                            Financial year ending <span th:text="${charity.finances.yearEnd}">date</span>
+                        </p>
+                    </th:block>
+                    <th:block th:if="${charity.people}">
+                        <div th:if="${charity.people.employees != null}">
+                            <dt class="text-stone-500">Staff (full-time equivalent)</dt>
+                            <dd class="tabular-nums" th:text="${#numbers.formatInteger(charity.people.employees, 1, 'COMMA')}">0</dd>
+                        </div>
+                        <div th:if="${charity.people.volunteers != null}">
+                            <dt class="text-stone-500">Volunteers</dt>
+                            <dd class="tabular-nums" th:text="${#numbers.formatInteger(charity.people.volunteers, 1, 'COMMA')}">0</dd>
+                        </div>
+                        <div th:if="${charity.people.trustees != null}">
+                            <dt class="text-stone-500">Trustees</dt>
+                            <dd class="tabular-nums" th:text="${charity.people.trustees}">0</dd>
+                        </div>
+                    </th:block>
+                    <div th:if="${charity.giftAid != null}">
+                        <dt class="text-stone-500">Gift Aid</dt>
+                        <dd th:text="${charity.giftAid} ? 'Registered with HMRC' : 'Not registered'">Registered</dd>
+                    </div>
+                </dl>
+            </section>
+        </div>
+    </div>
+
+    <section th:if="${!#lists.isEmpty(charity.spending) or !#lists.isEmpty(charity.incomeSources) or !#lists.isEmpty(charity.history)}"
+             class="space-y-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-stone-900">Money</h2>
+        <div class="grid gap-8 md:grid-cols-2">
+            <div th:if="${!#lists.isEmpty(charity.spending)}">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Where the money goes</h3>
+                <ul class="mt-3 space-y-3 text-sm">
+                    <li th:each="share : ${charity.spending}">
+                        <div class="flex justify-between">
+                            <span th:text="${share.label}">Label</span>
+                            <span class="tabular-nums text-stone-500" th:text="${share.percent} + '%'">0%</span>
+                        </div>
+                        <div class="mt-1 h-2 rounded-full bg-stone-100">
+                            <div class="h-2 rounded-full bg-emerald-500" th:style="'width:' + ${share.percent} + '%'"></div>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+            <div th:if="${!#lists.isEmpty(charity.incomeSources)}">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Where the money comes from</h3>
+                <ul class="mt-3 space-y-3 text-sm">
+                    <li th:each="share : ${charity.incomeSources}">
+                        <div class="flex justify-between">
+                            <span th:text="${share.label}">Label</span>
+                            <span class="tabular-nums text-stone-500" th:text="${share.percent} + '%'">0%</span>
+                        </div>
+                        <div class="mt-1 h-2 rounded-full bg-stone-100">
+                            <div class="h-2 rounded-full bg-sky-500" th:style="'width:' + ${share.percent} + '%'"></div>
+                        </div>
+                    </li>
+                </ul>
+                <p th:if="${charity.governmentFunding}" class="mt-3 text-xs text-stone-500">
+                    Includes <span th:text="'£' + ${#numbers.formatInteger(charity.governmentFunding, 1, 'COMMA')}">£0</span>
+                    from government grants and contracts.
+                </p>
+            </div>
+        </div>
+
+        <div th:if="${!#lists.isEmpty(charity.history)}">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Last five years</h3>
+            <p class="mt-1 flex gap-4 text-xs text-stone-500">
+                <span><span class="inline-block h-2 w-3 rounded-sm bg-emerald-500"></span> Income</span>
+                <span><span class="inline-block h-2 w-3 rounded-sm bg-stone-400"></span> Spending</span>
+            </p>
+            <ul class="mt-3 space-y-3 text-sm">
+                <li th:each="year : ${charity.history}" class="grid grid-cols-[5rem_1fr] items-center gap-3">
+                    <span class="text-stone-500" th:text="${year.yearEnd}">Mar 2024</span>
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2">
+                            <div class="h-2 rounded-full bg-emerald-500" th:style="'width:' + ${year.incomeWidth} + '%'"></div>
+                            <span class="shrink-0 tabular-nums text-xs text-stone-500" th:text="'£' + ${#numbers.formatInteger(year.income, 1, 'COMMA')}">£0</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="h-2 rounded-full bg-stone-400" th:style="'width:' + ${year.expenditureWidth} + '%'"></div>
+                            <span class="shrink-0 tabular-nums text-xs text-stone-500" th:text="'£' + ${#numbers.formatInteger(year.expenditure, 1, 'COMMA')}">£0</span>
+                        </div>
+                    </div>
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <section th:if="${!#lists.isEmpty(charity.trustees) or !#lists.isEmpty(charity.policies) or !#lists.isEmpty(charity.payBands) or !#lists.isEmpty(charity.otherRegulators)}"
+             class="space-y-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-stone-900">People and governance</h2>
+        <div class="grid gap-8 md:grid-cols-2">
+            <div th:if="${!#lists.isEmpty(charity.trustees)}">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Trustees</h3>
+                <ul class="mt-2 space-y-1 text-sm text-stone-700">
+                    <li th:each="trustee : ${charity.trustees}" th:text="${trustee}">Trustee</li>
+                </ul>
+            </div>
+            <div th:if="${!#lists.isEmpty(charity.policies)}">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Policies in place</h3>
+                <ul class="mt-2 flex flex-wrap gap-2">
+                    <li th:each="item : ${charity.policies}" th:text="${item}"
+                        class="rounded-full bg-emerald-50 px-3 py-1 text-sm text-emerald-700">Policy</li>
+                </ul>
+            </div>
+            <div th:if="${!#lists.isEmpty(charity.payBands)}">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Staff paid over £60,000</h3>
+                <table class="mt-2 w-full text-sm">
+                    <tr th:each="band : ${charity.payBands}" class="border-b border-stone-100 last:border-0">
+                        <td class="py-1 text-stone-700" th:text="${band.label}">£60,001 – £70,000</td>
+                        <td class="py-1 text-right tabular-nums text-stone-500" th:text="${band.count}">0</td>
+                    </tr>
+                </table>
+            </div>
+            <div th:if="${!#lists.isEmpty(charity.otherRegulators)}">
+                <h3 class="text-xs font-semibold uppercase tracking-wide text-stone-500">Also regulated by</h3>
+                <ul class="mt-2 space-y-1 text-sm">
+                    <li th:each="regulator : ${charity.otherRegulators}">
+                        <a th:if="${regulator.url}" th:href="${regulator.url}" th:text="${regulator.name}"
+                           class="text-emerald-700 hover:underline" target="_blank" rel="noopener noreferrer">Regulator</a>
+                        <span th:unless="${regulator.url}" th:text="${regulator.name}">Regulator</span>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <section th:if="${!#lists.isEmpty(charity.regulatoryReports)}"
+             class="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-6">
+        <h2 class="text-lg font-semibold text-amber-900">Charity Commission reports</h2>
+        <ul class="space-y-2 text-sm text-amber-900">
+            <li th:each="report : ${charity.regulatoryReports}">
+                <a th:if="${report.url}" th:href="${report.url}" th:text="${report.name}"
+                   class="font-medium underline" target="_blank" rel="noopener noreferrer">Report</a>
+                <span th:unless="${report.url}" class="font-medium" th:text="${report.name}">Report</span>
+                <span th:if="${report.published}" class="text-amber-700"> · published <span th:text="${report.published}">date</span></span>
+            </li>
+        </ul>
+    </section>
+
+    <p class="text-xs text-stone-400">
+        Data from the Charity Commission Register of Charities, under the Open Government Licence v3.0.
+    </p>
+</main>
+
+<footer class="border-t border-stone-200 py-6 text-center text-xs text-stone-400">
+    Project Charity · MVP
+</footer>
+</body>
+</html>
