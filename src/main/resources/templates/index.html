@@ -76,6 +76,68 @@
         </form>
     </section>
 
+    <!-- Pies: saved splits of points across several charities (users only) -->
+    <section id="pies-section" class="hidden">
+        <div class="flex items-baseline justify-between">
+            <div>
+                <h2 class="text-xl font-semibold">Your pies</h2>
+                <p class="text-sm text-stone-500">Split one donation across several charities, in the proportions you choose.</p>
+            </div>
+            <button id="new-pie" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:border-emerald-500">
+                + New pie
+            </button>
+        </div>
+
+        <!-- Editor for a new or existing pie -->
+        <form id="pie-editor" class="mt-4 hidden rounded-xl border border-stone-200 bg-white p-6 shadow-sm" novalidate>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h3 id="pie-editor-title" class="font-semibold">New pie</h3>
+                <input id="pie-name" maxlength="50" placeholder="Pie name, e.g. Monthly giving" aria-label="Pie name"
+                       class="w-full rounded-md border border-stone-300 px-3 py-2 text-sm sm:w-72">
+            </div>
+
+            <div class="mt-6 grid items-start gap-8 md:grid-cols-[12rem_1fr]">
+                <div class="mx-auto text-center">
+                    <div class="relative h-48 w-48">
+                        <svg id="pie-editor-chart" viewBox="0 0 42 42" class="h-full w-full -rotate-90" role="img"></svg>
+                        <div class="pointer-events-none absolute inset-0 grid place-items-center">
+                            <span id="pie-editor-total" class="text-2xl font-semibold tabular-nums"></span>
+                        </div>
+                    </div>
+                    <p id="pie-editor-status" class="mt-3 text-sm" aria-live="polite"></p>
+                </div>
+
+                <div>
+                    <ul id="pie-editor-rows" class="space-y-2"></ul>
+                    <p id="pie-editor-no-charities" class="hidden text-sm text-stone-500">There are no charities to add yet.</p>
+                    <div class="mt-3 flex flex-wrap gap-2">
+                        <button type="button" id="pie-add-slice"
+                                class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:border-emerald-500 disabled:opacity-40">
+                            + Add charity
+                        </button>
+                        <button type="button" id="pie-split-evenly"
+                                class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:border-emerald-500 disabled:opacity-40">
+                            Split evenly
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-2 border-t border-stone-100 pt-4">
+                <button type="button" id="pie-cancel" class="rounded-md px-4 py-2 text-sm text-stone-600 hover:text-stone-900">Cancel</button>
+                <button id="pie-save"
+                        class="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40">
+                    Save pie
+                </button>
+            </div>
+        </form>
+
+        <div id="pie-list" class="mt-4 grid gap-4 md:grid-cols-2"></div>
+        <div id="pie-empty" class="mt-4 hidden rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
+            No pies yet. Make one to split a donation across the charities you care about.
+        </div>
+    </section>
+
     <!-- Hero: charity -->
     <section id="charity-hero" class="hidden rounded-2xl bg-stone-900 p-8 text-white">
         <div class="flex flex-wrap items-end justify-between gap-6">
@@ -259,6 +321,434 @@
         $('activity-empty').textContent = 'No donations yet. Pick a charity above to get started.';
     }
 
+    // ---------- Pies ----------
+
+    // Slice colours: a palette checked for colour blindness, given out in this order
+    const PIE_COLOURS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+    const UNASSIGNED_COLOUR = '#e7e5e4';
+    const MAX_SLICES = PIE_COLOURS.length; // same limit as PieService.MAX_SLICES
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    let allCharities = [];
+    let editor = null; // the pie being edited: { id, slices: [{ charityId, percentage, colour }], highlight }
+
+    const charityName = (id) => allCharities.find(c => c.id === id)?.name ?? 'Unknown charity';
+    const totalOf = (slices) => slices.reduce((sum, s) => sum + s.percentage, 0);
+    const apiMessage = (e, conflict) => e.data?.message || errorText(e, conflict);
+
+    // Same rule as PieService.split: round each share down, leftover points go to the largest slice
+    function splitAmount(amount, percentages) {
+        const shares = percentages.map(p => Math.floor(amount * p / 100));
+        const largest = percentages.indexOf(Math.max(...percentages));
+        shares[largest] += amount - shares.reduce((a, b) => a + b, 0);
+        return shares;
+    }
+
+    // Draws a donut: one circle per slice, each dashed so only its share of the ring shows.
+    // slices: [{ name, percentage, colour }]. Anything short of 100% shows as a grey "Unassigned" slice.
+    function drawDonut(svg, slices, { highlight = null, onHover = null, onClick = null } = {}) {
+        svg.replaceChildren();
+        const total = totalOf(slices);
+        const parts = slices.map((s, index) => ({ ...s, index }));
+        if (total < 100) {
+            parts.push({ name: 'Unassigned', percentage: 100 - total, colour: UNASSIGNED_COLOUR, index: null });
+        }
+        const scale = total > 100 ? 100 / total : 1; // over 100%: still draw a whole ring, in proportion
+        const gap = parts.length > 1 ? 0.8 : 0;
+
+        let offset = 0;
+        for (const part of parts) {
+            const length = part.percentage * scale;
+            const isSlice = part.index !== null;
+            const circle = document.createElementNS(SVG_NS, 'circle');
+            circle.setAttribute('cx', 21);
+            circle.setAttribute('cy', 21);
+            circle.setAttribute('r', 15.9);
+            circle.setAttribute('pathLength', 100);
+            circle.setAttribute('fill', 'none');
+            circle.setAttribute('stroke', part.colour);
+            circle.setAttribute('stroke-width', isSlice && highlight === part.index ? 7.5 : 6);
+            circle.setAttribute('stroke-dasharray', `${Math.max(length - gap, 0.01)} ${100 - length + gap}`);
+            circle.setAttribute('stroke-dashoffset', -offset);
+            circle.style.transition = 'opacity 120ms, stroke-width 120ms';
+            if (highlight !== null && highlight !== part.index) {
+                circle.style.opacity = 0.35;
+            }
+            if (isSlice && onHover) {
+                circle.addEventListener('mouseenter', () => onHover(part.index));
+                circle.addEventListener('mouseleave', () => onHover(null));
+            }
+            if (isSlice && onClick) {
+                circle.style.cursor = 'pointer';
+                circle.addEventListener('click', () => onClick(part.index));
+            }
+            const title = document.createElementNS(SVG_NS, 'title');
+            title.textContent = `${part.name} · ${part.percentage}%`;
+            circle.append(title);
+            svg.append(circle);
+            offset += length;
+        }
+        svg.setAttribute('aria-label', slices.length
+            ? 'Pie chart: ' + slices.map(s => `${s.name} ${s.percentage}%`).join(', ')
+            : 'Empty pie chart');
+    }
+
+    // ----- Saved pies -----
+
+    function renderPies(pies) {
+        const list = $('pie-list');
+        list.replaceChildren(...pies.map(pieCard));
+        show('pie-empty', pies.length === 0 && !editor);
+    }
+
+    function pieCard(pie) {
+        const slices = pie.slices.map((s, i) => ({
+            charityId: s.charityId, name: s.charityName, percentage: s.percentage, colour: PIE_COLOURS[i],
+        }));
+        const needsUpdating = totalOf(slices) !== 100; // e.g. a charity in it deleted its account
+
+        const card = document.createElement('div');
+        card.className = 'flex flex-col gap-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm';
+
+        const top = document.createElement('div');
+        top.className = 'flex items-start gap-5';
+
+        const chart = document.createElementNS(SVG_NS, 'svg');
+        chart.setAttribute('viewBox', '0 0 42 42');
+        chart.setAttribute('role', 'img');
+        chart.setAttribute('class', 'h-24 w-24 shrink-0 -rotate-90');
+
+        const info = document.createElement('div');
+        info.className = 'min-w-0 flex-1';
+        const name = document.createElement('h3');
+        name.className = 'font-semibold';
+        name.textContent = pie.name;
+        const legend = document.createElement('ul');
+        legend.className = 'mt-2 space-y-1 text-sm';
+
+        const legendRows = slices.map((slice, i) => {
+            const row = document.createElement('li');
+            row.className = 'flex items-center gap-2 rounded px-1';
+            const swatch = document.createElement('span');
+            swatch.className = 'h-2.5 w-2.5 shrink-0 rounded-full';
+            swatch.style.background = slice.colour;
+            const label = document.createElement('span');
+            label.className = 'min-w-0 flex-1 truncate';
+            label.textContent = slice.name;
+            const pct = document.createElement('span');
+            pct.className = 'text-stone-500 tabular-nums';
+            pct.textContent = `${slice.percentage}%`;
+            row.append(swatch, label, pct);
+            row.addEventListener('mouseenter', () => highlight(i));
+            row.addEventListener('mouseleave', () => highlight(null));
+            return row;
+        });
+        legend.append(...legendRows);
+
+        // Hovering a slice or a legend row highlights both
+        function highlight(index) {
+            drawDonut(chart, slices, { highlight: index, onHover: highlight });
+            legendRows.forEach((row, i) => row.classList.toggle('bg-stone-100', i === index));
+        }
+        highlight(null);
+
+        info.append(name, legend);
+        top.append(chart, info);
+        card.append(top);
+
+        if (needsUpdating) {
+            const warning = document.createElement('p');
+            warning.className = 'rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900';
+            warning.textContent = '⚠ This pie no longer adds up to 100%, because a charity in it has left. Edit it to donate again.';
+            card.append(warning);
+        } else {
+            card.append(pieDonateForm(pie, slices));
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'flex gap-4 border-t border-stone-100 pt-3 text-sm';
+        const edit = document.createElement('button');
+        edit.className = 'text-stone-600 hover:text-stone-900';
+        edit.textContent = 'Edit';
+        edit.onclick = () => openEditor(pie);
+        const remove = document.createElement('button');
+        remove.className = 'text-stone-600 hover:text-red-700';
+        remove.textContent = 'Delete';
+        remove.onclick = () => deletePie(pie);
+        actions.append(edit, remove);
+        card.append(actions);
+
+        return card;
+    }
+
+    function pieDonateForm(pie, slices) {
+        const form = document.createElement('form');
+
+        const fields = document.createElement('div');
+        fields.className = 'flex gap-2';
+        const amount = document.createElement('input');
+        amount.type = 'number';
+        amount.min = '1';
+        amount.max = '10000';
+        amount.required = true;
+        amount.placeholder = 'Points';
+        amount.setAttribute('aria-label', `Points to donate through ${pie.name}`);
+        amount.className = 'w-full min-w-0 rounded-md border border-stone-300 px-3 py-2 text-sm';
+        const button = document.createElement('button');
+        button.className = 'shrink-0 rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700';
+        button.textContent = 'Donate via pie';
+        fields.append(amount, button);
+
+        // Shows how the amount will be split as the user types
+        const preview = document.createElement('p');
+        preview.className = 'mt-2 min-h-5 text-xs text-stone-500 tabular-nums';
+        amount.oninput = () => {
+            const value = Number(amount.value);
+            if (!Number.isInteger(value) || value < 1) {
+                preview.textContent = '';
+                return;
+            }
+            const shares = splitAmount(value, slices.map(s => s.percentage));
+            preview.textContent = slices
+                .map((s, i) => shares[i] > 0 ? `${s.name} ${fmt(shares[i])}` : null)
+                .filter(Boolean)
+                .join(' · ');
+        };
+
+        form.append(fields, preview);
+        form.onsubmit = async (ev) => {
+            ev.preventDefault();
+            button.disabled = true;
+            try {
+                const result = await api('POST', `/api/users/me/pies/${pie.id}/donations`, { amount: Number(amount.value) });
+                const count = result.donations.length;
+                toast(`Donated ${fmt(result.amount)} points across ${count} ${count === 1 ? 'charity' : 'charities'}`);
+                await render();
+            } catch (e) {
+                toast(apiMessage(e, 'Not enough points'), false);
+                button.disabled = false;
+            }
+        };
+        return form;
+    }
+
+    async function deletePie(pie) {
+        if (!confirm(`Delete the pie "${pie.name}"? Your past donations stay in your history.`)) return;
+        try {
+            await api('DELETE', `/api/users/me/pies/${pie.id}`);
+            if (editor?.id === pie.id) closeEditor();
+            toast('Pie deleted');
+            await render();
+        } catch (e) { toast(apiMessage(e), false); }
+    }
+
+    // ----- Editor -----
+
+    function openEditor(pie = null) {
+        editor = {
+            id: pie?.id ?? null,
+            slices: pie
+                ? pie.slices
+                    .filter(s => allCharities.some(c => c.id === s.charityId))
+                    .map((s, i) => ({ charityId: s.charityId, percentage: s.percentage, colour: PIE_COLOURS[i] }))
+                : [],
+            highlight: null,
+        };
+        if (!pie && allCharities.length) {
+            editor.slices.push({ charityId: allCharities[0].id, percentage: 100, colour: PIE_COLOURS[0] });
+        }
+        $('pie-editor-title').textContent = pie ? `Edit "${pie.name}"` : 'New pie';
+        $('pie-name').value = pie?.name ?? '';
+        show('pie-editor');
+        show('new-pie', false);
+        show('pie-empty', false);
+        renderEditorRows();
+        $('pie-editor').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        $('pie-name').focus();
+    }
+
+    function closeEditor() {
+        editor = null;
+        show('pie-editor', false);
+        show('new-pie');
+        show('pie-empty', $('pie-list').children.length === 0);
+    }
+
+    function renderEditorRows() {
+        const rows = $('pie-editor-rows');
+        rows.replaceChildren();
+        editor.slices.forEach((slice, i) => {
+            const row = document.createElement('li');
+            row.className = 'flex items-center gap-3 rounded-lg p-2 transition-colors';
+            row.addEventListener('mouseenter', () => setHighlight(i));
+            row.addEventListener('mouseleave', () => setHighlight(null));
+
+            const swatch = document.createElement('span');
+            swatch.className = 'h-3 w-3 shrink-0 rounded-full';
+            swatch.style.background = slice.colour;
+
+            const select = document.createElement('select');
+            select.className = 'w-40 min-w-0 rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm';
+            select.setAttribute('aria-label', `Charity for slice ${i + 1}`);
+            for (const charity of allCharities) {
+                const option = document.createElement('option');
+                option.value = charity.id;
+                option.textContent = charity.name;
+                option.selected = charity.id === slice.charityId;
+                // A charity can only be in a pie once
+                option.disabled = editor.slices.some((s, j) => j !== i && s.charityId === charity.id);
+                select.append(option);
+            }
+            select.onchange = () => {
+                slice.charityId = Number(select.value);
+                renderEditorRows();
+            };
+
+            const range = document.createElement('input');
+            range.type = 'range';
+            range.min = '1';
+            range.max = '100';
+            range.value = slice.percentage;
+            range.className = 'min-w-0 flex-1';
+            range.style.accentColor = slice.colour;
+            range.setAttribute('aria-label', `Percentage for ${charityName(slice.charityId)}`);
+
+            const number = document.createElement('input');
+            number.type = 'number';
+            number.min = '1';
+            number.max = '100';
+            number.value = slice.percentage;
+            number.dataset.slice = i;
+            number.className = 'w-16 rounded-md border border-stone-300 px-2 py-1.5 text-right text-sm tabular-nums';
+            number.setAttribute('aria-label', `Percentage for ${charityName(slice.charityId)}`);
+
+            const percent = document.createElement('span');
+            percent.className = 'text-sm text-stone-500';
+            percent.textContent = '%';
+
+            range.oninput = () => {
+                slice.percentage = Number(range.value);
+                number.value = range.value;
+                updateEditor();
+            };
+            number.oninput = () => {
+                const value = Number(number.value);
+                if (!Number.isInteger(value) || value < 1 || value > 100) return; // wait for a usable number
+                slice.percentage = value;
+                range.value = value;
+                updateEditor();
+            };
+            number.onblur = () => { number.value = slice.percentage; }; // undo anything left invalid
+
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.className = 'rounded px-2 text-lg leading-none text-stone-400 hover:text-red-700';
+            remove.textContent = '×';
+            remove.setAttribute('aria-label', `Remove ${charityName(slice.charityId)}`);
+            remove.onclick = () => {
+                editor.slices.splice(i, 1);
+                editor.highlight = null;
+                renderEditorRows();
+            };
+
+            row.append(swatch, select, range, number, percent, remove);
+            rows.append(row);
+        });
+        updateEditor();
+    }
+
+    function setHighlight(index) {
+        if (!editor) return;
+        editor.highlight = index;
+        [...$('pie-editor-rows').children].forEach((row, i) => row.classList.toggle('bg-stone-100', i === index));
+        drawEditorChart();
+    }
+
+    function drawEditorChart() {
+        drawDonut($('pie-editor-chart'),
+            editor.slices.map(s => ({ ...s, name: charityName(s.charityId) })),
+            {
+                highlight: editor.highlight,
+                onHover: setHighlight,
+                onClick: (i) => document.querySelector(`#pie-editor-rows input[data-slice="${i}"]`)?.focus(),
+            });
+    }
+
+    // Redraws the chart and works out whether the pie can be saved
+    function updateEditor() {
+        const total = totalOf(editor.slices);
+        const named = $('pie-name').value.trim().length > 0;
+        drawEditorChart();
+
+        $('pie-editor-total').textContent = `${total}%`;
+        const status = $('pie-editor-status');
+        status.className = 'mt-3 text-sm';
+        if (!editor.slices.length) {
+            status.textContent = 'Add a charity to start';
+            status.classList.add('text-stone-500');
+        } else if (total < 100) {
+            status.textContent = `${100 - total}% left to assign`;
+            status.classList.add('text-stone-600');
+        } else if (total > 100) {
+            status.textContent = `${total - 100}% too much: lower a slice`;
+            status.classList.add('text-red-700');
+        } else {
+            status.textContent = named ? '✓ Ready to save' : '✓ Adds up. Now give it a name';
+            status.classList.add('text-emerald-700');
+        }
+
+        const maxSlices = Math.min(MAX_SLICES, allCharities.length);
+        $('pie-add-slice').disabled = editor.slices.length >= maxSlices;
+        $('pie-add-slice').title = editor.slices.length >= MAX_SLICES ? `A pie can have at most ${MAX_SLICES} charities` : '';
+        $('pie-split-evenly').disabled = editor.slices.length === 0;
+        $('pie-save').disabled = total !== 100 || !named || !editor.slices.length;
+        show('pie-editor-no-charities', allCharities.length === 0);
+    }
+
+    $('new-pie').onclick = () => openEditor();
+    $('pie-cancel').onclick = closeEditor;
+    $('pie-name').oninput = () => updateEditor();
+
+    $('pie-add-slice').onclick = () => {
+        const unused = allCharities.find(c => !editor.slices.some(s => s.charityId === c.id));
+        if (!unused) return;
+        const remaining = 100 - totalOf(editor.slices);
+        editor.slices.push({
+            charityId: unused.id,
+            percentage: remaining > 0 ? remaining : 1,
+            colour: PIE_COLOURS.find(c => !editor.slices.some(s => s.colour === c)),
+        });
+        renderEditorRows();
+    };
+
+    $('pie-split-evenly').onclick = () => {
+        const n = editor.slices.length;
+        const base = Math.floor(100 / n);
+        editor.slices.forEach((slice, i) => { slice.percentage = base + (i < 100 - base * n ? 1 : 0); });
+        renderEditorRows();
+    };
+
+    $('pie-editor').onsubmit = async (ev) => {
+        ev.preventDefault();
+        if ($('pie-save').disabled) return;
+        const body = {
+            name: $('pie-name').value.trim(),
+            slices: editor.slices.map(s => ({ charityId: s.charityId, percentage: s.percentage })),
+        };
+        try {
+            if (editor.id) {
+                await api('PUT', `/api/users/me/pies/${editor.id}`, body);
+            } else {
+                await api('POST', '/api/users/me/pies', body);
+            }
+            toast('Pie saved');
+            closeEditor();
+            await render();
+        } catch (e) { toast(apiMessage(e, 'You already have a pie with that name'), false); }
+    };
+
+    // ---------- Page ----------
+
     async function render() {
         me = await loadMe();
 
@@ -285,7 +775,13 @@
         }
 
         if (me.type !== 'PENDING') {
-            renderCharities(await api('GET', '/api/charities'));
+            allCharities = await api('GET', '/api/charities');
+            renderCharities(allCharities);
+        }
+
+        show('pies-section', me.type === 'USER');
+        if (me.type === 'USER') {
+            renderPies(await api('GET', '/api/users/me/pies'));
         }
     }
 

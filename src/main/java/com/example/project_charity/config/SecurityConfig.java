@@ -42,6 +42,7 @@ public class SecurityConfig {
                         .requestMatchers("/images/**", "/error").permitAll()
                         // Only user accounts can change, top up or delete users (ownership is checked in UserController)
                         .requestMatchers(HttpMethod.POST, "/api/users/**").hasAuthority(ROLE_USER)
+                        .requestMatchers(HttpMethod.PUT, "/api/users/**").hasAuthority(ROLE_USER)
                         .requestMatchers(HttpMethod.PATCH, "/api/users/**").hasAuthority(ROLE_USER)
                         .requestMatchers(HttpMethod.DELETE, "/api/users/**").hasAuthority(ROLE_USER)
                         // Only charity accounts can change or delete charities (ownership is checked in CharitiesController)
