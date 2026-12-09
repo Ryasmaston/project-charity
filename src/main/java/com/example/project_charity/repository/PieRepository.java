@@ -20,6 +20,8 @@ public interface PieRepository extends JpaRepository<Pie, Long> {
 
     Optional<Pie> findByIdAndVisibility(Long id, PieVisibility visibility);
 
+    Optional<Pie> findByUserIdAndName(Long userId, String name);
+
     boolean existsByUserIdAndName(Long userId, String name);
 
     boolean existsByUserIdAndNameAndIdNot(Long userId, String name, Long id);
