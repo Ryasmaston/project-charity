@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Site header for the /pies pages. "Pies" is the current page. -->
+<header th:fragment="header" class="border-b border-stone-200 bg-white">
+    <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+        <a href="/" class="flex items-center gap-2">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-600 text-sm font-bold text-white">PC</span>
+            <span class="font-semibold">Project Charity</span>
+        </a>
+        <div class="flex items-center gap-5 text-sm">
+            <a href="/" class="text-stone-500 hover:text-stone-900">Home</a>
+            <a href="/charities" class="text-stone-500 hover:text-stone-900">Charities</a>
+            <a href="/markets" class="text-stone-500 hover:text-stone-900">Markets</a>
+            <a href="/pies" class="font-medium text-stone-900" aria-current="page">Pies</a>
+            <form method="post" action="/logout">
+                <button class="text-stone-500 hover:text-stone-900">Log out</button>
+            </form>
+        </div>
+    </nav>
+</header>
+
+<!--
+    One shared pie. The donut and swatch colours are drawn by /js/pie-chart.js (see the "pies" script below),
+    from each legend row's data-name and data-percentage, so the colours are defined in one place.
+-->
+<article th:fragment="card(pie, canCopy)" class="pie-card flex flex-col gap-4 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+    <div class="flex items-start gap-5">
+        <svg viewBox="0 0 42 42" role="img" class="pie-chart h-24 w-24 shrink-0 -rotate-90"></svg>
+        <div class="min-w-0 flex-1">
+            <h3 class="font-semibold">
+                <a th:href="@{/pies/{id}(id=${pie.id})}" th:text="${pie.name}" class="hover:underline">Pie name</a>
+            </h3>
+            <p class="text-xs text-stone-500">
+                by <span th:text="${pie.ownerName ?: 'Project Charity'}">alice</span>
+                · <span th:text="${pie.copyCount == 0 ? 'not copied yet'
+                                  : (pie.copyCount == 1 ? 'copied once' : 'copied ' + pie.copyCount + ' times')}">copied 3 times</span>
+            </p>
+            <ul class="pie-legend mt-2 space-y-1 text-sm">
+                <li th:each="slice : ${pie.slices}" class="flex items-center gap-2 rounded px-1"
+                    th:data-name="${slice.charityName}" th:data-percentage="${slice.percentage}">
+                    <span class="pie-swatch h-2.5 w-2.5 shrink-0 rounded-full bg-stone-300"></span>
+                    <span th:text="${slice.charityName}" class="min-w-0 flex-1 truncate">Charity</span>
+                    <span class="text-stone-500 tabular-nums" th:text="${slice.percentage} + '%'">50%</span>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3 border-t border-stone-100 pt-3 text-sm">
+        <span th:if="${pie.mine}" class="rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-600">Your pie</span>
+        <a th:if="${canCopy and !pie.mine}" th:href="@{/(draft='pie:' + ${pie.id})}"
+           class="rounded-md bg-emerald-600 px-3 py-1.5 font-medium text-white hover:bg-emerald-700">Copy to my pies</a>
+        <button type="button" class="copy-link ml-auto text-stone-600 hover:text-stone-900"
+                th:data-url="@{/pies/{id}(id=${pie.id})}">Copy link</button>
+    </div>
+</article>
+
+<!-- Draws every .pie-card's donut and wires up its "Copy link" button. Needs /js/pie-chart.js first. -->
+<th:block th:fragment="scripts">
+    <script src="/js/pie-chart.js"></script>
+    <script>
+        for (const card of document.querySelectorAll('.pie-card')) {
+            const rows = [...card.querySelectorAll('.pie-legend li')];
+            const slices = rows.map((row, i) => ({
+                name: row.dataset.name, percentage: Number(row.dataset.percentage), colour: PIE_COLOURS[i],
+            }));
+            rows.forEach((row, i) => { row.querySelector('.pie-swatch').style.background = slices[i].colour; });
+            linkedDonut(card.querySelector('.pie-chart'), slices, rows);
+        }
+
+        for (const button of document.querySelectorAll('.copy-link')) {
+            button.onclick = async () => {
+                const url = new URL(button.dataset.url, location.origin).href;
+                try {
+                    await navigator.clipboard.writeText(url);
+                    button.textContent = 'Link copied';
+                } catch {
+                    prompt('Copy this link:', url); // clipboard blocked (e.g. not https): let them copy it by hand
+                }
+                setTimeout(() => { button.textContent = 'Copy link'; }, 2000);
+            };
+        }
+    </script>
+</th:block>
+
+</body>
+</html>

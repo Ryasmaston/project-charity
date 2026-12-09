@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pie not available · Project Charity</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
+
+<header th:replace="~{pies/fragments :: header}"></header>
+
+<main class="mx-auto w-full max-w-xl flex-1 px-6 py-16 text-center">
+    <h1 class="text-2xl font-semibold">This pie isn't available</h1>
+    <p class="mt-2 text-sm text-stone-500">Its owner may have made it private or deleted it.</p>
+    <a href="/pies" class="mt-6 inline-block rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+        Browse shared pies
+    </a>
+</main>
+
+<footer class="border-t border-stone-200 py-6 text-center text-xs text-stone-400">
+    Project Charity · MVP
+</footer>
+</body>
+</html>
