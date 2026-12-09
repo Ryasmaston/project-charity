@@ -70,7 +70,7 @@
                         : (${charity.percentChange >= 0} ? 'text-emerald-700' : 'text-red-700')"
                     th:text="${charity.percentChange == null} ? '-'
                         : (${charity.percentChange > 0} ? '+' : '')
-                          + ${#numbers.formatDecimal(charity.percentChange, 1, 'NONE', 1, 'POINT')} + '%'">-</td>
+                          + ${#numbers.formatDecimal(charity.percentChange, 1, 'COMMA', 1, 'POINT')} + '%'">-</td>
             </tr>
             </tbody>
         </table>

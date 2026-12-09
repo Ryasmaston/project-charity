@@ -140,25 +140,25 @@ public class DevDataSeeder implements ApplicationRunner {
     }
 
     /**
-     * A little activity every day of the previous week (so it has points last week, which the
-     * Rising view requires), then a big spike in the last 7 days.
+     * Modest activity every day of the previous week (so it has points last week, which the
+     * Rising view requires), then points roughly triple in the last 7 days.
      */
     private void riser(Donor donor, Random random) {
         for (int day = 7; day < 14; day++) {
-            donateMany(RISER, day, between(random, 1, 2), 5, 15, donor, random);
+            donateMany(RISER, day, between(random, 2, 4), 50, 100, donor, random);
         }
         for (int day = 0; day < 7; day++) {
             donateMany(RISER, day, between(random, 6, 10), 50, 150, donor, random);
         }
     }
 
-    /** Busy the previous week, almost nothing in the last 7 days. */
+    /** Busy the previous week, then points drop by about two thirds in the last 7 days. */
     private void faller(Donor donor, Random random) {
         for (int day = 7; day < 14; day++) {
             donateMany(FALLER, day, between(random, 6, 10), 50, 150, donor, random);
         }
         for (int day = 0; day < 7; day++) {
-            donateMany(FALLER, day, between(random, 0, 1), 5, 15, donor, random);
+            donateMany(FALLER, day, between(random, 2, 4), 50, 150, donor, random);
         }
     }
 

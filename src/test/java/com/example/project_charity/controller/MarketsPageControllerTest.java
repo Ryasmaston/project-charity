@@ -76,6 +76,16 @@ public class MarketsPageControllerTest {
     }
 
     @Test
+    public void testMarketsPageFormatsLargePercentagesWithThousandsSeparator() throws Exception {
+        TrendingCharity rocket = new TrendingCharity(1, 5L, "Rocket Fund", 2469, 200, 12, 1234.5);
+        when(marketService.getRising(10)).thenReturn(List.of(rocket));
+
+        mockMvc.perform(get("/markets").param("view", "rising"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("+1,234.5%")));
+    }
+
+    @Test
     public void testMarketsPageShowsMessageWhenEmpty() throws Exception {
         when(marketService.getPopular(10)).thenReturn(List.of());
 
