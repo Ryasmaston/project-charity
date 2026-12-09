@@ -16,15 +16,18 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
 /**
- * Dev-only: on every startup, deletes the previous seed data and re-creates fictional
- * charities, users and donations dated relative to now, so the market views have
- * recent activity to show. Never runs under the test profile.
+ * Dev-only: on every startup, finds or creates the fictional seed charities and users (never
+ * deleting them, so their ids stay the same and pie slices, which cascade from charities,
+ * survive), replaces the seed users' donations with fresh ones dated relative to now, and sets
+ * each seed charity's points to the sum of all its donations. Never runs under the test profile.
  */
 @Component
 @Profile("dev")
@@ -73,12 +76,11 @@ public class DevDataSeeder implements ApplicationRunner {
 
     @Transactional
     public void seed(Instant now) {
-        deletePreviousSeedData();
+        deleteSeedUserTransactions();
 
         Random random = new Random(RANDOM_SEED);
-        List<User> users = createUsers();
-        Map<String, Charity> charities = new LinkedHashMap<>();
-        SEED_CHARITY_NAMES.forEach(name -> charities.put(name, new Charity(null, name, 0)));
+        List<User> users = findOrCreateUsers();
+        Map<String, Charity> charities = findOrCreateCharities();
 
         List<Transaction> transactions = new ArrayList<>();
         Donor donor = (charityName, daysAgo, amount) -> {
@@ -100,34 +102,50 @@ public class DevDataSeeder implements ApplicationRunner {
         dormant(donor, random);
         newcomer(donor, random);
 
-        // Points are set before saving so no entity is left dirty in the persistence context.
-        for (Transaction transaction : transactions) {
-            Charity charity = transaction.getCharity();
-            charity.setPoints(charity.getPoints() + transaction.getPointsAmount());
-        }
-        userRepository.saveAll(users);
-        charityRepository.saveAll(charities.values());
         transactionRepository.saveAll(transactions);
+        charityRepository.flush();
+        setPointsFromAllTransactions(charities.values());
     }
 
-    private void deletePreviousSeedData() {
-        String[] charityNames = SEED_CHARITY_NAMES.toArray(new String[0]);
-        String seedUsers = "username LIKE '" + SEED_USER_PREFIX.replace("_", "\\_") + "%'";
+    /** Only the seed users' own donations are replaced; real users' donations are kept. */
+    private void deleteSeedUserTransactions() {
         jdbcTemplate.update(
-                "DELETE FROM transactions WHERE user_id IN (SELECT id FROM users WHERE " + seedUsers + ") " +
-                "OR charity_id IN (SELECT id FROM charities WHERE name = ANY(?))",
-                (Object) charityNames);
-        jdbcTemplate.update("DELETE FROM users WHERE " + seedUsers);
-        jdbcTemplate.update("DELETE FROM charities WHERE name = ANY(?)", (Object) charityNames);
+                "DELETE FROM transactions WHERE user_id IN (SELECT id FROM users WHERE username LIKE '" +
+                SEED_USER_PREFIX.replace("_", "\\_") + "%')");
     }
 
-    private List<User> createUsers() {
+    private List<User> findOrCreateUsers() {
         List<User> users = new ArrayList<>();
         for (int i = 1; i <= SEED_USER_COUNT; i++) {
             String username = SEED_USER_PREFIX + i;
-            users.add(new User(null, username, username + "@example.com", SEED_USER_POINTS));
+            User user = userRepository.findByUsername(username)
+                    .orElseGet(() -> new User(null, username, username + "@example.com", SEED_USER_POINTS));
+            user.setPoints(SEED_USER_POINTS);
+            users.add(user);
         }
-        return users;
+        return userRepository.saveAll(users);
+    }
+
+    private Map<String, Charity> findOrCreateCharities() {
+        Map<String, Charity> charities = new LinkedHashMap<>();
+        for (String name : SEED_CHARITY_NAMES) {
+            Charity charity = charityRepository.findByName(name)
+                    .orElseGet(() -> charityRepository.save(new Charity(null, name, 0)));
+            charities.put(name, charity);
+        }
+        return charities;
+    }
+
+    /** Points are the sum of every donation to the charity, including real users' ones. */
+    private void setPointsFromAllTransactions(Collection<Charity> charities) {
+        Long[] ids = charities.stream().map(Charity::getId).toArray(Long[]::new);
+        Map<Long, Integer> totals = new HashMap<>();
+        jdbcTemplate.query(
+                "SELECT charity_id, SUM(points_amount) FROM transactions WHERE charity_id = ANY(?) GROUP BY charity_id",
+                rs -> { totals.put(rs.getLong(1), rs.getInt(2)); },
+                (Object) ids);
+        charities.forEach(charity -> charity.setPoints(totals.getOrDefault(charity.getId(), 0)));
+        charityRepository.flush();
     }
 
     /** Most days, several large donations. */

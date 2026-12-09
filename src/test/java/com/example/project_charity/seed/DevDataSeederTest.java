@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -14,6 +15,7 @@ import org.springframework.test.context.ActiveProfiles;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -35,6 +37,7 @@ class DevDataSeederTest {
     @Autowired private UserRepository userRepository;
     @Autowired private CharityRepository charityRepository;
     @Autowired private TransactionRepository transactionRepository;
+    @Autowired private TestEntityManager entityManager;
 
     private DevDataSeeder seeder;
 
@@ -240,6 +243,65 @@ class DevDataSeederTest {
     }
 
     @Test
+    void seedingTwiceKeepsSeedCharityAndUserIds() {
+        seeder.seed(NOW);
+        Map<String, Long> charityIds = seedCharityIds();
+        Map<String, Long> userIds = seedUserIds();
+
+        seeder.seed(NOW.plus(Duration.ofDays(5)));
+
+        assertThat(seedCharityIds()).hasSize(8).isEqualTo(charityIds);
+        assertThat(seedUserIds()).hasSize(10).isEqualTo(userIds);
+    }
+
+    @Test
+    void pieSliceForSeedCharitySurvivesReseeding() {
+        seeder.seed(NOW);
+        Long aliceId = insertAlice();
+        Long pieId = jdbcTemplate.queryForObject(
+                "INSERT INTO pies (user_id, name) VALUES (?, 'My pie') RETURNING id", Long.class, aliceId);
+        Long giantId = seedCharityIds().get(GIANT_1);
+        Long sliceId = jdbcTemplate.queryForObject(
+                "INSERT INTO pie_slices (pie_id, charity_id, percentage) VALUES (?, ?, 100) RETURNING id",
+                Long.class, pieId, giantId);
+        clearPersistenceContext();
+
+        seeder.seed(NOW);
+
+        assertThat(count("SELECT count(*) FROM pie_slices WHERE id = ? AND charity_id = ?", sliceId, giantId))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void realUserDonationToSeedCharitySurvivesReseedingAndCountsInPoints() {
+        seeder.seed(NOW);
+        int seededPoints = charityPoints(QUIET_1);
+        Long aliceId = insertAlice();
+        Long donationId = jdbcTemplate.queryForObject(
+                "INSERT INTO transactions (user_id, charity_id, points_amount, created_at) " +
+                "VALUES (?, ?, 500, ?) RETURNING id",
+                Long.class, aliceId, seedCharityIds().get(QUIET_1), Timestamp.from(daysAgo(1)));
+        clearPersistenceContext();
+
+        seeder.seed(NOW);
+
+        assertThat(count("SELECT count(*) FROM transactions WHERE id = ?", donationId)).isEqualTo(1);
+        int total = donations(QUIET_1).stream().mapToInt(Donation::amount).sum();
+        assertThat(charityPoints(QUIET_1)).isEqualTo(seededPoints + 500).isEqualTo(total);
+    }
+
+    @Test
+    void reseedingResetsSeedUserPointsTo1000() {
+        seeder.seed(NOW);
+        jdbcTemplate.update("UPDATE users SET points = 5 WHERE username = 'seed_user_1'");
+        clearPersistenceContext();
+
+        seeder.seed(NOW);
+
+        assertThat(count("SELECT points FROM users WHERE username = 'seed_user_1'")).isEqualTo(1000);
+    }
+
+    @Test
     void seedDoesNotDeleteOtherCharitiesUsersOrTheirTransactions() {
         Long aliceId = jdbcTemplate.queryForObject(
                 "INSERT INTO users (username, email, points) VALUES ('alice', 'alice@example.com', 100) RETURNING id",
@@ -260,6 +322,37 @@ class DevDataSeederTest {
     }
 
     // --- helpers ---
+
+    // The seeder loads entities through JPA, so drop stale copies after changing rows with JDBC.
+    private void clearPersistenceContext() {
+        entityManager.flush();
+        entityManager.clear();
+    }
+
+    private Long insertAlice() {
+        return jdbcTemplate.queryForObject(
+                "INSERT INTO users (username, email, points) VALUES ('alice', 'alice@example.com', 100) RETURNING id",
+                Long.class);
+    }
+
+    private int charityPoints(String name) {
+        return count("SELECT points FROM charities WHERE name = ?", name);
+    }
+
+    private Map<String, Long> seedCharityIds() {
+        Map<String, Long> ids = new HashMap<>();
+        jdbcTemplate.query("SELECT name, id FROM charities WHERE name = ANY(?)",
+                rs -> { ids.put(rs.getString(1), rs.getLong(2)); },
+                (Object) SEED_CHARITY_NAMES.toArray(new String[0]));
+        return ids;
+    }
+
+    private Map<String, Long> seedUserIds() {
+        Map<String, Long> ids = new HashMap<>();
+        jdbcTemplate.query("SELECT username, id FROM users WHERE username LIKE 'seed\\_user\\_%'",
+                rs -> { ids.put(rs.getString(1), rs.getLong(2)); });
+        return ids;
+    }
 
     private record Donation(int amount, Instant createdAt) {}
 
