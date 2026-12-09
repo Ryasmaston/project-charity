@@ -4,6 +4,7 @@ import com.example.project_charity.config.SecurityConfig;
 import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.Pie;
 import com.example.project_charity.model.PieSlice;
+import com.example.project_charity.model.PieVisibility;
 import com.example.project_charity.model.Transaction;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
@@ -28,6 +29,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -98,8 +100,9 @@ class PieControllerWebTest {
     @Test
     void createPieReturns201WithSlicesAndNoAuth0Ids() throws Exception {
         when(pieService.createPie(1L, "Monthly", List.of(
-                new PieSliceRequest(10L, 60), new PieSliceRequest(20L, 40))))
+                new PieSliceRequest(10L, 60), new PieSliceRequest(20L, 40)), null, null))
                 .thenReturn(monthlyPie());
+        when(pieService.copyCounts(any())).thenReturn(Map.of(5L, 3L));
 
         mvc.perform(post("/api/users/me/pies").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON).content(PIE_BODY))
@@ -109,7 +112,44 @@ class PieControllerWebTest {
                 .andExpect(jsonPath("$.slices[0].charityName").value("Oxfam"))
                 .andExpect(jsonPath("$.slices[0].percentage").value(60))
                 .andExpect(jsonPath("$.slices[1].charityId").value(20))
+                .andExpect(jsonPath("$.visibility").value("PRIVATE"))
+                .andExpect(jsonPath("$.copyCount").value(3))
                 .andExpect(jsonPath("$..auth0Id").doesNotExist());
+    }
+
+    @Test
+    void createPiePassesVisibilityAndTheCopiedPieToTheService() throws Exception {
+        when(pieService.createPie(anyLong(), anyString(), any(), any(), any())).thenReturn(monthlyPie());
+
+        mvc.perform(post("/api/users/me/pies").with(asAlice())
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"name": "Monthly", "slices": [{"charityId": 10, "percentage": 100}],
+                                 "visibility": "PUBLIC", "copiedFromPieId": 7}
+                                """))
+                .andExpect(status().isCreated());
+
+        verify(pieService).createPie(1L, "Monthly", List.of(new PieSliceRequest(10L, 100)), PieVisibility.PUBLIC, 7L);
+    }
+
+    @Test
+    void copyingAPieThatIsNotPublicReturns404() throws Exception {
+        when(pieService.createPie(anyLong(), anyString(), any(), any(), any()))
+                .thenThrow(new PieNotFoundException("Pie not found: 7"));
+
+        mvc.perform(post("/api/users/me/pies").with(asAlice())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Copy\", \"slices\": [{\"charityId\": 10, \"percentage\": 100}], \"copiedFromPieId\": 7}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void anUnknownVisibilityReturns400() throws Exception {
+        mvc.perform(post("/api/users/me/pies").with(asAlice())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Monthly\", \"slices\": [{\"charityId\": 10, \"percentage\": 100}], \"visibility\": \"EVERYONE\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(pieService, never()).createPie(anyLong(), anyString(), any(), any(), any());
     }
 
     @Test
@@ -125,12 +165,12 @@ class PieControllerWebTest {
                     .andExpect(status().isBadRequest());
         }
 
-        verify(pieService, never()).createPie(anyLong(), anyString(), any());
+        verify(pieService, never()).createPie(anyLong(), anyString(), any(), any(), any());
     }
 
     @Test
     void createPieThatBreaksTheRulesReturns400WithMessage() throws Exception {
-        when(pieService.createPie(anyLong(), anyString(), any()))
+        when(pieService.createPie(anyLong(), anyString(), any(), any(), any()))
                 .thenThrow(new InvalidPieException("Slices must add up to 100%, not 90%"));
 
         mvc.perform(post("/api/users/me/pies").with(asAlice())
@@ -141,7 +181,7 @@ class PieControllerWebTest {
 
     @Test
     void createPieWithADuplicateNameReturns409() throws Exception {
-        when(pieService.createPie(anyLong(), anyString(), any()))
+        when(pieService.createPie(anyLong(), anyString(), any(), any(), any()))
                 .thenThrow(new DuplicatePieNameException("You already have a pie called Monthly"));
 
         mvc.perform(post("/api/users/me/pies").with(asAlice())
@@ -169,12 +209,16 @@ class PieControllerWebTest {
 
     @Test
     void updatePieReturns200() throws Exception {
-        when(pieService.updatePie(anyLong(), anyLong(), anyString(), any())).thenReturn(monthlyPie());
+        when(pieService.updatePie(anyLong(), anyLong(), anyString(), any(), any())).thenReturn(monthlyPie());
 
         mvc.perform(put("/api/users/me/pies/5").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON).content(PIE_BODY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Monthly"));
+
+        // No visibility in the body: the service keeps the pie's current one
+        verify(pieService).updatePie(1L, 5L, "Monthly", List.of(
+                new PieSliceRequest(10L, 60), new PieSliceRequest(20L, 40)), null);
     }
 
     @Test
