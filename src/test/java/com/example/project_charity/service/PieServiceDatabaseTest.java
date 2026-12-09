@@ -1,0 +1,144 @@
+package com.example.project_charity.service;
+
+import com.example.project_charity.model.Charity;
+import com.example.project_charity.model.Pie;
+import com.example.project_charity.model.PieSlice;
+import com.example.project_charity.model.User;
+import com.example.project_charity.repository.TransactionRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+// Checks the parts of PieService that only show up against a real database:
+// the unique-constraint flush on update, the cascades, and that donations really move points.
+// Runs on the project-charity-test database; each test is rolled back.
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ActiveProfiles("test")
+@Import({PieService.class, TransactionService.class})
+class PieServiceDatabaseTest {
+
+    @Autowired
+    private PieService pieService;
+
+    @Autowired
+    private TransactionRepository transactionRepository;
+
+    @Autowired
+    private TestEntityManager entityManager;
+
+    private User alice;
+    private Charity oxfam;
+    private Charity shelter;
+
+    @BeforeEach
+    void setUp() {
+        alice = entityManager.persist(new User(null, "pie-alice", "pie-alice@example.com", 1000));
+        oxfam = entityManager.persist(new Charity(null, "Pie Test Oxfam", 0));
+        shelter = entityManager.persist(new Charity(null, "Pie Test Shelter", 0));
+    }
+
+    @Test
+    void createdPieCanBeReadBack() {
+        Pie created = pieService.createPie(alice.getId(), "Monthly", List.of(
+                new PieSliceRequest(oxfam.getId(), 60), new PieSliceRequest(shelter.getId(), 40)));
+        reload();
+
+        Pie found = pieService.getPie(alice.getId(), created.getId());
+
+        assertThat(found.getName()).isEqualTo("Monthly");
+        assertThat(found.getCreatedAt()).isNotNull();
+        assertThat(found.getSlices()).extracting(s -> s.getCharity().getName())
+                .containsExactly("Pie Test Oxfam", "Pie Test Shelter");
+    }
+
+    @Test
+    void updateCanKeepACharityThatWasAlreadyInThePie() {
+        // Without the flush in updatePie this breaks UNIQUE (pie_id, charity_id)
+        Pie pie = pieService.createPie(alice.getId(), "Monthly", List.of(new PieSliceRequest(oxfam.getId(), 100)));
+        reload();
+
+        pieService.updatePie(alice.getId(), pie.getId(), "Monthly", List.of(
+                new PieSliceRequest(oxfam.getId(), 50), new PieSliceRequest(shelter.getId(), 50)));
+        reload();
+
+        assertThat(pieService.getPie(alice.getId(), pie.getId()).getSlices())
+                .extracting(PieSlice::getPercentage).containsExactly(50, 50);
+    }
+
+    @Test
+    void donateViaPieMovesPointsAndRecordsEachDonation() {
+        Pie pie = pieService.createPie(alice.getId(), "Monthly", List.of(
+                new PieSliceRequest(oxfam.getId(), 60), new PieSliceRequest(shelter.getId(), 40)));
+        reload();
+
+        pieService.donateViaPie(alice.getId(), pie.getId(), 100);
+        reload();
+
+        assertThat(entityManager.find(User.class, alice.getId()).getPoints()).isEqualTo(900);
+        assertThat(entityManager.find(Charity.class, oxfam.getId()).getPoints()).isEqualTo(60);
+        assertThat(entityManager.find(Charity.class, shelter.getId()).getPoints()).isEqualTo(40);
+        assertThat(transactionRepository.findByUserIdOrderByCreatedAtDesc(alice.getId())).hasSize(2);
+    }
+
+    @Test
+    void donateViaPieWithTooFewPointsChangesNothing() {
+        Pie pie = pieService.createPie(alice.getId(), "Monthly", List.of(new PieSliceRequest(oxfam.getId(), 100)));
+        reload();
+
+        assertThatThrownBy(() -> pieService.donateViaPie(alice.getId(), pie.getId(), 5000))
+                .isInstanceOf(InsufficientPointsException.class);
+        reload();
+
+        assertThat(entityManager.find(User.class, alice.getId()).getPoints()).isEqualTo(1000);
+        assertThat(transactionRepository.findByUserIdOrderByCreatedAtDesc(alice.getId())).isEmpty();
+    }
+
+    @Test
+    void deletingACharityRemovesItsSliceAndThePieMustBeUpdated() {
+        Pie pie = pieService.createPie(alice.getId(), "Monthly", List.of(
+                new PieSliceRequest(oxfam.getId(), 70), new PieSliceRequest(shelter.getId(), 30)));
+        reload();
+
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM charities WHERE id = ?")
+                .setParameter(1, shelter.getId())
+                .executeUpdate();
+        reload();
+
+        assertThat(pieService.getPie(alice.getId(), pie.getId()).getSlices()).hasSize(1);
+        assertThatThrownBy(() -> pieService.donateViaPie(alice.getId(), pie.getId(), 100))
+                .isInstanceOf(InvalidPieException.class);
+    }
+
+    @Test
+    void deletePieRemovesItsSlices() {
+        Pie pie = pieService.createPie(alice.getId(), "Monthly", List.of(new PieSliceRequest(oxfam.getId(), 100)));
+        reload();
+
+        pieService.deletePie(alice.getId(), pie.getId());
+        reload();
+
+        Number slicesLeft = (Number) entityManager.getEntityManager()
+                .createNativeQuery("SELECT count(*) FROM pie_slices WHERE pie_id = ?")
+                .setParameter(1, pie.getId())
+                .getSingleResult();
+        assertThat(slicesLeft.intValue()).isZero();
+        assertThat(pieService.piesFor(alice.getId())).isEmpty();
+    }
+
+    // Write pending changes to the database and forget cached entities, so the next read really hits Postgres
+    private void reload() {
+        entityManager.flush();
+        entityManager.clear();
+    }
+}

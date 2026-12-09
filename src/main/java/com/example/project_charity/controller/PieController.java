@@ -1,0 +1,148 @@
+package com.example.project_charity.controller;
+
+import com.example.project_charity.model.Pie;
+import com.example.project_charity.model.PieSlice;
+import com.example.project_charity.model.Transaction;
+import com.example.project_charity.model.User;
+import com.example.project_charity.repository.UserRepository;
+import com.example.project_charity.service.CharityNotFoundException;
+import com.example.project_charity.service.DuplicatePieNameException;
+import com.example.project_charity.service.InsufficientPointsException;
+import com.example.project_charity.service.InvalidPieException;
+import com.example.project_charity.service.PieNotFoundException;
+import com.example.project_charity.service.PieService;
+import com.example.project_charity.service.PieSliceRequest;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+// The logged-in user's pies: saved splits of points across several charities
+@RestController
+@RequestMapping("/api/users/me/pies")
+@RequiredArgsConstructor
+public class PieController {
+
+    private final PieService pieService;
+    private final UserRepository userRepository;
+
+    public record SliceRequest(@NotNull @Positive Long charityId,
+                               @NotNull @Positive @Max(100) Integer percentage) {}
+
+    public record PieRequest(@NotBlank @Size(max = 50) String name,
+                             @NotEmpty List<@Valid SliceRequest> slices) {}
+
+    public record PieDonationRequest(@NotNull @Positive @Max(10_000) Integer amount) {}
+
+    // Responses are records, not entities: Pie -> slices -> pie would loop, and User holds the auth0Id
+    public record SliceResponse(Long charityId, String charityName, int percentage) {}
+
+    public record PieResponse(Long id, String name, Instant createdAt, List<SliceResponse> slices) {
+        static PieResponse from(Pie pie) {
+            return new PieResponse(pie.getId(), pie.getName(), pie.getCreatedAt(),
+                    pie.getSlices().stream().map(PieController::sliceResponse).toList());
+        }
+    }
+
+    public record DonationPart(Long charityId, String charityName, int amount) {}
+
+    public record PieDonationResponse(Long pieId, int amount, int userPointsRemaining, List<DonationPart> donations) {}
+
+    @GetMapping
+    public List<PieResponse> getMyPies(@AuthenticationPrincipal OidcUser principal) {
+        return pieService.piesFor(me(principal).getId()).stream().map(PieResponse::from).toList();
+    }
+
+    @GetMapping("/{pieId}")
+    public PieResponse getPie(@AuthenticationPrincipal OidcUser principal, @PathVariable Long pieId) {
+        return PieResponse.from(pieService.getPie(me(principal).getId(), pieId));
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public PieResponse createPie(@AuthenticationPrincipal OidcUser principal, @Valid @RequestBody PieRequest request) {
+        return PieResponse.from(pieService.createPie(me(principal).getId(), request.name(), toSlices(request)));
+    }
+
+    @PutMapping("/{pieId}")
+    public PieResponse updatePie(@AuthenticationPrincipal OidcUser principal, @PathVariable Long pieId,
+                                 @Valid @RequestBody PieRequest request) {
+        return PieResponse.from(pieService.updatePie(me(principal).getId(), pieId, request.name(), toSlices(request)));
+    }
+
+    @DeleteMapping("/{pieId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deletePie(@AuthenticationPrincipal OidcUser principal, @PathVariable Long pieId) {
+        pieService.deletePie(me(principal).getId(), pieId);
+    }
+
+    // DONATE: split an amount across the pie's charities
+    @PostMapping("/{pieId}/donations")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PieDonationResponse donate(@AuthenticationPrincipal OidcUser principal, @PathVariable Long pieId,
+                                      @Valid @RequestBody PieDonationRequest request) {
+        User me = me(principal);
+        List<Transaction> donations = pieService.donateViaPie(me.getId(), pieId, request.amount());
+        List<DonationPart> parts = donations.stream()
+                .map(t -> new DonationPart(t.getCharity().getId(), t.getCharity().getName(), t.getPointsAmount()))
+                .toList();
+        int remaining = donations.getLast().getUser().getPoints();
+        return new PieDonationResponse(pieId, request.amount(), remaining, parts);
+    }
+
+    // The service's exceptions, as HTTP statuses. Same codes as the single-donation route.
+    @ExceptionHandler({PieNotFoundException.class, CharityNotFoundException.class})
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public Map<String, String> notFound(IllegalArgumentException e) {
+        return Map.of("message", e.getMessage());
+    }
+
+    @ExceptionHandler({DuplicatePieNameException.class, InsufficientPointsException.class})
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public Map<String, String> conflict(IllegalArgumentException e) {
+        return Map.of("message", e.getMessage());
+    }
+
+    @ExceptionHandler(InvalidPieException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Map<String, String> invalid(InvalidPieException e) {
+        return Map.of("message", e.getMessage());
+    }
+
+    private User me(OidcUser principal) {
+        return userRepository.findByAuth0Id(principal.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+    }
+
+    private static List<PieSliceRequest> toSlices(PieRequest request) {
+        return request.slices().stream()
+                .map(s -> new PieSliceRequest(s.charityId(), s.percentage()))
+                .toList();
+    }
+
+    private static SliceResponse sliceResponse(PieSlice slice) {
+        return new SliceResponse(slice.getCharity().getId(), slice.getCharity().getName(), slice.getPercentage());
+    }
+}

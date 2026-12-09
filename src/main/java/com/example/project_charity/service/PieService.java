@@ -1,0 +1,187 @@
+package com.example.project_charity.service;
+
+import com.example.project_charity.model.Charity;
+import com.example.project_charity.model.Pie;
+import com.example.project_charity.model.PieSlice;
+import com.example.project_charity.model.Transaction;
+import com.example.project_charity.model.User;
+import com.example.project_charity.repository.CharityRepository;
+import com.example.project_charity.repository.PieRepository;
+import com.example.project_charity.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+@Service
+@RequiredArgsConstructor
+public class PieService {
+
+    // One per colour in the homepage's checked palette (PIE_COLOURS in index.html): keep the two in step.
+    // Past this, slices turn into slivers and colours stop being distinguishable.
+    public static final int MAX_SLICES = 8;
+
+    private final PieRepository pieRepository;
+    private final UserRepository userRepository;
+    private final CharityRepository charityRepository;
+    private final TransactionService transactionService;
+
+    // A user's pies, oldest first
+    public List<Pie> piesFor(Long userId) {
+        return pieRepository.findByUserIdOrderByCreatedAtAsc(userId);
+    }
+
+    public Pie getPie(Long userId, Long pieId) {
+        return findOwnedPie(userId, pieId);
+    }
+
+    @Transactional
+    public Pie createPie(Long userId, String name, List<PieSliceRequest> slices) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+        String trimmedName = validName(name);
+        if (pieRepository.existsByUserIdAndName(userId, trimmedName)) {
+            throw new DuplicatePieNameException("You already have a pie called " + trimmedName);
+        }
+        validateSlices(slices);
+
+        Pie pie = new Pie();
+        pie.setUser(user);
+        pie.setName(trimmedName);
+        addSlices(pie, slices);
+        return pieRepository.save(pie);
+    }
+
+    // Replaces the pie's name and all of its slices
+    @Transactional
+    public Pie updatePie(Long userId, Long pieId, String name, List<PieSliceRequest> slices) {
+        Pie pie = findOwnedPie(userId, pieId);
+        String trimmedName = validName(name);
+        if (pieRepository.existsByUserIdAndNameAndIdNot(userId, trimmedName, pieId)) {
+            throw new DuplicatePieNameException("You already have a pie called " + trimmedName);
+        }
+        validateSlices(slices);
+
+        pie.setName(trimmedName);
+        pie.getSlices().clear();
+        // Hibernate runs inserts before deletes when it saves. Without this flush, keeping a charity
+        // in the pie would insert its new slice while the old one still exists, breaking UNIQUE (pie_id, charity_id).
+        pieRepository.flush();
+        addSlices(pie, slices);
+        return pie;
+    }
+
+    @Transactional
+    public void deletePie(Long userId, Long pieId) {
+        pieRepository.delete(findOwnedPie(userId, pieId));
+    }
+
+    // Splits the amount across the pie's charities and donates to each. All or nothing: if any
+    // donation fails, the whole method rolls back, so no points move.
+    @Transactional
+    public List<Transaction> donateViaPie(Long userId, Long pieId, int amount) {
+        if (amount <= 0) {
+            throw new IllegalArgumentException("Amount must be positive");
+        }
+        Pie pie = findOwnedPie(userId, pieId);
+
+        // A charity deleting its account removes its slice, so a saved pie can stop adding up to 100
+        if (totalPercentage(pie.getSlices()) != 100) {
+            throw new InvalidPieException("This pie needs updating: its slices no longer add up to 100%");
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+        int balance = user.getPoints() == null ? 0 : user.getPoints();
+        if (amount > balance) {
+            throw new InsufficientPointsException("Not enough points");
+        }
+
+        List<PieSlice> slices = pie.getSlices();
+        int[] shares = split(amount, slices.stream().map(PieSlice::getPercentage).toList());
+
+        List<Transaction> donations = new ArrayList<>();
+        for (int i = 0; i < slices.size(); i++) {
+            if (shares[i] > 0) {
+                donations.add(transactionService.donate(userId, slices.get(i).getCharity().getId(), shares[i]));
+            }
+        }
+        return donations;
+    }
+
+    // Splits an amount by percentages in whole points. Each share is rounded down, and the points
+    // left over go to the largest slice so the shares always add up to the amount.
+    // e.g. 10 points at 33/33/34 -> 3, 3, 4
+    static int[] split(int amount, List<Integer> percentages) {
+        int[] shares = new int[percentages.size()];
+        int allocated = 0;
+        int largest = 0;
+        for (int i = 0; i < percentages.size(); i++) {
+            shares[i] = amount * percentages.get(i) / 100;
+            allocated += shares[i];
+            if (percentages.get(i) > percentages.get(largest)) {
+                largest = i;
+            }
+        }
+        shares[largest] += amount - allocated;
+        return shares;
+    }
+
+    private Pie findOwnedPie(Long userId, Long pieId) {
+        return pieRepository.findByIdAndUserId(pieId, userId)
+                .orElseThrow(() -> new PieNotFoundException("Pie not found: " + pieId));
+    }
+
+    private String validName(String name) {
+        if (name == null || name.isBlank()) {
+            throw new InvalidPieException("Give your pie a name");
+        }
+        String trimmed = name.trim();
+        if (trimmed.length() > 50) {
+            throw new InvalidPieException("Pie names can be at most 50 characters");
+        }
+        return trimmed;
+    }
+
+    private void validateSlices(List<PieSliceRequest> slices) {
+        if (slices == null || slices.isEmpty()) {
+            throw new InvalidPieException("A pie needs at least one charity");
+        }
+        if (slices.size() > MAX_SLICES) {
+            throw new InvalidPieException("A pie can have at most " + MAX_SLICES + " charities");
+        }
+        Set<Long> charityIds = new HashSet<>();
+        int total = 0;
+        for (PieSliceRequest slice : slices) {
+            if (slice.charityId() == null) {
+                throw new InvalidPieException("Every slice needs a charity");
+            }
+            if (slice.percentage() == null || slice.percentage() < 1 || slice.percentage() > 100) {
+                throw new InvalidPieException("Each slice must be between 1% and 100%");
+            }
+            if (!charityIds.add(slice.charityId())) {
+                throw new InvalidPieException("Each charity can only appear once in a pie");
+            }
+            total += slice.percentage();
+        }
+        if (total != 100) {
+            throw new InvalidPieException("Slices must add up to 100%, not " + total + "%");
+        }
+    }
+
+    private void addSlices(Pie pie, List<PieSliceRequest> slices) {
+        for (PieSliceRequest slice : slices) {
+            Charity charity = charityRepository.findById(slice.charityId())
+                    .orElseThrow(() -> new CharityNotFoundException("Charity not found: " + slice.charityId()));
+            pie.getSlices().add(new PieSlice(pie, charity, slice.percentage()));
+        }
+    }
+
+    private int totalPercentage(List<PieSlice> slices) {
+        return slices.stream().mapToInt(PieSlice::getPercentage).sum();
+    }
+}
