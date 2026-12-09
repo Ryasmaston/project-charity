@@ -3,6 +3,7 @@ package com.example.project_charity.service;
 import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.Pie;
 import com.example.project_charity.model.PieSlice;
+import com.example.project_charity.model.PieVisibility;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.TransactionRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -134,6 +135,71 @@ class PieServiceDatabaseTest {
                 .getSingleResult();
         assertThat(slicesLeft.intValue()).isZero();
         assertThat(pieService.piesFor(alice.getId())).isEmpty();
+    }
+
+    // --- sharing ---
+
+    @Test
+    void publicListsShowOnlyPublicPiesThatStillAddUpTo100() {
+        User bob = entityManager.persist(new User(null, "pie-bob", "pie-bob@example.com", 1000));
+        Pie popular = share(alice, "Popular");
+        Pie newest = share(alice, "Newest");
+        pieService.createPie(alice.getId(), "Private", List.of(new PieSliceRequest(oxfam.getId(), 100)));
+        Pie broken = pieService.createPie(alice.getId(), "Broken", List.of(
+                new PieSliceRequest(oxfam.getId(), 70), new PieSliceRequest(shelter.getId(), 30)),
+                PieVisibility.PUBLIC, null);
+        pieService.createPie(bob.getId(), "Bob's copy", List.of(new PieSliceRequest(oxfam.getId(), 100)),
+                PieVisibility.PRIVATE, popular.getId());
+        reload();
+        entityManager.getEntityManager().createNativeQuery("DELETE FROM pie_slices WHERE pie_id = ? AND charity_id = ?")
+                .setParameter(1, broken.getId()).setParameter(2, shelter.getId()).executeUpdate();
+        reload();
+
+        List<Long> mine = List.of(popular.getId(), newest.getId());
+        assertThat(pieService.publicPies(PublicPieSort.POPULAR, 50)).extracting(Pie::getId)
+                .filteredOn(mine::contains).containsExactly(popular.getId(), newest.getId());
+        assertThat(pieService.publicPies(PublicPieSort.NEW, 50)).extracting(Pie::getId)
+                .filteredOn(mine::contains).containsExactly(newest.getId(), popular.getId());
+        assertThat(pieService.publicPies(PublicPieSort.NEW, 50)).extracting(Pie::getName)
+                .doesNotContain("Private", "Broken", "Bob's copy");
+        assertThat(pieService.copyCounts(mine)).containsEntry(popular.getId(), 1L).containsEntry(newest.getId(), 0L);
+    }
+
+    @Test
+    void deletingTheOriginalKeepsItsCopies() {
+        User bob = entityManager.persist(new User(null, "pie-bob", "pie-bob@example.com", 1000));
+        Pie original = share(alice, "Monthly");
+        Pie copy = pieService.createPie(bob.getId(), "Monthly", List.of(new PieSliceRequest(oxfam.getId(), 100)),
+                PieVisibility.PRIVATE, original.getId());
+        reload();
+
+        pieService.deletePie(alice.getId(), original.getId());
+        reload();
+
+        Pie kept = pieService.getPie(bob.getId(), copy.getId());
+        assertThat(kept.getCopiedFromPieId()).isNull();
+        assertThat(kept.getSlices()).hasSize(1);
+    }
+
+    @Test
+    void aPieMadePrivateCanNoLongerBeSeenOrCopied() {
+        User bob = entityManager.persist(new User(null, "pie-bob", "pie-bob@example.com", 1000));
+        Pie pie = share(alice, "Monthly");
+        pieService.updatePie(alice.getId(), pie.getId(), "Monthly", List.of(new PieSliceRequest(oxfam.getId(), 100)),
+                PieVisibility.PRIVATE);
+        reload();
+
+        assertThatThrownBy(() -> pieService.getPublicPie(pie.getId())).isInstanceOf(PieNotFoundException.class);
+        assertThatThrownBy(() -> pieService.createPie(bob.getId(), "Copy",
+                List.of(new PieSliceRequest(oxfam.getId(), 100)), PieVisibility.PRIVATE, pie.getId()))
+                .isInstanceOf(PieNotFoundException.class);
+    }
+
+    private Pie share(User owner, String name) {
+        Pie pie = pieService.createPie(owner.getId(), name, List.of(new PieSliceRequest(oxfam.getId(), 100)),
+                PieVisibility.PUBLIC, null);
+        reload();
+        return pie;
     }
 
     // Write pending changes to the database and forget cached entities, so the next read really hits Postgres
