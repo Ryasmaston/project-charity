@@ -12,6 +12,7 @@ import com.example.project_charity.charitycommission.RegisterResponses.Governanc
 import com.example.project_charity.charitycommission.RegisterResponses.OtherRegulatorResponse;
 import com.example.project_charity.charitycommission.RegisterResponses.PolicyResponse;
 import com.example.project_charity.charitycommission.RegisterResponses.RegulatoryReportResponse;
+import com.example.project_charity.register.CharityNameIndex;
 import com.example.project_charity.service.CharityProfile.Finances;
 import com.example.project_charity.service.CharityProfile.FinancialYear;
 import com.example.project_charity.service.CharityProfile.Link;
@@ -49,6 +50,12 @@ public class CharityProfileService {
      */
     static final int MAX_SEARCH_RESULTS = 10;
 
+    /**
+     * Fuzzy candidates to consider. Some won't be classic charities (schools, churches...), so take more
+     * than we show; they're checked lazily, best first, until MAX_SEARCH_RESULTS pass.
+     */
+    static final int MAX_FUZZY_CANDIDATES = 30;
+
     private static final DateTimeFormatter LONG_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
     private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("MMM yyyy", Locale.UK);
     private static final Pattern PAY_BAND = Pattern.compile("band_(\\d+)_(\\d+)");
@@ -56,10 +63,13 @@ public class CharityProfileService {
 
     private final CharityCommissionClient client;
     private final ClassicCharityPolicy policy;
+    private final CharityNameIndex nameIndex;
 
-    public CharityProfileService(CharityCommissionClient client, ClassicCharityPolicy policy) {
+    public CharityProfileService(CharityCommissionClient client, ClassicCharityPolicy policy,
+                                 CharityNameIndex nameIndex) {
         this.client = client;
         this.policy = policy;
+        this.nameIndex = nameIndex;
     }
 
     /**
@@ -70,10 +80,19 @@ public class CharityProfileService {
         return classicDetails(registeredNumber).map(d -> toProfile(registeredNumber, d));
     }
 
-    /** Name search, keeping only classic charities. */
+    /**
+     * Name search, keeping only classic charities. Uses the fuzzy, size-weighted register index
+     * (typos allowed, bigger charities first) once it's loaded, and the API's exact search until then.
+     */
     public List<CharitySearchResult> searchClassic(String query) {
         if (query == null || query.isBlank()) {
             return List.of();
+        }
+        if (nameIndex.isReady()) {
+            return nameIndex.search(query.trim(), MAX_FUZZY_CANDIDATES).stream()
+                    .filter(r -> classicDetails(r.registeredNumber()).isPresent())
+                    .limit(MAX_SEARCH_RESULTS)
+                    .toList();
         }
         return client.searchByName(query.trim()).stream()
                 .filter(r -> r.registeredNumber() != null)

@@ -17,6 +17,8 @@ import com.example.project_charity.charitycommission.RegisterResponses.Governanc
 import com.example.project_charity.charitycommission.RegisterResponses.OtherRegulatorResponse;
 import com.example.project_charity.charitycommission.RegisterResponses.PolicyResponse;
 import com.example.project_charity.charitycommission.RegisterResponses.RegulatoryReportResponse;
+import com.example.project_charity.register.CharityNameIndex;
+import com.example.project_charity.register.RegisterCharity;
 import com.example.project_charity.service.CharityProfile.FinancialYear;
 import com.example.project_charity.service.CharityProfile.Link;
 import com.example.project_charity.service.CharityProfile.PayBand;
@@ -42,6 +44,7 @@ class CharityProfileServiceTest {
 
     private CharityCommissionClient client;
     private CharityProfileService service;
+    private CharityNameIndex nameIndex;
 
     private static final CharityDetailsResponse OXFAM = CharityDetailsResponse.builder()
             .registeredNumber(202918L).name(" OXFAM ").registrationStatus("R").charityType("Charitable company")
@@ -82,7 +85,8 @@ class CharityProfileServiceTest {
     @BeforeEach
     void setUp() {
         client = mock(CharityCommissionClient.class);
-        service = new CharityProfileService(client, new ClassicCharityPolicy());
+        nameIndex = new CharityNameIndex();
+        service = new CharityProfileService(client, new ClassicCharityPolicy(), nameIndex);
     }
 
     @Test
@@ -318,5 +322,36 @@ class CharityProfileServiceTest {
     void blankSearchDoesNotCallApi() {
         assertThat(service.searchClassic("  ")).isEmpty();
         verify(client, never()).searchByName(org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void searchUsesTheFuzzyIndexOnceLoaded() {
+        nameIndex.load(List.of(
+                new RegisterCharity(202918, "OXFAM", 339_366_903L),
+                new RegisterCharity(5, "OXFORD COLLEGE", 1_000_000L)));
+        when(client.getCharityDetails(202918)).thenReturn(Optional.of(OXFAM));
+
+        assertThat(service.searchClassic("ofxam")).extracting(CharitySearchResult::registeredNumber)
+                .containsExactly(202918L);
+        verify(client, never()).searchByName(org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void fuzzySearchDropsNonClassicCharitiesBeforeLimiting() {
+        List<RegisterCharity> charities = new java.util.ArrayList<>();
+        // The 5 biggest "help" charities are schools, so they must not use up the 10 result slots.
+        for (long n = 1; n <= 20; n++) {
+            charities.add(new RegisterCharity(n, "HELP " + n, n <= 5 ? 1_000_000_000L : 1_000L));
+        }
+        nameIndex.load(charities);
+        when(client.getCharityDetails(anyLong())).thenAnswer(inv -> {
+            long n = inv.getArgument(0);
+            return Optional.of(n <= 5 ? details(n, "HELP SCHOOL " + n, "102") : details(n, "HELP " + n, "103"));
+        });
+
+        List<CharitySearchResult> results = service.searchClassic("help");
+
+        assertThat(results).hasSize(CharityProfileService.MAX_SEARCH_RESULTS);
+        assertThat(results).extracting(CharitySearchResult::registeredNumber).allMatch(n -> n > 5);
     }
 }
