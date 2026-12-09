@@ -6,6 +6,7 @@ import com.example.project_charity.model.Charity;
 import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.service.CharityProfile;
 import com.example.project_charity.service.CharityProfileService;
+import com.example.project_charity.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -35,6 +36,10 @@ public class CharitiesPageControllerTest {
 
     @MockitoBean
     private CharityRepository charityRepository;
+
+    // Needed by NavModelAdvice (the shared header's points badge), which every @WebMvcTest loads
+    @MockitoBean
+    private UserRepository userRepository;
 
     @MockitoBean
     private CharityProfileService charityProfileService;

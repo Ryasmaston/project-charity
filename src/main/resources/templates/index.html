@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,24 +10,7 @@
 <body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
 
 <!-- Nav -->
-<header class="border-b border-stone-200 bg-white">
-    <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-        <a href="/" class="flex items-center gap-2">
-            <span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-600 text-sm font-bold text-white">PC</span>
-            <span class="font-semibold">Project Charity</span>
-        </a>
-        <div class="flex items-center gap-5 text-sm">
-            <a href="/" class="font-medium text-stone-900">Home</a>
-            <a href="/charities" class="text-stone-500 hover:text-stone-900">Charities</a>
-            <a href="/markets" class="text-stone-500 hover:text-stone-900">Markets</a>
-            <a href="/pies" class="text-stone-500 hover:text-stone-900">Pies</a>
-            <span id="nav-points" class="hidden rounded-full bg-emerald-50 px-3 py-1 font-medium text-emerald-700 tabular-nums"></span>
-            <form method="post" action="/logout">
-                <button class="text-stone-500 hover:text-stone-900">Log out</button>
-            </form>
-        </div>
-    </nav>
-</header>
+<header th:replace="~{fragments/nav :: header('home')}"></header>
 
 <main class="mx-auto w-full max-w-5xl flex-1 space-y-10 px-6 py-10">
 

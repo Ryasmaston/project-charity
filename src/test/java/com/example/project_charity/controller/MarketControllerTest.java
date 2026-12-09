@@ -4,6 +4,7 @@ import com.example.project_charity.config.SecurityConfig;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.MarketService;
 import com.example.project_charity.service.TrendingCharity;
+import com.example.project_charity.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -34,6 +35,10 @@ public class MarketControllerTest {
 
     @MockitoBean
     private MarketService marketService;
+
+    // Needed by NavModelAdvice (the shared header's points badge), which every @WebMvcTest loads
+    @MockitoBean
+    private UserRepository userRepository;
 
     @MockitoBean
     private AccountRoleResolver roleResolver;
