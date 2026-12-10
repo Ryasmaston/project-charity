@@ -1,9 +1,13 @@
 package com.example.project_charity.seed;
 
 import com.example.project_charity.model.Charity;
+import com.example.project_charity.model.Pie;
+import com.example.project_charity.model.PieSlice;
+import com.example.project_charity.model.PieVisibility;
 import com.example.project_charity.model.Transaction;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.CharityRepository;
+import com.example.project_charity.repository.PieRepository;
 import com.example.project_charity.repository.TransactionRepository;
 import com.example.project_charity.repository.UserRepository;
 import org.springframework.boot.ApplicationArguments;
@@ -27,7 +31,8 @@ import java.util.Random;
  * Dev-only: on every startup, finds or creates the fictional seed charities and users (never
  * deleting them, so their ids stay the same and pie slices, which cascade from charities,
  * survive), replaces the seed users' donations with fresh ones dated relative to now, and sets
- * each seed charity's points to the sum of all its donations. Never runs under the test profile.
+ * each seed charity's points to the sum of all its donations. Then finds or creates the seed users'
+ * pies (see SEED_PIES). Never runs under the test profile.
  */
 @Component
 @Profile("dev")
@@ -48,6 +53,42 @@ public class DevDataSeeder implements ApplicationRunner {
     public static final List<String> SEED_CHARITY_NAMES =
             List.of(GIANT_1, GIANT_2, RISER, FALLER, QUIET_1, QUIET_2, DORMANT, NEWCOMER);
 
+    /**
+     * One seed user's pie. owner is the seed user's number (seed_user_1 is 1). copyOf is the seed pie
+     * this one was copied from, or null. sharedDaysAgo only matters for public pies.
+     */
+    public record SeedPie(int owner, String name, PieVisibility visibility, int sharedDaysAgo,
+                          SeedPie copyOf, Map<String, Integer> slices) {
+    }
+
+    // Public originals, copied different numbers of times so the Popular and New tabs on /pies differ
+    public static final SeedPie ANIMAL_LOVERS = new SeedPie(1, "Animal lovers", PieVisibility.PUBLIC, 20, null,
+            slices(GIANT_1, 60, QUIET_2, 40));
+    public static final SeedPie WATER_AND_FOOD = new SeedPie(2, "Water and food", PieVisibility.PUBLIC, 12, null,
+            slices(GIANT_2, 50, FALLER, 30, NEWCOMER, 20));
+    public static final SeedPie LOCAL_HEROES = new SeedPie(3, "Local heroes", PieVisibility.PUBLIC, 5, null,
+            slices(RISER, 25, QUIET_1, 25, FALLER, 25, NEWCOMER, 25));
+    // A public copy, itself copied: a copy of a copy
+    public static final SeedPie MY_MIX = new SeedPie(7, "Local heroes, my mix", PieVisibility.PUBLIC, 3, LOCAL_HEROES,
+            slices(RISER, 40, QUIET_1, 20, FALLER, 20, NEWCOMER, 20));
+
+    public static final List<SeedPie> SEED_PIES = List.of(
+            ANIMAL_LOVERS, WATER_AND_FOOD, LOCAL_HEROES, MY_MIX,
+            // Never copied; the newest shares, so they lead the New tab
+            new SeedPie(4, "Something for everyone", PieVisibility.PUBLIC, 2, null, slices(
+                    GIANT_1, 13, GIANT_2, 13, RISER, 13, FALLER, 13, QUIET_1, 12, QUIET_2, 12, DORMANT, 12, NEWCOMER, 12)),
+            new SeedPie(5, "Heritage", PieVisibility.PUBLIC, 1, null, slices(DORMANT, 100)),
+            // Private: never on /pies
+            new SeedPie(6, "Just for me", PieVisibility.PRIVATE, 0, null, slices(GIANT_1, 70, QUIET_1, 30)),
+            new SeedPie(8, "Quiet causes", PieVisibility.PRIVATE, 0, null, slices(QUIET_1, 50, QUIET_2, 50)),
+            // Private copies: Animal lovers 3, Water and food 2, Local heroes 1 (my mix), my mix 1
+            new SeedPie(2, "Animal lovers", PieVisibility.PRIVATE, 0, ANIMAL_LOVERS, ANIMAL_LOVERS.slices()),
+            new SeedPie(3, "Animal lovers, tweaked", PieVisibility.PRIVATE, 0, ANIMAL_LOVERS, slices(GIANT_1, 50, QUIET_2, 50)),
+            new SeedPie(4, "Animal lovers", PieVisibility.PRIVATE, 0, ANIMAL_LOVERS, ANIMAL_LOVERS.slices()),
+            new SeedPie(5, "Water and food", PieVisibility.PRIVATE, 0, WATER_AND_FOOD, WATER_AND_FOOD.slices()),
+            new SeedPie(6, "Water and food", PieVisibility.PRIVATE, 0, WATER_AND_FOOD, WATER_AND_FOOD.slices()),
+            new SeedPie(9, "Local heroes, my mix", PieVisibility.PRIVATE, 0, MY_MIX, MY_MIX.slices()));
+
     private static final long RANDOM_SEED = 42L;
     private static final int SEED_USER_POINTS = 1000;
     private static final int DAYS_OF_HISTORY = 60;
@@ -57,15 +98,18 @@ public class DevDataSeeder implements ApplicationRunner {
     private final UserRepository userRepository;
     private final CharityRepository charityRepository;
     private final TransactionRepository transactionRepository;
+    private final PieRepository pieRepository;
 
     public DevDataSeeder(JdbcTemplate jdbcTemplate,
                          UserRepository userRepository,
                          CharityRepository charityRepository,
-                         TransactionRepository transactionRepository) {
+                         TransactionRepository transactionRepository,
+                         PieRepository pieRepository) {
         this.jdbcTemplate = jdbcTemplate;
         this.userRepository = userRepository;
         this.charityRepository = charityRepository;
         this.transactionRepository = transactionRepository;
+        this.pieRepository = pieRepository;
     }
 
     @Override
@@ -105,6 +149,44 @@ public class DevDataSeeder implements ApplicationRunner {
         transactionRepository.saveAll(transactions);
         charityRepository.flush();
         setPointsFromAllTransactions(charities.values());
+        findOrCreatePies(users, charities, now);
+    }
+
+    /**
+     * Seed pies are only created when missing, never replaced, so their ids (and share links, and any
+     * copies real users made of them) stay the same across restarts, and edits made while testing are kept.
+     * A seed pie that is deleted comes back on the next startup.
+     */
+    private void findOrCreatePies(List<User> users, Map<String, Charity> charities, Instant now) {
+        Map<SeedPie, Pie> saved = new HashMap<>();
+        for (SeedPie seed : SEED_PIES) { // originals come before their copies
+            User owner = users.get(seed.owner() - 1);
+            Pie pie = pieRepository.findByUserIdAndName(owner.getId(), seed.name()).orElseGet(() -> {
+                Pie created = new Pie();
+                created.setUser(owner);
+                created.setName(seed.name());
+                created.setVisibility(seed.visibility());
+                if (seed.visibility() == PieVisibility.PUBLIC) {
+                    created.setSharedAt(now.minus(Duration.ofDays(seed.sharedDaysAgo())));
+                }
+                if (seed.copyOf() != null) {
+                    created.setCopiedFromPieId(saved.get(seed.copyOf()).getId());
+                }
+                seed.slices().forEach((charity, percentage) ->
+                        created.getSlices().add(new PieSlice(created, charities.get(charity), percentage)));
+                return pieRepository.save(created);
+            });
+            saved.put(seed, pie);
+        }
+    }
+
+    // Charity name, percentage, charity name, percentage...; keeps the order given
+    private static Map<String, Integer> slices(Object... namesAndPercentages) {
+        Map<String, Integer> slices = new LinkedHashMap<>();
+        for (int i = 0; i < namesAndPercentages.length; i += 2) {
+            slices.put((String) namesAndPercentages[i], (Integer) namesAndPercentages[i + 1]);
+        }
+        return slices;
     }
 
     /** Only the seed users' own donations are replaced; real users' donations are kept. */

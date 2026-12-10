@@ -2,6 +2,7 @@ package com.example.project_charity.controller;
 
 import com.example.project_charity.model.Pie;
 import com.example.project_charity.model.PieSlice;
+import com.example.project_charity.model.PieVisibility;
 import com.example.project_charity.model.Transaction;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
@@ -38,6 +39,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 // The logged-in user's pies: saved splits of points across several charities
 @RestController
@@ -51,17 +53,23 @@ public class PieController {
     public record SliceRequest(@NotNull @Positive Long charityId,
                                @NotNull @Positive @Max(100) Integer percentage) {}
 
+    // visibility: PRIVATE or PUBLIC. Left out, a new pie is private and an edited pie keeps its visibility.
+    // copiedFromPieId: only read when creating, for a copy of someone else's public pie.
     public record PieRequest(@NotBlank @Size(max = 50) String name,
-                             @NotEmpty List<@Valid SliceRequest> slices) {}
+                             @NotEmpty List<@Valid SliceRequest> slices,
+                             PieVisibility visibility,
+                             @Positive Long copiedFromPieId) {}
 
     public record PieDonationRequest(@NotNull @Positive @Max(10_000) Integer amount) {}
 
     // Responses are records, not entities: Pie -> slices -> pie would loop, and User holds the auth0Id
     public record SliceResponse(Long charityId, String charityName, int percentage) {}
 
-    public record PieResponse(Long id, String name, Instant createdAt, List<SliceResponse> slices) {
-        static PieResponse from(Pie pie) {
-            return new PieResponse(pie.getId(), pie.getName(), pie.getCreatedAt(),
+    public record PieResponse(Long id, String name, Instant createdAt, PieVisibility visibility,
+                              Long copiedFromPieId, long copyCount, List<SliceResponse> slices) {
+        static PieResponse from(Pie pie, long copyCount) {
+            return new PieResponse(pie.getId(), pie.getName(), pie.getCreatedAt(), pie.getVisibility(),
+                    pie.getCopiedFromPieId(), copyCount,
                     pie.getSlices().stream().map(PieController::sliceResponse).toList());
         }
     }
@@ -72,24 +80,28 @@ public class PieController {
 
     @GetMapping
     public List<PieResponse> getMyPies(@AuthenticationPrincipal OidcUser principal) {
-        return pieService.piesFor(me(principal).getId()).stream().map(PieResponse::from).toList();
+        List<Pie> pies = pieService.piesFor(me(principal).getId());
+        Map<Long, Long> copies = pieService.copyCounts(pies.stream().map(Pie::getId).toList());
+        return pies.stream().map(pie -> PieResponse.from(pie, copies.getOrDefault(pie.getId(), 0L))).toList();
     }
 
     @GetMapping("/{pieId}")
     public PieResponse getPie(@AuthenticationPrincipal OidcUser principal, @PathVariable Long pieId) {
-        return PieResponse.from(pieService.getPie(me(principal).getId(), pieId));
+        return withCopyCount(pieService.getPie(me(principal).getId(), pieId));
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PieResponse createPie(@AuthenticationPrincipal OidcUser principal, @Valid @RequestBody PieRequest request) {
-        return PieResponse.from(pieService.createPie(me(principal).getId(), request.name(), toSlices(request)));
+        return withCopyCount(pieService.createPie(me(principal).getId(), request.name(), toSlices(request),
+                request.visibility(), request.copiedFromPieId()));
     }
 
     @PutMapping("/{pieId}")
     public PieResponse updatePie(@AuthenticationPrincipal OidcUser principal, @PathVariable Long pieId,
                                  @Valid @RequestBody PieRequest request) {
-        return PieResponse.from(pieService.updatePie(me(principal).getId(), pieId, request.name(), toSlices(request)));
+        return withCopyCount(pieService.updatePie(me(principal).getId(), pieId, request.name(), toSlices(request),
+                request.visibility()));
     }
 
     @DeleteMapping("/{pieId}")
@@ -136,13 +148,17 @@ public class PieController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
+    private PieResponse withCopyCount(Pie pie) {
+        return PieResponse.from(pie, pieService.copyCounts(Set.of(pie.getId())).getOrDefault(pie.getId(), 0L));
+    }
+
     private static List<PieSliceRequest> toSlices(PieRequest request) {
         return request.slices().stream()
                 .map(s -> new PieSliceRequest(s.charityId(), s.percentage()))
                 .toList();
     }
 
-    private static SliceResponse sliceResponse(PieSlice slice) {
+    static SliceResponse sliceResponse(PieSlice slice) {
         return new SliceResponse(slice.getCharity().getId(), slice.getCharity().getName(), slice.getPercentage());
     }
 }

@@ -3,19 +3,26 @@ package com.example.project_charity.service;
 import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.Pie;
 import com.example.project_charity.model.PieSlice;
+import com.example.project_charity.model.PieVisibility;
 import com.example.project_charity.model.Transaction;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.CharityRepository;
+import com.example.project_charity.repository.PieCopyCount;
 import com.example.project_charity.repository.PieRepository;
 import com.example.project_charity.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -39,8 +46,17 @@ public class PieService {
         return findOwnedPie(userId, pieId);
     }
 
+    // A private pie made from scratch
     @Transactional
     public Pie createPie(Long userId, String name, List<PieSliceRequest> slices) {
+        return createPie(userId, name, slices, PieVisibility.PRIVATE, null);
+    }
+
+    // copiedFromPieId: the public pie this one copies, if any. The slices still come from the request,
+    // because the user can adjust a copy before saving it; the id only records where it came from.
+    @Transactional
+    public Pie createPie(Long userId, String name, List<PieSliceRequest> slices,
+                         PieVisibility visibility, Long copiedFromPieId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
         String trimmedName = validName(name);
@@ -48,17 +64,32 @@ public class PieService {
             throw new DuplicatePieNameException("You already have a pie called " + trimmedName);
         }
         validateSlices(slices);
+        if (copiedFromPieId != null) {
+            Pie original = getPublicPie(copiedFromPieId);
+            if (original.getUser().getId().equals(userId)) {
+                throw new InvalidPieException("This pie is already yours");
+            }
+        }
 
         Pie pie = new Pie();
         pie.setUser(user);
         pie.setName(trimmedName);
+        pie.setCopiedFromPieId(copiedFromPieId);
+        setVisibility(pie, visibility == null ? PieVisibility.PRIVATE : visibility);
         addSlices(pie, slices);
         return pieRepository.save(pie);
     }
 
-    // Replaces the pie's name and all of its slices
+    // Replaces the pie's name and all of its slices, keeping its visibility
     @Transactional
     public Pie updatePie(Long userId, Long pieId, String name, List<PieSliceRequest> slices) {
+        return updatePie(userId, pieId, name, slices, null);
+    }
+
+    // As above; a null visibility leaves it as it is
+    @Transactional
+    public Pie updatePie(Long userId, Long pieId, String name, List<PieSliceRequest> slices,
+                         PieVisibility visibility) {
         Pie pie = findOwnedPie(userId, pieId);
         String trimmedName = validName(name);
         if (pieRepository.existsByUserIdAndNameAndIdNot(userId, trimmedName, pieId)) {
@@ -67,6 +98,9 @@ public class PieService {
         validateSlices(slices);
 
         pie.setName(trimmedName);
+        if (visibility != null) {
+            setVisibility(pie, visibility);
+        }
         pie.getSlices().clear();
         // Hibernate runs inserts before deletes when it saves. Without this flush, keeping a charity
         // in the pie would insert its new slice while the old one still exists, breaking UNIQUE (pie_id, charity_id).
@@ -79,6 +113,35 @@ public class PieService {
     public void deletePie(Long userId, Long pieId) {
         pieRepository.delete(findOwnedPie(userId, pieId));
     }
+
+    // ----- Sharing -----
+
+    // Public pies that can be donated through, for the /pies page
+    public List<Pie> publicPies(PublicPieSort sort, int limit) {
+        return switch (sort) {
+            case POPULAR -> pieRepository.findPublicMostCopied(Limit.of(limit));
+            case NEW -> pieRepository.findPublicNewest(Limit.of(limit));
+        };
+    }
+
+    // Anyone logged in can see a public pie. A private one looks like it doesn't exist.
+    public Pie getPublicPie(Long pieId) {
+        return pieRepository.findByIdAndVisibility(pieId, PieVisibility.PUBLIC)
+                .orElseThrow(() -> new PieNotFoundException("Pie not found: " + pieId));
+    }
+
+    // How many pies were copied from each of these pies, including 0 for pies never copied
+    public Map<Long, Long> copyCounts(Collection<Long> pieIds) {
+        if (pieIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Long> counts = pieRepository.countCopies(pieIds).stream()
+                .collect(Collectors.toMap(PieCopyCount::pieId, PieCopyCount::copies));
+        return pieIds.stream().distinct()
+                .collect(Collectors.toMap(id -> id, id -> counts.getOrDefault(id, 0L)));
+    }
+
+    // ----- Donating -----
 
     // Splits the amount across the pie's charities and donates to each. All or nothing: if any
     // donation fails, the whole method rolls back, so no points move.
@@ -129,6 +192,14 @@ public class PieService {
         }
         shares[largest] += amount - allocated;
         return shares;
+    }
+
+    // Records when a pie becomes public, so the newest shares can be listed first
+    private static void setVisibility(Pie pie, PieVisibility visibility) {
+        if (visibility == PieVisibility.PUBLIC && pie.getVisibility() != PieVisibility.PUBLIC) {
+            pie.setSharedAt(Instant.now());
+        }
+        pie.setVisibility(visibility);
     }
 
     private Pie findOwnedPie(Long userId, Long pieId) {

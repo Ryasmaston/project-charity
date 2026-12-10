@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pies · Project Charity</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
+
+<header th:replace="~{pies/fragments :: header}"></header>
+
+<main class="mx-auto w-full max-w-5xl flex-1 space-y-8 px-6 py-10">
+    <section class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <h1 class="text-3xl font-semibold text-stone-900">Pies</h1>
+            <p class="mt-1 text-sm text-stone-500">
+                Pies other people have shared. Copy one to make it yours!
+            </p>
+        </div>
+        <a th:if="${canCopy}" href="/#pies-section" class="text-sm text-emerald-700 hover:underline">Your pies →</a>
+    </section>
+
+    <!-- Tabs. Later ones (e.g. curated pies by category, or suggested from your values) go here too. -->
+    <nav class="flex gap-2 text-sm" aria-label="Pie lists">
+        <a href="/pies?view=popular"
+           th:classappend="${view == 'popular'} ? 'bg-emerald-600 text-white' : 'bg-white text-stone-600 hover:text-stone-900'"
+           th:attr="aria-current=${view == 'popular'} ? 'page' : null"
+           class="rounded-full border border-stone-200 px-4 py-1.5 font-medium">Popular</a>
+        <a href="/pies?view=new"
+           th:classappend="${view == 'new'} ? 'bg-emerald-600 text-white' : 'bg-white text-stone-600 hover:text-stone-900'"
+           th:attr="aria-current=${view == 'new'} ? 'page' : null"
+           class="rounded-full border border-stone-200 px-4 py-1.5 font-medium">New</a>
+    </nav>
+
+    <p class="text-sm text-stone-500"
+       th:text="${view == 'new'} ? 'Most recently shared first.' : 'Most copied first.'">Most copied first.</p>
+
+    <div th:if="${#lists.isEmpty(pies)}"
+         class="rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
+        No one has shared a pie yet. Share one of yours from the home page and it will show up here.
+    </div>
+
+    <div th:unless="${#lists.isEmpty(pies)}" class="grid gap-4 md:grid-cols-2">
+        <th:block th:each="pie : ${pies}">
+            <article th:replace="~{pies/fragments :: card(${pie}, ${canCopy})}"></article>
+        </th:block>
+    </div>
+</main>
+
+<footer class="border-t border-stone-200 py-6 text-center text-xs text-stone-400">
+    Project Charity · MVP
+</footer>
+
+<th:block th:replace="~{pies/fragments :: scripts}"></th:block>
+</body>
+</html>

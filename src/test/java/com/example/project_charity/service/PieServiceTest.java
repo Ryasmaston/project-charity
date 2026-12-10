@@ -3,9 +3,11 @@ package com.example.project_charity.service;
 import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.Pie;
 import com.example.project_charity.model.PieSlice;
+import com.example.project_charity.model.PieVisibility;
 import com.example.project_charity.model.Transaction;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.CharityRepository;
+import com.example.project_charity.repository.PieCopyCount;
 import com.example.project_charity.repository.PieRepository;
 import com.example.project_charity.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,7 +17,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.data.domain.Limit;
+
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -269,6 +274,118 @@ class PieServiceTest {
         assertThatThrownBy(() -> pieService.donateViaPie(1L, 5L, 0))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Amount must be positive");
+    }
+
+    // --- sharing ---
+
+    @Test
+    void newPiesArePrivateUnlessSharedAndSharingRecordsWhen() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
+        when(charityRepository.findById(10L)).thenReturn(Optional.of(oxfam));
+        when(pieRepository.save(any(Pie.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Pie privatePie = pieService.createPie(1L, "Private", List.of(new PieSliceRequest(10L, 100)));
+        Pie publicPie = pieService.createPie(1L, "Public", List.of(new PieSliceRequest(10L, 100)),
+                PieVisibility.PUBLIC, null);
+
+        assertThat(privatePie.getVisibility()).isEqualTo(PieVisibility.PRIVATE);
+        assertThat(privatePie.getSharedAt()).isNull();
+        assertThat(publicPie.getVisibility()).isEqualTo(PieVisibility.PUBLIC);
+        assertThat(publicPie.getSharedAt()).isNotNull();
+    }
+
+    @Test
+    void updatePieKeepsVisibilityWhenNoneIsGiven() {
+        Pie pie = pieWith(slice(oxfam, 100));
+        pie.setVisibility(PieVisibility.PUBLIC);
+        when(pieRepository.findByIdAndUserId(5L, 1L)).thenReturn(Optional.of(pie));
+        when(charityRepository.findById(10L)).thenReturn(Optional.of(oxfam));
+
+        pieService.updatePie(1L, 5L, "Monthly", List.of(new PieSliceRequest(10L, 100)));
+
+        assertThat(pie.getVisibility()).isEqualTo(PieVisibility.PUBLIC);
+    }
+
+    @Test
+    void makingAPiePrivateAgainKeepsWhenItWasShared() {
+        Pie pie = pieWith(slice(oxfam, 100));
+        when(pieRepository.findByIdAndUserId(5L, 1L)).thenReturn(Optional.of(pie));
+        when(charityRepository.findById(10L)).thenReturn(Optional.of(oxfam));
+
+        pieService.updatePie(1L, 5L, "Monthly", List.of(new PieSliceRequest(10L, 100)), PieVisibility.PUBLIC);
+        var firstShared = pie.getSharedAt();
+        pieService.updatePie(1L, 5L, "Monthly", List.of(new PieSliceRequest(10L, 100)), PieVisibility.PUBLIC);
+
+        assertThat(pie.getSharedAt()).isEqualTo(firstShared); // already public: not re-dated
+        pieService.updatePie(1L, 5L, "Monthly", List.of(new PieSliceRequest(10L, 100)), PieVisibility.PRIVATE);
+        assertThat(pie.getVisibility()).isEqualTo(PieVisibility.PRIVATE);
+    }
+
+    @Test
+    void copyingAPublicPieRecordsWhereItCameFrom() {
+        User bob = new User(2L, "auth0|bob", "bob", "bob@example.com", 500);
+        Pie original = pieWith(slice(oxfam, 100));
+        original.setId(7L);
+        when(userRepository.findById(2L)).thenReturn(Optional.of(bob));
+        when(pieRepository.findByIdAndVisibility(7L, PieVisibility.PUBLIC)).thenReturn(Optional.of(original));
+        when(charityRepository.findById(10L)).thenReturn(Optional.of(oxfam));
+        when(pieRepository.save(any(Pie.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Pie copy = pieService.createPie(2L, "Alice's Monthly", List.of(new PieSliceRequest(10L, 100)),
+                PieVisibility.PRIVATE, 7L);
+
+        assertThat(copy.getUser()).isEqualTo(bob);
+        assertThat(copy.getCopiedFromPieId()).isEqualTo(7L);
+        assertThat(copy.getVisibility()).isEqualTo(PieVisibility.PRIVATE);
+    }
+
+    @Test
+    void copyingAPrivateOrMissingPieIsNotFound() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
+        when(pieRepository.findByIdAndVisibility(7L, PieVisibility.PUBLIC)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> pieService.createPie(1L, "Copy", List.of(new PieSliceRequest(10L, 100)),
+                PieVisibility.PRIVATE, 7L))
+                .isInstanceOf(PieNotFoundException.class);
+        verify(pieRepository, never()).save(any());
+    }
+
+    @Test
+    void copyingYourOwnPieIsRejected() {
+        Pie mine = pieWith(slice(oxfam, 100));
+        mine.setId(7L);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
+        when(pieRepository.findByIdAndVisibility(7L, PieVisibility.PUBLIC)).thenReturn(Optional.of(mine));
+
+        assertThatThrownBy(() -> pieService.createPie(1L, "Copy", List.of(new PieSliceRequest(10L, 100)),
+                PieVisibility.PRIVATE, 7L))
+                .isInstanceOf(InvalidPieException.class)
+                .hasMessage("This pie is already yours");
+        verify(pieRepository, never()).save(any());
+    }
+
+    @Test
+    void getPublicPieHidesPrivatePies() {
+        when(pieRepository.findByIdAndVisibility(5L, PieVisibility.PUBLIC)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> pieService.getPublicPie(5L)).isInstanceOf(PieNotFoundException.class);
+    }
+
+    @Test
+    void copyCountsIncludeZeroForPiesNeverCopied() {
+        when(pieRepository.countCopies(List.of(5L, 6L))).thenReturn(List.of(new PieCopyCount(5L, 3L)));
+
+        assertThat(pieService.copyCounts(List.of(5L, 6L))).containsOnly(Map.entry(5L, 3L), Map.entry(6L, 0L));
+        assertThat(pieService.copyCounts(List.of())).isEmpty();
+    }
+
+    @Test
+    void publicPiesUsesTheRequestedOrder() {
+        pieService.publicPies(PublicPieSort.POPULAR, 10);
+        pieService.publicPies(PublicPieSort.NEW, 5);
+
+        verify(pieRepository).findPublicMostCopied(Limit.of(10));
+        verify(pieRepository).findPublicNewest(Limit.of(5));
     }
 
     private Pie pieWith(PieSlice... slices) {

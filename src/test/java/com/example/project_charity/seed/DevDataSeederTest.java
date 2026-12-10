@@ -1,6 +1,10 @@
 package com.example.project_charity.seed;
 
+import com.example.project_charity.model.Pie;
+import com.example.project_charity.model.PieVisibility;
 import com.example.project_charity.repository.CharityRepository;
+import com.example.project_charity.repository.PieCopyCount;
+import com.example.project_charity.repository.PieRepository;
 import com.example.project_charity.repository.TransactionRepository;
 import com.example.project_charity.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.data.domain.Limit;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -16,8 +21,11 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static com.example.project_charity.seed.DevDataSeeder.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,13 +45,14 @@ class DevDataSeederTest {
     @Autowired private UserRepository userRepository;
     @Autowired private CharityRepository charityRepository;
     @Autowired private TransactionRepository transactionRepository;
+    @Autowired private PieRepository pieRepository;
     @Autowired private TestEntityManager entityManager;
 
     private DevDataSeeder seeder;
 
     @BeforeEach
     void setUp() {
-        seeder = new DevDataSeeder(jdbcTemplate, userRepository, charityRepository, transactionRepository);
+        seeder = new DevDataSeeder(jdbcTemplate, userRepository, charityRepository, transactionRepository, pieRepository);
     }
 
     // --- creates the data ---
@@ -321,7 +330,106 @@ class DevDataSeederTest {
                 aliceId, realCharityId)).isEqualTo(1);
     }
 
+    // --- pies ---
+
+    @Test
+    void seedPiesFollowThePieRules() {
+        Set<String> ownerAndName = new HashSet<>();
+        for (int i = 0; i < SEED_PIES.size(); i++) {
+            SeedPie pie = SEED_PIES.get(i);
+            assertThat(pie.slices().values().stream().mapToInt(Integer::intValue).sum()).as(pie.name()).isEqualTo(100);
+            assertThat(pie.slices()).as(pie.name()).hasSizeBetween(1, 8);
+            assertThat(SEED_CHARITY_NAMES).containsAll(pie.slices().keySet());
+            assertThat(pie.name().length()).isLessThanOrEqualTo(50);
+            assertThat(pie.owner()).isBetween(1, SEED_USER_COUNT);
+            assertThat(ownerAndName.add(pie.owner() + "|" + pie.name())).as("unique per owner: " + pie.name()).isTrue();
+            if (pie.copyOf() != null) {
+                // originals must be created first, and copied pies must be public
+                assertThat(SEED_PIES.subList(0, i)).contains(pie.copyOf());
+                assertThat(pie.copyOf().visibility()).isEqualTo(PieVisibility.PUBLIC);
+                assertThat(pie.copyOf().owner()).isNotEqualTo(pie.owner());
+            }
+        }
+    }
+
+    @Test
+    void seedCreatesSeedUsersPiesWithSlicesAndCopies() {
+        seeder.seed(NOW);
+        clearPersistenceContext();
+
+        assertThat(countSeedPies()).isEqualTo(SEED_PIES.size());
+        assertThat(count("SELECT count(*) FROM pie_slices s JOIN pies p ON p.id = s.pie_id " +
+                "JOIN users u ON u.id = p.user_id WHERE u.username LIKE 'seed\\_user\\_%'"))
+                .isEqualTo(SEED_PIES.stream().mapToInt(p -> p.slices().size()).sum());
+
+        Map<String, Long> copies = copiesOfPublicSeedPies();
+        assertThat(copies).containsEntry("Animal lovers", 3L).containsEntry("Water and food", 2L)
+                .containsEntry("Local heroes", 1L).containsEntry("Local heroes, my mix", 1L)
+                .containsEntry("Heritage", 0L);
+    }
+
+    @Test
+    void seedPiesGiveThePopularAndNewTabsDifferentOrders() {
+        seeder.seed(NOW);
+        clearPersistenceContext();
+
+        assertThat(publicSeedPieNames(pieRepository.findPublicMostCopied(Limit.of(50)))).containsExactly(
+                "Animal lovers", "Water and food", "Local heroes, my mix", "Local heroes", "Heritage", "Something for everyone");
+        assertThat(publicSeedPieNames(pieRepository.findPublicNewest(Limit.of(50)))).containsExactly(
+                "Heritage", "Something for everyone", "Local heroes, my mix", "Local heroes", "Water and food", "Animal lovers");
+    }
+
+    @Test
+    void reseedingKeepsSeedPiesAndRestoresDeletedOnes() {
+        seeder.seed(NOW);
+        clearPersistenceContext();
+        Map<String, Long> before = seedPieIds();
+        jdbcTemplate.update("DELETE FROM pies WHERE name = 'Heritage'");
+        clearPersistenceContext();
+
+        seeder.seed(NOW.plus(Duration.ofDays(5)));
+        clearPersistenceContext();
+
+        Map<String, Long> after = seedPieIds();
+        assertThat(countSeedPies()).isEqualTo(SEED_PIES.size());
+        before.remove("seed_user_5|Heritage");
+        assertThat(after).containsAllEntriesOf(before);
+        assertThat(copiesOfPublicSeedPies()).containsEntry("Animal lovers", 3L);
+    }
+
     // --- helpers ---
+
+    private int countSeedPies() {
+        return count("SELECT count(*) FROM pies p JOIN users u ON u.id = p.user_id WHERE u.username LIKE 'seed\\_user\\_%'");
+    }
+
+    private Map<String, Long> seedPieIds() {
+        Map<String, Long> ids = new HashMap<>();
+        jdbcTemplate.query("SELECT u.username || '|' || p.name, p.id FROM pies p JOIN users u ON u.id = p.user_id " +
+                        "WHERE u.username LIKE 'seed\\_user\\_%'",
+                rs -> { ids.put(rs.getString(1), rs.getLong(2)); });
+        return ids;
+    }
+
+    // Public seed pie name -> how many pies were copied from it
+    private Map<String, Long> copiesOfPublicSeedPies() {
+        Map<Long, String> names = new HashMap<>();
+        jdbcTemplate.query("SELECT p.id, p.name FROM pies p JOIN users u ON u.id = p.user_id " +
+                        "WHERE u.username LIKE 'seed\\_user\\_%' AND p.visibility = 'PUBLIC'",
+                rs -> { names.put(rs.getLong(1), rs.getString(2)); });
+        Map<Long, Long> counts = pieRepository.countCopies(names.keySet()).stream()
+                .collect(Collectors.toMap(PieCopyCount::pieId, PieCopyCount::copies));
+        return names.entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getValue, e -> counts.getOrDefault(e.getKey(), 0L)));
+    }
+
+    private List<String> publicSeedPieNames(List<Pie> pies) {
+        return pies.stream()
+                .filter(p -> p.getUser().getUsername().startsWith(SEED_USER_PREFIX))
+                .map(Pie::getName)
+                .toList();
+    }
+
 
     // The seeder loads entities through JPA, so drop stale copies after changing rows with JDBC.
     private void clearPersistenceContext() {

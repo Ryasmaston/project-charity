@@ -20,6 +20,7 @@
             <a href="/" class="font-medium text-stone-900">Home</a>
             <a href="/charities" class="text-stone-500 hover:text-stone-900">Charities</a>
             <a href="/markets" class="text-stone-500 hover:text-stone-900">Markets</a>
+            <a href="/pies" class="text-stone-500 hover:text-stone-900">Pies</a>
             <span id="nav-points" class="hidden rounded-full bg-emerald-50 px-3 py-1 font-medium text-emerald-700 tabular-nums"></span>
             <form method="post" action="/logout">
                 <button class="text-stone-500 hover:text-stone-900">Log out</button>
@@ -95,6 +96,12 @@
                 <input id="pie-name" maxlength="50" placeholder="Pie name, e.g. Monthly giving" aria-label="Pie name"
                        class="w-full rounded-md border border-stone-300 px-3 py-2 text-sm sm:w-72">
             </div>
+            <p id="pie-editor-source" class="mt-2 hidden text-sm text-stone-500"></p>
+            <label class="mt-3 flex items-center gap-2 text-sm text-stone-600">
+                <input id="pie-public" type="checkbox" class="h-4 w-4 accent-emerald-600">
+                <span>Share on the <a href="/pies" class="text-emerald-700 hover:underline">Pies page</a>
+                    so others can copy it (shows your username)</span>
+            </label>
 
             <div class="mt-6 grid items-start gap-8 md:grid-cols-[12rem_1fr]">
                 <div class="mx-auto text-center">
@@ -175,6 +182,7 @@
 
 <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 hidden -translate-x-1/2 rounded-lg px-4 py-2 text-sm text-white shadow-lg"></div>
 
+<script src="/js/pie-chart.js"></script>
 <script>
     const $ = (id) => document.getElementById(id);
     const show = (id, visible = true) => $(id).classList.toggle('hidden', !visible);
@@ -323,79 +331,20 @@
 
     // ---------- Pies ----------
 
-    // Slice colours: a palette checked for colour blindness, given out in this order
-    const PIE_COLOURS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
-    const UNASSIGNED_COLOUR = '#e7e5e4';
-    const MAX_SLICES = PIE_COLOURS.length; // same limit as PieService.MAX_SLICES
-    const SVG_NS = 'http://www.w3.org/2000/svg';
+    // PIE_COLOURS, MAX_SLICES, SVG_NS, totalOf, splitAmount, drawDonut and linkedDonut come from /js/pie-chart.js
 
     let allCharities = [];
-    let editor = null; // the pie being edited: { id, slices: [{ charityId, percentage, colour }], highlight }
+    let myPies = [];
+    // the pie being edited: { id, copiedFromPieId, slices: [{ charityId, percentage, colour }], highlight }
+    let editor = null;
 
     const charityName = (id) => allCharities.find(c => c.id === id)?.name ?? 'Unknown charity';
-    const totalOf = (slices) => slices.reduce((sum, s) => sum + s.percentage, 0);
     const apiMessage = (e, conflict) => e.data?.message || errorText(e, conflict);
-
-    // Same rule as PieService.split: round each share down, leftover points go to the largest slice
-    function splitAmount(amount, percentages) {
-        const shares = percentages.map(p => Math.floor(amount * p / 100));
-        const largest = percentages.indexOf(Math.max(...percentages));
-        shares[largest] += amount - shares.reduce((a, b) => a + b, 0);
-        return shares;
-    }
-
-    // Draws a donut: one circle per slice, each dashed so only its share of the ring shows.
-    // slices: [{ name, percentage, colour }]. Anything short of 100% shows as a grey "Unassigned" slice.
-    function drawDonut(svg, slices, { highlight = null, onHover = null, onClick = null } = {}) {
-        svg.replaceChildren();
-        const total = totalOf(slices);
-        const parts = slices.map((s, index) => ({ ...s, index }));
-        if (total < 100) {
-            parts.push({ name: 'Unassigned', percentage: 100 - total, colour: UNASSIGNED_COLOUR, index: null });
-        }
-        const scale = total > 100 ? 100 / total : 1; // over 100%: still draw a whole ring, in proportion
-        const gap = parts.length > 1 ? 0.8 : 0;
-
-        let offset = 0;
-        for (const part of parts) {
-            const length = part.percentage * scale;
-            const isSlice = part.index !== null;
-            const circle = document.createElementNS(SVG_NS, 'circle');
-            circle.setAttribute('cx', 21);
-            circle.setAttribute('cy', 21);
-            circle.setAttribute('r', 15.9);
-            circle.setAttribute('pathLength', 100);
-            circle.setAttribute('fill', 'none');
-            circle.setAttribute('stroke', part.colour);
-            circle.setAttribute('stroke-width', isSlice && highlight === part.index ? 7.5 : 6);
-            circle.setAttribute('stroke-dasharray', `${Math.max(length - gap, 0.01)} ${100 - length + gap}`);
-            circle.setAttribute('stroke-dashoffset', -offset);
-            circle.style.transition = 'opacity 120ms, stroke-width 120ms';
-            if (highlight !== null && highlight !== part.index) {
-                circle.style.opacity = 0.35;
-            }
-            if (isSlice && onHover) {
-                circle.addEventListener('mouseenter', () => onHover(part.index));
-                circle.addEventListener('mouseleave', () => onHover(null));
-            }
-            if (isSlice && onClick) {
-                circle.style.cursor = 'pointer';
-                circle.addEventListener('click', () => onClick(part.index));
-            }
-            const title = document.createElementNS(SVG_NS, 'title');
-            title.textContent = `${part.name} · ${part.percentage}%`;
-            circle.append(title);
-            svg.append(circle);
-            offset += length;
-        }
-        svg.setAttribute('aria-label', slices.length
-            ? 'Pie chart: ' + slices.map(s => `${s.name} ${s.percentage}%`).join(', ')
-            : 'Empty pie chart');
-    }
 
     // ----- Saved pies -----
 
     function renderPies(pies) {
+        myPies = pies;
         const list = $('pie-list');
         list.replaceChildren(...pies.map(pieCard));
         show('pie-empty', pies.length === 0 && !editor);
@@ -439,20 +388,26 @@
             pct.className = 'text-stone-500 tabular-nums';
             pct.textContent = `${slice.percentage}%`;
             row.append(swatch, label, pct);
-            row.addEventListener('mouseenter', () => highlight(i));
-            row.addEventListener('mouseleave', () => highlight(null));
             return row;
         });
         legend.append(...legendRows);
+        linkedDonut(chart, slices, legendRows);
 
-        // Hovering a slice or a legend row highlights both
-        function highlight(index) {
-            drawDonut(chart, slices, { highlight: index, onHover: highlight });
-            legendRows.forEach((row, i) => row.classList.toggle('bg-stone-100', i === index));
+        const sharing = document.createElement('p');
+        sharing.className = 'text-xs text-stone-500';
+        if (pie.visibility === 'PUBLIC') {
+            const link = document.createElement('a');
+            link.href = `/pies/${pie.id}`;
+            link.className = 'text-emerald-700 hover:underline';
+            link.textContent = 'Shared publicly';
+            const copies = pie.copyCount === 0 ? 'not copied yet'
+                : pie.copyCount === 1 ? 'copied once' : `copied ${fmt(pie.copyCount)} times`;
+            sharing.append(link, ` · ${copies}`);
+        } else {
+            sharing.textContent = 'Private';
         }
-        highlight(null);
 
-        info.append(name, legend);
+        info.append(name, sharing, legend);
         top.append(chart, info);
         card.append(top);
 
@@ -544,21 +499,29 @@
 
     // ----- Editor -----
 
-    function openEditor(pie = null) {
+    // pie: one of your pies, to edit. draft: a new pie to start from, e.g. a copy of someone else's:
+    // { title, name, slices, copiedFromPieId, source }. Neither: a blank new pie.
+    function openEditor(pie = null, draft = null) {
+        const start = pie ?? draft;
         editor = {
             id: pie?.id ?? null,
-            slices: pie
-                ? pie.slices
+            copiedFromPieId: draft?.copiedFromPieId ?? null,
+            slices: start
+                ? start.slices
                     .filter(s => allCharities.some(c => c.id === s.charityId))
+                    .slice(0, MAX_SLICES)
                     .map((s, i) => ({ charityId: s.charityId, percentage: s.percentage, colour: PIE_COLOURS[i] }))
                 : [],
             highlight: null,
         };
-        if (!pie && allCharities.length) {
+        if (!start && allCharities.length) {
             editor.slices.push({ charityId: allCharities[0].id, percentage: 100, colour: PIE_COLOURS[0] });
         }
-        $('pie-editor-title').textContent = pie ? `Edit "${pie.name}"` : 'New pie';
-        $('pie-name').value = pie?.name ?? '';
+        $('pie-editor-title').textContent = pie ? `Edit "${pie.name}"` : draft?.title ?? 'New pie';
+        $('pie-name').value = start?.name ?? '';
+        $('pie-public').checked = pie?.visibility === 'PUBLIC';
+        $('pie-editor-source').textContent = draft?.source ?? '';
+        show('pie-editor-source', Boolean(draft?.source));
         show('pie-editor');
         show('new-pie', false);
         show('pie-empty', false);
@@ -734,7 +697,11 @@
         const body = {
             name: $('pie-name').value.trim(),
             slices: editor.slices.map(s => ({ charityId: s.charityId, percentage: s.percentage })),
+            visibility: $('pie-public').checked ? 'PUBLIC' : 'PRIVATE',
         };
+        if (!editor.id && editor.copiedFromPieId) {
+            body.copiedFromPieId = editor.copiedFromPieId;
+        }
         try {
             if (editor.id) {
                 await api('PUT', `/api/users/me/pies/${editor.id}`, body);
@@ -746,6 +713,44 @@
             await render();
         } catch (e) { toast(apiMessage(e, 'You already have a pie with that name'), false); }
     };
+
+    // ----- Drafts -----
+
+    // A link like /?draft=pie:5 (the "Copy to my pies" button on /pies) opens the editor already filled in.
+    // Nothing is saved until the user presses Save. Future kinds of draft (e.g. curated pies) go in the switch.
+    async function openDraft(spec) {
+        const [kind, id] = spec.split(':');
+        if (me.type !== 'USER') {
+            toast('Only donor accounts can copy pies', false);
+            return;
+        }
+        switch (kind) {
+            case 'pie': {
+                if (!/^\d+$/.test(id ?? '')) return;
+                let pie;
+                try {
+                    pie = await api('GET', `/api/pies/${id}`);
+                } catch (e) {
+                    toast(e.status === 404 ? "That pie isn't available any more" : errorText(e), false);
+                    return;
+                }
+                if (pie.mine) {
+                    toast('That pie is already yours');
+                    return;
+                }
+                const owner = pie.ownerName ?? 'Project Charity';
+                const taken = myPies.some(p => p.name.toLowerCase() === pie.name.toLowerCase());
+                openEditor(null, {
+                    title: `Copy "${pie.name}"`,
+                    name: taken ? `${pie.name} (${owner})`.slice(0, 50) : pie.name,
+                    slices: pie.slices,
+                    copiedFromPieId: pie.id,
+                    source: `Copied from ${owner}'s pie. Change anything you like: their pie won't be affected.`,
+                });
+                break;
+            }
+        }
+    }
 
     // ---------- Page ----------
 
@@ -808,7 +813,17 @@
         } catch (e) { toast(errorText(e), false); }
     };
 
-    render().catch(() => toast("Couldn't load your account", false));
+    const draft = new URLSearchParams(location.search).get('draft');
+    if (draft) {
+        history.replaceState(null, '', location.pathname); // so a reload doesn't open it again
+    }
+    render()
+        .then(() => {
+            // e.g. /#pies-section from the Pies page: the section was hidden until now, so scroll to it by hand
+            if (location.hash === '#pies-section') $('pies-section').scrollIntoView();
+            if (draft) return openDraft(draft);
+        })
+        .catch(() => toast("Couldn't load your account", false));
 </script>
 </body>
 </html>
