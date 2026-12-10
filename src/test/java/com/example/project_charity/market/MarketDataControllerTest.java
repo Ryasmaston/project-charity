@@ -5,6 +5,7 @@ import com.example.project_charity.model.CharityBeneficiary;
 import com.example.project_charity.model.CharityCategory;
 import com.example.project_charity.model.OperatingArea;
 import com.example.project_charity.model.OperatingArea.Kind;
+import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,6 +82,9 @@ class MarketDataControllerTest {
 
     @MockitoBean
     private AccountRoleResolver roleResolver;
+
+    @MockitoBean
+    private UserRepository userRepository;
 
     @BeforeEach
     void knownAreas() {
