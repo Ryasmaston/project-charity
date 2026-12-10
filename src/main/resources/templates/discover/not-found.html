@@ -3,20 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Index not found · Project Charity</title>
+    <title>Not found · Project Charity</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
 </head>
 <body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
 
-<header th:replace="~{fragments/nav :: header('markets')}"></header>
+<header th:replace="~{fragments/nav :: header('discover')}"></header>
 
 <main class="mx-auto w-full max-w-xl flex-1 px-6 py-16 text-center">
-    <h1 class="text-2xl font-semibold">We couldn't find that index</h1>
+    <h1 class="text-2xl font-semibold">We couldn't find that list</h1>
     <p class="mt-2 text-sm text-stone-500">The link may be out of date.</p>
-    <a href="/markets" class="mt-6 inline-block rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
-        See all indices
-    </a>
-    <div class="mt-10"><p th:replace="~{markets/fragments :: attribution}"></p></div>
+    <a href="/discover" class="mt-6 inline-block rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">Back to Discover</a>
+    <div class="mt-10"><p th:replace="~{discover/fragments :: attribution}"></p></div>
 </main>
 
 <footer class="border-t border-stone-200 py-6 text-center text-xs text-stone-400">

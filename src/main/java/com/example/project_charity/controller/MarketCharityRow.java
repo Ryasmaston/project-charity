@@ -7,12 +7,12 @@ import com.example.project_charity.model.OperatingArea;
 
 import java.util.List;
 
-/** One charity in a market list, ready to show (templates/markets/fragments.html :: charityRow). */
+/** One charity in a Discover list, ready to show (templates/discover/fragments.html :: charityRow). */
 public record MarketCharityRow(String name, String profileUrl, List<String> categories, String moreCategories,
                                List<String> areas, String moreAreas, String trustSummary, List<Check> checks) {
 
     static final int CATEGORIES_SHOWN = 3;
-    static final int AREAS_SHOWN = 2;
+    static final int AREAS_SHOWN = 1;
 
     /** One trust check, shown as ✓ or ✗ with its name. */
     public record Check(String name, boolean passed) {

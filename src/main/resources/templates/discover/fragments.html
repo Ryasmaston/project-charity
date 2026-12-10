@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+    Shared by the Discover pages.
+    attribution: the licence line every Discover page must show. It names the source only: never suggest the
+    Charity Commission endorses or partners with us.
+-->
+<p th:fragment="attribution" class="text-xs text-stone-400">
+    Data from the Charity Commission Register of Charities, under the Open Government Licence v3.0.
+</p>
+
+<!--
+    One charity in a Discover list. row is a MarketCharityRow: everything is already formatted.
+    full: false for the compact row in the home page's boxes; true adds the trust-check dropdown (list pages).
+        <th:block th:each="row : ${rows}"><li th:replace="~{discover/fragments :: charityRow(${row}, true)}"></li></th:block>
+
+    The Donate button is a placeholder until real donations (a later ticket): it's a plain button, not in a form,
+    with no script, so it can't send anything.
+-->
+<li th:fragment="charityRow(row, full)" class="flex flex-wrap items-start justify-between gap-4 p-5">
+    <div class="min-w-0 flex-1 space-y-2">
+        <a th:href="${row.profileUrl}" th:text="${row.name}"
+           class="font-medium text-emerald-700 hover:underline">Charity name</a>
+
+        <ul th:if="${!#lists.isEmpty(row.categories)}" class="flex flex-wrap items-center gap-2 text-xs">
+            <li th:each="category : ${row.categories}" th:text="${category}"
+                class="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">Cause</li>
+            <li th:if="${row.moreCategories}" th:text="${row.moreCategories}" class="text-stone-500">+1 more</li>
+        </ul>
+
+        <p th:if="${!#lists.isEmpty(row.areas)}" class="text-sm text-stone-600">
+            <span th:text="${#strings.listJoin(row.areas, ', ')}">Area</span>
+            <span th:if="${row.moreAreas}" th:text="${row.moreAreas}" class="text-stone-500">+1 more</span>
+        </p>
+
+        <details th:if="${full}" class="text-sm">
+            <summary class="cursor-pointer text-stone-700" th:text="${row.trustSummary}">5 of 6 trust checks</summary>
+            <ul class="mt-2 grid gap-1 sm:grid-cols-2">
+                <li th:each="check : ${row.checks}">
+                    <span th:if="${check.passed}" class="text-emerald-700" aria-label="Passed">✓</span>
+                    <span th:unless="${check.passed}" class="text-red-700" aria-label="Not passed">✗</span>
+                    <span th:text="${check.name}">Check</span>
+                </li>
+            </ul>
+        </details>
+    </div>
+
+    <div class="flex shrink-0 flex-col items-end gap-1">
+        <div class="flex items-center gap-2">
+            <input type="number" placeholder="Points" aria-label="Points to donate" disabled
+                   class="w-24 rounded-md border border-stone-300 bg-stone-50 px-2 py-1.5 text-sm">
+            <button type="button" disabled title="Coming soon"
+                    class="cursor-not-allowed rounded-md bg-emerald-600/50 px-3 py-1.5 text-sm font-medium text-white">Donate</button>
+        </div>
+        <span class="text-xs text-stone-400">Coming soon</span>
+    </div>
+</li>
+
+</body>
+</html>

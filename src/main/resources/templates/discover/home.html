@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Discover · Project Charity</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
+
+<header th:replace="~{fragments/nav :: header('discover')}"></header>
+
+<main class="mx-auto w-full max-w-5xl flex-1 space-y-8 px-6 py-10">
+    <section class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+            <h1 class="text-3xl font-semibold text-stone-900">Discover</h1>
+            <p class="mt-1 text-sm text-stone-500">Unsure who to donate to? Want to find smaller charities? Start here.</p>
+            <p class="mt-2 text-sm"><a href="/discover/methodology" class="font-medium text-emerald-700 hover:underline">How do we measure this?</a></p>
+        </div>
+        <a href="/discover/search" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">Advanced search</a>
+    </section>
+
+    <!--/* One box per list: For You and Local Heroes (user accounts only), then Hidden Gems, Small & Growing, Well-Run */-->
+    <section th:each="box : ${boxes}" class="rounded-xl border border-stone-200 bg-white shadow-sm">
+        <div class="flex items-start justify-between gap-4 border-b border-stone-100 p-5">
+            <div>
+                <h2 class="text-lg font-semibold text-stone-900" th:text="${box.name}">Hidden Gems</h2>
+                <p class="mt-1 text-sm text-stone-500" th:text="${box.description}">Description</p>
+            </div>
+            <a th:unless="${box.needsPreferences}" th:href="@{/discover/{id}(id=${box.id})}"
+               class="shrink-0 rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium text-stone-700 hover:border-emerald-400">More</a>
+        </div>
+        <p th:if="${box.needsPreferences}" class="p-5 text-sm">
+            <a href="/profile" class="font-medium text-emerald-700 hover:underline">Set your causes and areas to see this</a>
+        </p>
+        <p th:if="${!box.needsPreferences and #lists.isEmpty(box.rows)}" class="p-5 text-sm text-stone-500">No charities match this list today.</p>
+        <ul th:unless="${box.needsPreferences}" class="divide-y divide-stone-100">
+            <th:block th:each="row : ${box.rows}"><li th:replace="~{discover/fragments :: charityRow(${row}, false)}"></li></th:block>
+        </ul>
+    </section>
+
+    <section class="space-y-3">
+        <h2 class="text-lg font-semibold text-stone-900">Causes</h2>
+        <ul class="flex flex-wrap gap-2">
+            <li th:each="cause : ${causes}"><a th:href="@{/discover/causes/{slug}(slug=${cause.key})}" th:text="${cause.value}"
+                   class="inline-block rounded-full bg-emerald-50 px-3 py-1.5 text-sm text-emerald-700 hover:bg-emerald-100">Animals</a></li>
+        </ul>
+    </section>
+
+    <p th:replace="~{discover/fragments :: attribution}"></p>
+</main>
+
+<footer class="border-t border-stone-200 py-6 text-center text-xs text-stone-400">
+    Project Charity · MVP
+</footer>
+</body>
+</html>

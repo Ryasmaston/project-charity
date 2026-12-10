@@ -1,8 +1,11 @@
 package com.example.project_charity.controller;
 
+import java.util.List;
+
 /**
- * One card on the Markets home. count is null for personal cards; needsPreferences means the user hasn't saved
- * what a personal index needs, so the card links to /profile instead.
+ * One box on the Discover home: a list's first few charities. needsPreferences means the user hasn't saved what a
+ * personal list needs, so the box links to /profile instead (and rows is empty).
  */
-public record MarketIndexCard(String id, String name, String description, String count, boolean needsPreferences) {
+public record MarketIndexCard(String id, String name, String description, List<MarketCharityRow> rows,
+                              boolean needsPreferences) {
 }

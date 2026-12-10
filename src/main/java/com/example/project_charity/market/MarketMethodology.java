@@ -77,7 +77,7 @@ public class MarketMethodology {
                         + thresholds.getActiveAccountsMonths() + " months.",
                 "Not a grant-making trust: we leave out charities that make grants to other organisations and "
                         + "whose name says Trust or Foundation.",
-                "At most " + thresholds.getMaxResults() + " charities per index."));
+                "At most " + thresholds.getMaxResults() + " charities per list."));
         if (thresholds.isExcludeOnlyOtherCharitiesBeneficiary()) {
             rules.add("Not a pass-through body: we leave out a charity that only helps other charities or voluntary "
                     + "bodies.");
