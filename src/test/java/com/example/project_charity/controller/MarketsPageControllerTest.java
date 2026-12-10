@@ -2,6 +2,7 @@ package com.example.project_charity.controller;
 
 import com.example.project_charity.service.MarketService;
 import com.example.project_charity.service.TrendingCharity;
+import com.example.project_charity.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -29,6 +30,10 @@ public class MarketsPageControllerTest {
 
     @MockitoBean
     private MarketService marketService;
+
+    // Needed by NavModelAdvice (the shared header's points badge), which every @WebMvcTest loads
+    @MockitoBean
+    private UserRepository userRepository;
 
     private static final TrendingCharity BEES = new TrendingCharity(1, 7L, "Save the Bees", 120, 80, 4, 42.0);
     private static final TrendingCharity OCEAN = new TrendingCharity(2, 9L, "Ocean Cleanup", 60, 0, 2, null);

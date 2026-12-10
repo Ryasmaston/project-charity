@@ -1,0 +1,103 @@
+package com.example.project_charity.controller;
+
+import com.example.project_charity.config.SecurityConfig;
+import com.example.project_charity.model.User;
+import com.example.project_charity.repository.UserRepository;
+import com.example.project_charity.security.AccountRoleResolver;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.OidcLoginRequestPostProcessor;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.Optional;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+// The home page, and the shared site header (templates/fragments/nav.html) that every page uses
+@WebMvcTest(HomePageController.class)
+@Import({SecurityConfig.class, UserControllerWebTest.TestOAuthConfig.class})
+@TestPropertySource(properties = {
+        "okta.oauth2.issuer=https://test.auth0.example/",
+        "okta.oauth2.client-id=test-client-id",
+        "okta.oauth2.client-secret=test-client-secret"
+})
+class HomePageControllerWebTest {
+
+    private static final String PROFILE_LINK = "<a href=\"/profile\" class=\"text-stone-500 hover:text-stone-900\">Profile</a>";
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private UserRepository userRepository;
+
+    @MockitoBean
+    private AccountRoleResolver roleResolver;
+
+    private static OidcLoginRequestPostProcessor as(String subject, String role) {
+        return oidcLogin().idToken(t -> t.subject(subject)).authorities(new SimpleGrantedAuthority(role));
+    }
+
+    @Test
+    void homePageRendersWithHomeMarkedAsTheCurrentPage() throws Exception {
+        mvc.perform(get("/").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
+                .andExpect(status().isOk())
+                .andExpect(view().name("index"))
+                .andExpect(content().string(containsString("<a href=\"/\" class=\"font-medium text-stone-900\" aria-current=\"page\">Home</a>")))
+                .andExpect(content().string(containsString("<a href=\"/pies\" class=\"text-stone-500 hover:text-stone-900\">Pies</a>")));
+    }
+
+    // The badge links to the top-up form, and shows on every page (Home included) so the links beside it never move
+    @Test
+    void headerGivesAUserTheProfileLinkAndAPointsBadgeThatLinksToTopUp() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice"))
+                .thenReturn(Optional.of(new User(1L, "auth0|alice", "alice", "alice@example.com", 12500)));
+
+        mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
+                .andExpect(model().attribute("navUser", true))
+                .andExpect(model().attribute("navPoints", 12500))
+                .andExpect(content().string(containsString(PROFILE_LINK)))
+                .andExpect(content().string(containsString("href=\"/profile#top-up\"")))
+                .andExpect(content().string(containsString(">12,500 pts</span>")))
+                .andExpect(content().string(containsString("<span class=\"sr-only\">, top up</span>")));
+    }
+
+    // Charity and pending accounts have no profile page or points to spend
+    @Test
+    void headerHasNoProfileLinkForCharityAccountsAndDoesNotLookThemUp() throws Exception {
+        mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
+                .andExpect(model().attribute("navUser", false))
+                .andExpect(model().attribute("navPoints", (Object) null))
+                .andExpect(content().string(not(containsString(PROFILE_LINK))))
+                .andExpect(content().string(not(containsString("id=\"nav-points\""))));
+        verify(userRepository, never()).findByAuth0Id(any());
+    }
+
+    @Test
+    void headerHasNoProfileLinkForPendingAccounts() throws Exception {
+        mvc.perform(get("/").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
+                .andExpect(content().string(not(containsString(PROFILE_LINK))));
+        verify(userRepository, never()).findByAuth0Id(any());
+    }
+
+    @Test
+    void homePageNeedsLogin() throws Exception {
+        mvc.perform(get("/")).andExpect(status().is3xxRedirection());
+    }
+}

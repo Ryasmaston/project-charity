@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+    The site header, shared by every page. Use it with:
+        <header th:replace="~{fragments/nav :: header('markets')}"></header>
+    The argument is the current page (home, charities, markets, pies or profile): its link is highlighted.
+
+    navUser and navPoints come from NavModelAdvice. Profile and the points badge are only for user accounts
+    (charity and pending accounts have no profile page or points to spend).
+    The badge is the same on every page, so the links beside it never move. Its "+" goes to the top-up form
+    on the profile page. #nav-points holds just the number, for the home page's JS to update after a donation.
+-->
+<header th:fragment="header(active)" class="border-b border-stone-200 bg-white">
+    <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+        <a href="/" class="flex items-center gap-2">
+            <span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-600 text-sm font-bold text-white">PC</span>
+            <span class="font-semibold">Project Charity</span>
+        </a>
+        <div class="flex items-center gap-5 text-sm">
+            <a th:replace="~{fragments/nav :: link('/', 'Home', ${active == 'home'})}"></a>
+            <a th:replace="~{fragments/nav :: link('/charities', 'Charities', ${active == 'charities'})}"></a>
+            <a th:replace="~{fragments/nav :: link('/markets', 'Markets', ${active == 'markets'})}"></a>
+            <a th:replace="~{fragments/nav :: link('/pies', 'Pies', ${active == 'pies'})}"></a>
+            <th:block th:if="${navUser}"><!--/* th:if goes on a wrapper: th:replace runs first on the same tag */-->
+                <a th:replace="~{fragments/nav :: link('/profile', 'Profile', ${active == 'profile'})}"></a>
+            </th:block>
+            <a th:if="${navPoints != null}" href="/profile#top-up"
+               class="flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-medium text-emerald-700 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+                <span id="nav-points" class="tabular-nums"
+                      th:text="${#numbers.formatInteger(navPoints, 1, 'COMMA')} + ' pts'">0 pts</span>
+                <span class="sr-only">, top up</span>
+                <svg aria-hidden="true" viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>
+            </a>
+            <form method="post" action="/logout">
+                <button class="text-stone-500 hover:text-stone-900">Log out</button>
+            </form>
+        </div>
+    </nav>
+</header>
+
+<!-- One nav link; the current page's link is darker and marked aria-current for screen readers -->
+<a th:fragment="link(href, label, current)" th:href="${href}" th:text="${label}"
+   th:class="${current} ? 'font-medium text-stone-900' : 'text-stone-500 hover:text-stone-900'"
+   th:attr="aria-current=${current} ? 'page' : null">Link</a>
+
+</body>
+</html>

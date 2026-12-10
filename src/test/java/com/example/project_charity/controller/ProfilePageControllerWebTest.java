@@ -133,6 +133,19 @@ class ProfilePageControllerWebTest {
                 .andExpect(status().isForbidden());
     }
 
+    // The shared header: Profile is current, and the points badge links to this page's top-up form
+    @Test
+    void usesTheSharedHeaderWithThePointsBadge() throws Exception {
+        when(preferenceService.preferencesFor(1L)).thenReturn(new UserPreferences(Set.of(), Set.of(), Set.of()));
+
+        mvc.perform(get("/profile").with(asAlice()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<a href=\"/profile\" class=\"font-medium text-stone-900\" aria-current=\"page\">Profile</a>")))
+                .andExpect(content().string(containsString("<a href=\"/pies\" class=\"text-stone-500 hover:text-stone-900\">Pies</a>")))
+                .andExpect(content().string(containsString(">1,500 pts</span>")))
+                .andExpect(content().string(containsString("<section id=\"top-up\"")));
+    }
+
     @Test
     void showsBalancePreferencesAndFullHistory() throws Exception {
         UserPreferences saved = new UserPreferences(Set.of(CharityCategory.ANIMALS),
