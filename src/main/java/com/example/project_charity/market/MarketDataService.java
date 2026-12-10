@@ -1,0 +1,63 @@
+package com.example.project_charity.market;
+
+import com.example.project_charity.market.MarketDataStore.MarketRow;
+import com.example.project_charity.model.CharityBeneficiary;
+import com.example.project_charity.model.CharityCategory;
+import com.example.project_charity.model.OperatingArea;
+import com.example.project_charity.service.OperatingAreaCatalog;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/** Read API over the market data, for indices, the Markets page, pies and other features. */
+@Service
+public class MarketDataService {
+
+    private final MarketDataStore store;
+    private final Map<String, OperatingArea> areasByName;
+
+    public MarketDataService(MarketDataStore store, OperatingAreaCatalog catalog) {
+        this.store = store;
+        this.areasByName = Stream.of(catalog.regions(), catalog.localAuthorities(), catalog.countries())
+                .flatMap(List::stream)
+                .collect(Collectors.toUnmodifiableMap(OperatingArea::name, Function.identity()));
+    }
+
+    /** The area with this name, as OperatingAreaCatalog lists it. */
+    public Optional<OperatingArea> area(String name) {
+        return Optional.ofNullable(name == null ? null : areasByName.get(name));
+    }
+
+    /** Any charity in the market, whether or not it is classic or in good standing. */
+    public Optional<CharityMarketSummary> findByRegisteredNumber(long registeredNumber) {
+        return store.find(registeredNumber).map(row -> summaries(List.of(row)).getFirst());
+    }
+
+    public List<CharityMarketSummary> search(MarketFilter filter) {
+        return summaries(store.search(filter));
+    }
+
+    private List<CharityMarketSummary> summaries(List<MarketRow> rows) {
+        List<Long> numbers = rows.stream().map(MarketRow::registeredNumber).toList();
+        Map<Long, List<Integer>> codes = store.classificationCodes(numbers);
+        Map<Long, List<String>> areas = store.areaNames(numbers);
+        return rows.stream().map(row -> {
+            List<Integer> charityCodes = codes.getOrDefault(row.registeredNumber(), List.of());
+            return new CharityMarketSummary(row.registeredNumber(), row.name(), row.incomeBand(), row.latestIncome(),
+                    row.latestExpenditure(), row.incomeChangePct(),
+                    charityCodes.stream().map(c -> CharityCategory.fromCode(String.valueOf(c)))
+                            .flatMap(Optional::stream).toList(),
+                    charityCodes.stream().map(c -> CharityBeneficiary.fromCode(String.valueOf(c)))
+                            .flatMap(Optional::stream).toList(),
+                    areas.getOrDefault(row.registeredNumber(), List.of()).stream()
+                            .map(areasByName::get).filter(Objects::nonNull).toList(),
+                    row.classic(), row.inGoodStanding(), row.onOurApp(), row.importedAt());
+        }).toList();
+    }
+}
