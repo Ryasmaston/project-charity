@@ -1,0 +1,2 @@
+ALTER TABLE charities ADD COLUMN charity_number BIGINT UNIQUE;
+ALTER TABLE charities ALTER COLUMN name TYPE TEXT;

@@ -1,5 +1,8 @@
 package com.example.project_charity.controller;
 
+import com.example.project_charity.charitycommission.CharityCommissionClient;
+import com.example.project_charity.charitycommission.CharityCommissionUnavailableException;
+import com.example.project_charity.charitycommission.CharityDetailsResponse;
 import com.example.project_charity.controller.AccountController.AccountType;
 import com.example.project_charity.controller.AccountController.ChooseTypeRequest;
 import com.example.project_charity.model.Charity;
@@ -47,6 +50,9 @@ class AccountControllerTest {
 
     @Mock
     private AccountRoleResolver roleResolver;
+
+    @Mock
+    private CharityCommissionClient charityCommission;
 
     @InjectMocks
     private AccountController controller;
@@ -177,44 +183,73 @@ class AccountControllerTest {
         verify(charityRepository, never()).save(any());
     }
 
-    private ResponseEntity<?> chooseCharity(String name) {
+    private ResponseEntity<?> chooseCharity(Long charityNumber) {
         return controller.setAccountType(oidcUser("auth0|oxfam", "info@oxfam.example", null),
-                new ChooseTypeRequest(AccountType.CHARITY, name),
+                new ChooseTypeRequest(AccountType.CHARITY, charityNumber),
                 new MockHttpServletRequest(), new MockHttpServletResponse());
     }
 
+    private static Optional<CharityDetailsResponse> details(String name) {
+        return Optional.of(CharityDetailsResponse.builder().registeredNumber(202918L).name(name).build());
+    }
+
+    private static void assertStatus(Runnable call, HttpStatus status) {
+        assertThatThrownBy(call::run)
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(status));
+    }
+
     @Test
-    void choosingCharityCreatesCharityWithZeroPoints() {
-        when(charityRepository.existsByName("Oxfam")).thenReturn(false);
+    void choosingCharityLooksUpNameAndSavesNumberWithZeroPoints() {
+        when(charityCommission.getCharityDetails(202918L)).thenReturn(details(" OXFAM "));
         when(charityRepository.save(any(Charity.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ResponseEntity<?> response = chooseCharity("  Oxfam ");
+        ResponseEntity<?> response = chooseCharity(202918L);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(response.getHeaders().getLocation()).hasToString("/api/charities/me");
         ArgumentCaptor<Charity> saved = ArgumentCaptor.forClass(Charity.class);
         verify(charityRepository).save(saved.capture());
         assertThat(saved.getValue().getAuth0Id()).isEqualTo("auth0|oxfam");
-        assertThat(saved.getValue().getName()).isEqualTo("Oxfam");
+        assertThat(saved.getValue().getName()).isEqualTo("OXFAM");
+        assertThat(saved.getValue().getCharityNumber()).isEqualTo(202918L);
         assertThat(saved.getValue().getPoints()).isZero();
         verify(userRepository, never()).save(any());
     }
 
     @Test
-    void choosingCharityWithoutNameReturns400() {
-        assertThatThrownBy(() -> chooseCharity("  "))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    void choosingCharityWithoutNumberReturns400() {
+        assertStatus(() -> chooseCharity(null), HttpStatus.BAD_REQUEST);
+        verify(charityRepository, never()).save(any());
+    }
+
+    @Test
+    void choosingCharityWithAlreadyRegisteredNumberReturns409() {
+        when(charityRepository.existsByCharityNumber(202918L)).thenReturn(true);
+        assertStatus(() -> chooseCharity(202918L), HttpStatus.CONFLICT);
+        verify(charityRepository, never()).save(any());
+    }
+
+    @Test
+    void choosingCharityWithUnknownNumberReturns404() {
+        when(charityCommission.getCharityDetails(999L)).thenReturn(Optional.empty());
+        assertStatus(() -> chooseCharity(999L), HttpStatus.NOT_FOUND);
+        verify(charityRepository, never()).save(any());
+    }
+
+    @Test
+    void choosingCharityWhenCommissionIsDownReturns503() {
+        when(charityCommission.getCharityDetails(202918L))
+                .thenThrow(new CharityCommissionUnavailableException("down", null));
+        assertStatus(() -> chooseCharity(202918L), HttpStatus.SERVICE_UNAVAILABLE);
         verify(charityRepository, never()).save(any());
     }
 
     @Test
     void choosingCharityWithTakenNameReturns409() {
-        when(charityRepository.existsByName("Oxfam")).thenReturn(true);
-
-        assertThatThrownBy(() -> chooseCharity("Oxfam"))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+        when(charityCommission.getCharityDetails(202918L)).thenReturn(details("OXFAM"));
+        when(charityRepository.existsByName("OXFAM")).thenReturn(true);
+        assertStatus(() -> chooseCharity(202918L), HttpStatus.CONFLICT);
         verify(charityRepository, never()).save(any());
     }
 }
