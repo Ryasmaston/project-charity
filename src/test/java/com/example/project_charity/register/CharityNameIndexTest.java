@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.SplittableRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -121,5 +122,41 @@ class CharityNameIndexTest {
         // Short words only match exactly or as the start of a word: "uk" isn't a typo of "us".
         assertThat(CharityNameIndex.wordScore("uk", "us")).isZero();
         assertThat(CharityNameIndex.wordScore("oxfm", "oxen")).isZero();
+    }
+
+    // The setUp charities that have some income: all but OXFAM FRIENDS OF KENT (no income reported)
+    private static final List<Long> WITH_INCOME = List.of(1089464L, 261017L, 1L, 2L, 202918L, 3L, 225971L, 5L);
+
+    @Test
+    void randomPicksAreDifferentAndLeaveOutCharitiesWithNoIncome() {
+        List<Long> picks = index.randomRegisteredNumbers(5, new SplittableRandom(1));
+
+        assertThat(picks).hasSize(5).doesNotHaveDuplicates().allMatch(WITH_INCOME::contains);
+    }
+
+    @Test
+    void askingForMoreThanThereAreGivesEveryCharityWithIncome() {
+        assertThat(index.randomRegisteredNumbers(50, new SplittableRandom(2)))
+                .containsExactlyInAnyOrderElementsOf(WITH_INCOME);
+    }
+
+    @Test
+    void sameSeedGivesSamePicks() {
+        assertThat(index.randomRegisteredNumbers(3, new SplittableRandom(7)))
+                .isEqualTo(index.randomRegisteredNumbers(3, new SplittableRandom(7)));
+    }
+
+    @Test
+    void noRandomPicksBeforeTheIndexIsLoadedOrWhenNoneAreAskedFor() {
+        assertThat(new CharityNameIndex().randomRegisteredNumbers(5, new SplittableRandom(1))).isEmpty();
+        assertThat(index.randomRegisteredNumbers(0, new SplittableRandom(1))).isEmpty();
+    }
+
+    @Test
+    void noRandomPicksWhenNoCharityHasIncome() {
+        CharityNameIndex noIncome = new CharityNameIndex();
+        noIncome.load(List.of(new RegisterCharity(9, "DORMANT TRUST", 0L), new RegisterCharity(8, "QUIET FUND", null)));
+
+        assertThat(noIncome.randomRegisteredNumbers(5, new SplittableRandom(1))).isEmpty();
     }
 }
