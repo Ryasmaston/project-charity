@@ -39,8 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 class HomePageControllerWebTest {
 
-    // The points badge's classes when it's hidden (nothing else in the header is hidden)
-    private static final String HIDDEN_BADGE = "class=\"rounded-full bg-emerald-50 px-3 py-1 font-medium text-emerald-700 tabular-nums hidden\"";
+    private static final String PROFILE_LINK = "<a href=\"/profile\" class=\"text-stone-500 hover:text-stone-900\">Profile</a>";
 
     @Autowired
     private MockMvc mvc;
@@ -64,30 +63,36 @@ class HomePageControllerWebTest {
                 .andExpect(content().string(containsString("<a href=\"/pies\" class=\"text-stone-500 hover:text-stone-900\">Pies</a>")));
     }
 
+    // The badge links to the top-up form, and shows on every page (Home included) so the links beside it never move
     @Test
-    void headerShowsAUsersPoints() throws Exception {
+    void headerGivesAUserTheProfileLinkAndAPointsBadgeThatLinksToTopUp() throws Exception {
         when(userRepository.findByAuth0Id("auth0|alice"))
                 .thenReturn(Optional.of(new User(1L, "auth0|alice", "alice", "alice@example.com", 12500)));
 
         mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
+                .andExpect(model().attribute("navUser", true))
                 .andExpect(model().attribute("navPoints", 12500))
+                .andExpect(content().string(containsString(PROFILE_LINK)))
+                .andExpect(content().string(containsString("href=\"/profile#top-up\"")))
                 .andExpect(content().string(containsString(">12,500 pts</span>")))
-                .andExpect(content().string(not(containsString(HIDDEN_BADGE))));
+                .andExpect(content().string(containsString("<span class=\"sr-only\">, top up</span>")));
     }
 
-    // The badge stays in the page, hidden, so the home page's JS can still find it
+    // Charity and pending accounts have no profile page or points to spend
     @Test
-    void headerHidesTheBadgeForCharityAccountsWithoutLookingThemUp() throws Exception {
+    void headerHasNoProfileLinkForCharityAccountsAndDoesNotLookThemUp() throws Exception {
         mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
+                .andExpect(model().attribute("navUser", false))
                 .andExpect(model().attribute("navPoints", (Object) null))
-                .andExpect(content().string(containsString(HIDDEN_BADGE)));
+                .andExpect(content().string(not(containsString(PROFILE_LINK))))
+                .andExpect(content().string(not(containsString("id=\"nav-points\""))));
         verify(userRepository, never()).findByAuth0Id(any());
     }
 
     @Test
-    void headerHidesTheBadgeForPendingAccounts() throws Exception {
+    void headerHasNoProfileLinkForPendingAccounts() throws Exception {
         mvc.perform(get("/").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
-                .andExpect(content().string(containsString(HIDDEN_BADGE)));
+                .andExpect(content().string(not(containsString(PROFILE_LINK))));
         verify(userRepository, never()).findByAuth0Id(any());
     }
 

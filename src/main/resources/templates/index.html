@@ -745,12 +745,12 @@
         show('charity-hero', me.type === 'CHARITY');
         show('charities-section', me.type !== 'PENDING');
         show('activity-section', me.type !== 'PENDING');
-        show('nav-points', me.type === 'USER');
 
         if (me.type === 'USER') {
             $('user-name').textContent = me.data.username;
             $('user-points').textContent = fmt(me.data.points);
-            $('nav-points').textContent = `${fmt(me.data.points)} pts`;
+            // the header's points badge (fragments/nav.html), so it keeps up after a donation or top-up
+            if ($('nav-points')) $('nav-points').textContent = `${fmt(me.data.points)} pts`;
             $('activity-title').textContent = 'Your recent donations';
             renderActivity(await api('GET', '/api/users/me/donations'));
         } else if (me.type === 'CHARITY') {

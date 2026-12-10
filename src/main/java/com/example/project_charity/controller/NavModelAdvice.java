@@ -15,20 +15,31 @@ import org.springframework.web.bind.annotation.ModelAttribute;
         HomePageController.class,
         CharitiesPageController.class,
         MarketsPageController.class,
-        PiesPageController.class
+        PiesPageController.class,
+        ProfilePageController.class
 })
 @RequiredArgsConstructor
 public class NavModelAdvice {
 
     private final UserRepository userRepository;
 
-    // The points badge: only user accounts have points to spend. Null hides the badge.
+    // User accounts get the Profile link and the points badge; charity and pending accounts get neither
+    @ModelAttribute("navUser")
+    public boolean navUser(@AuthenticationPrincipal OidcUser principal) {
+        return isUser(principal);
+    }
+
+    // The points badge. Null hides it.
     @ModelAttribute("navPoints")
     public Integer navPoints(@AuthenticationPrincipal OidcUser principal) {
-        if (principal == null || principal.getAuthorities().stream()
-                .noneMatch(a -> AccountRoleResolver.ROLE_USER.equals(a.getAuthority()))) {
+        if (!isUser(principal)) {
             return null;
         }
         return userRepository.findByAuth0Id(principal.getSubject()).map(User::getPoints).orElse(null);
+    }
+
+    private static boolean isUser(OidcUser principal) {
+        return principal != null && principal.getAuthorities().stream()
+                .anyMatch(a -> AccountRoleResolver.ROLE_USER.equals(a.getAuthority()));
     }
 }
