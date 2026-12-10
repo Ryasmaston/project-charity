@@ -86,6 +86,11 @@ public class MarketDataMapper {
                 && (reportingStatus == null || !NOT_IN_GOOD_STANDING_REPORTING.contains(reportingStatus));
     }
 
+    /** {@link ClassicCharityPolicy#mightBeGrantMakingTrust}: the name says Trust or Foundation. */
+    public boolean mightBeGrantMakingTrust(String name) {
+        return policy.mightBeGrantMakingTrust(CharityDetailsResponse.builder().name(name).build());
+    }
+
     /**
      * "Classic": {@link ClassicCharityPolicy#passesDetailChecks}, given the charity's What (and any Who) codes.
      * Independent of good standing.

@@ -36,7 +36,8 @@ public class MarketDataStore {
     record CharityRecord(long registeredNumber, String name, LocalDate dateOfRegistration, LocalDate latestYearEnd,
                          Long latestIncome, Long latestExpenditure, Long previousIncome, BigDecimal incomeChangePct,
                          String incomeBand, Boolean insolvent, Boolean inAdministration, String reportingStatus,
-                         boolean classic, boolean inGoodStanding, Instant importedAt) {
+                         boolean classic, boolean inGoodStanding, Instant importedAt, boolean giftAid,
+                         boolean filesOnTime, boolean hasKeyPolicies) {
     }
 
     record ClassificationRecord(long registeredNumber, int code) {
@@ -48,14 +49,21 @@ public class MarketDataStore {
     /** One charity's market data as read back, without its codes and areas. */
     record MarketRow(long registeredNumber, String name, String incomeBand, Long latestIncome, Long latestExpenditure,
                      BigDecimal incomeChangePct, boolean classic, boolean inGoodStanding, boolean onOurApp,
-                     Instant importedAt) {
+                     Instant importedAt, LocalDate dateOfRegistration, boolean filesOnTime, boolean hasKeyPolicies,
+                     boolean giftAid) {
+
+        TrustCheckEvaluator.TrustFacts trustFacts() {
+            return new TrustCheckEvaluator.TrustFacts(filesOnTime, hasKeyPolicies, dateOfRegistration, giftAid,
+                    incomeChangePct, inGoodStanding);
+        }
     }
 
     private static final String INSERT_CHARITY = """
             INSERT INTO charity_market_data (registered_number, name, date_of_registration, latest_year_end,
               latest_income, latest_expenditure, previous_income, income_change_pct, income_band, insolvent,
-              in_administration, reporting_status, classic, in_good_standing, imported_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              in_administration, reporting_status, classic, in_good_standing, imported_at, gift_aid, files_on_time,
+              has_key_policies)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (registered_number) DO NOTHING""";
 
     private static final String INSERT_CLASSIFICATION =
@@ -75,18 +83,48 @@ public class MarketDataStore {
     private static final String MARK_NOT_CLASSIC =
             "UPDATE charity_market_data SET classic = false WHERE registered_number = ?";
 
-    private static final String SELECT_ROWS = """
+    private static final String MARK_GRANT_MAKING_TRUST =
+            "UPDATE charity_market_data SET grant_making_trust = true WHERE registered_number = ?";
+
+    /**
+     * One UPDATE (each row rewritten at most once): what_count counts What codes 101-117 (Who codes, 201+, are
+     * stored too); local_only means at least one area and every area a local authority (the array parameter).
+     * Only charities with codes or areas are touched; the rest keep the column defaults.
+     */
+    private static final String UPDATE_CODE_AND_AREA_COUNTS = """
+            UPDATE charity_market_data m
+            SET what_count = COALESCE(c.what_count, 0),
+                local_authority_count = COALESCE(a.local_authorities, 0),
+                local_only = COALESCE(a.local_authorities > 0 AND a.others = 0, false)
+            FROM (SELECT registered_number FROM charity_market_classifications
+                  UNION SELECT registered_number FROM charity_market_areas) touched
+            LEFT JOIN (SELECT registered_number, count(*) FILTER (WHERE code BETWEEN 101 AND 117) AS what_count
+                       FROM charity_market_classifications GROUP BY registered_number) c
+              ON c.registered_number = touched.registered_number
+            LEFT JOIN (SELECT registered_number,
+                              count(*) FILTER (WHERE area_name = ANY (?)) AS local_authorities,
+                              count(*) FILTER (WHERE NOT area_name = ANY (?)) AS others
+                       FROM charity_market_areas GROUP BY registered_number) a
+              ON a.registered_number = touched.registered_number
+            WHERE m.registered_number = touched.registered_number""";
+
+    /** Rewrites the table without the dead row versions the post-insert UPDATEs leave, and refreshes statistics. */
+    private static final String COMPACT = "VACUUM (FULL, ANALYZE) charity_market_data";
+
+    static final String SELECT_ROWS = """
             SELECT m.registered_number, m.name, m.income_band, m.latest_income, m.latest_expenditure,
-                   m.income_change_pct, m.classic, m.in_good_standing, m.imported_at,
+                   m.income_change_pct, m.classic, m.in_good_standing, m.imported_at, m.date_of_registration,
+                   m.files_on_time, m.has_key_policies, m.gift_aid,
                    EXISTS (SELECT 1 FROM charities c WHERE c.charity_number = m.registered_number) AS on_our_app
             FROM charity_market_data m""";
 
-    private static final RowMapper<MarketRow> MARKET_ROW = (rs, i) -> new MarketRow(
+    static final RowMapper<MarketRow> MARKET_ROW = (rs, i) -> new MarketRow(
             rs.getLong("registered_number"), rs.getString("name"), rs.getString("income_band"),
             rs.getObject("latest_income", Long.class), rs.getObject("latest_expenditure", Long.class),
             rs.getBigDecimal("income_change_pct"), rs.getBoolean("classic"), rs.getBoolean("in_good_standing"),
             rs.getBoolean("on_our_app"),
-            rs.getTimestamp("imported_at").toInstant());
+            rs.getTimestamp("imported_at").toInstant(), rs.getObject("date_of_registration", LocalDate.class),
+            rs.getBoolean("files_on_time"), rs.getBoolean("has_key_policies"), rs.getBoolean("gift_aid"));
 
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate named;
@@ -103,6 +141,12 @@ public class MarketDataStore {
     public boolean isEmpty() {
         return !Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS (SELECT 1 FROM charity_market_data)", Boolean.class));
+    }
+
+    /** When the current market data was imported; empty before the first import. */
+    public Optional<Instant> lastImportedAt() {
+        Timestamp latest = jdbc.queryForObject("SELECT max(imported_at) FROM charity_market_data", Timestamp.class);
+        return Optional.ofNullable(latest).map(Timestamp::toInstant);
     }
 
     Optional<MarketRow> find(long registeredNumber) {
@@ -196,7 +240,7 @@ public class MarketDataStore {
                 c.registeredNumber(), c.name(), c.dateOfRegistration(), c.latestYearEnd(), c.latestIncome(),
                 c.latestExpenditure(), c.previousIncome(), c.incomeChangePct(), c.incomeBand(), c.insolvent(),
                 c.inAdministration(), c.reportingStatus(), c.classic(), c.inGoodStanding(),
-                Timestamp.from(c.importedAt())});
+                Timestamp.from(c.importedAt()), c.giftAid(), c.filesOnTime(), c.hasKeyPolicies()});
     }
 
     int insertClassifications(Iterator<ClassificationRecord> rows) {
@@ -205,6 +249,41 @@ public class MarketDataStore {
 
     int insertAreas(Iterator<AreaRecord> rows) {
         return insertAll(INSERT_AREA, rows, a -> new Object[]{a.registeredNumber(), a.areaName()});
+    }
+
+    /** Sets grant_making_trust on these charities. Returns the number marked. */
+    int markGrantMakingTrusts(Collection<Long> registeredNumbers) {
+        List<Object[]> batch = new ArrayList<>(BATCH_SIZE);
+        int marked = 0;
+        for (Long number : registeredNumbers) {
+            batch.add(new Object[]{number});
+            if (batch.size() == BATCH_SIZE) {
+                marked += update(MARK_GRANT_MAKING_TRUST, batch);
+            }
+        }
+        return marked + update(MARK_GRANT_MAKING_TRUST, batch);
+    }
+
+    /**
+     * Fills what_count, local_authority_count and local_only from the stored codes and areas, in SQL (nothing
+     * held in memory). Run after both are inserted. Charities with no codes or areas keep the column defaults.
+     */
+    void updateCodeAndAreaCounts(Collection<String> localAuthorityNames) {
+        String[] names = localAuthorityNames.toArray(String[]::new);
+        jdbc.update(UPDATE_CODE_AND_AREA_COUNTS, ps -> {
+            ps.setArray(1, ps.getConnection().createArrayOf("text", names));
+            ps.setArray(2, ps.getConnection().createArrayOf("text", names));
+        });
+    }
+
+    /**
+     * VACUUM (FULL, ANALYZE) charity_market_data: removes the dead row versions every import leaves (classic
+     * policy pass, grant-making trusts, code and area counts), so the table stays its real size, and refreshes
+     * the planner's statistics for the index queries. Locks the table while it runs (about a second for the full
+     * register). Must run outside a transaction, after the import has committed.
+     */
+    void compact() {
+        jdbc.execute(COMPACT);
     }
 
     /**

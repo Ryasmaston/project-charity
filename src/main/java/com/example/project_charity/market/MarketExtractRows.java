@@ -36,7 +36,8 @@ final class MarketExtractRows {
             @JsonProperty("latest_income") Double latestIncome,
             @JsonProperty("latest_expenditure") Double latestExpenditure,
             @JsonProperty("charity_insolvent") Boolean insolvent,
-            @JsonProperty("charity_in_administration") Boolean inAdministration) {
+            @JsonProperty("charity_in_administration") Boolean inAdministration,
+            @JsonProperty("charity_gift_aid") Boolean giftAid) {
 
         /** The same rule RegisterExtractImporter uses. */
         boolean isRegisteredMainCharity() {
@@ -67,6 +68,16 @@ final class MarketExtractRows {
     record AnnualReturnRow(
             @JsonProperty("registered_charity_number") Long registeredNumber,
             @JsonProperty("fin_period_end_date") String yearEnd,
-            @JsonProperty("total_gross_income") Double income) {
+            @JsonProperty("total_gross_income") Double income,
+            @JsonProperty("reporting_due_date") String dueDate,
+            @JsonProperty("date_annual_return_received") String annualReturnReceived) {
+    }
+
+    /** publicextract.charity_policy.json: one row per policy a charity says it has. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record PolicyRow(
+            @JsonProperty("registered_charity_number") Long registeredNumber,
+            @JsonProperty("linked_charity_number") Integer linkedNumber,
+            @JsonProperty("policy_name") String name) {
     }
 }

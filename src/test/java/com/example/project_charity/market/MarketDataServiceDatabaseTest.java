@@ -1,5 +1,6 @@
 package com.example.project_charity.market;
 
+import com.example.project_charity.config.ClockConfig;
 import com.example.project_charity.market.MarketDataStore.AreaRecord;
 import com.example.project_charity.market.MarketDataStore.CharityRecord;
 import com.example.project_charity.market.MarketDataStore.ClassificationRecord;
@@ -29,7 +30,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("test")
-@Import({MarketDataService.class, MarketDataStore.class, OperatingAreaCatalog.class})
+@Import({MarketDataService.class, MarketDataStore.class, OperatingAreaCatalog.class, TrustCheckEvaluator.class,
+        MarketIndexThresholds.class, ClockConfig.class})
 class MarketDataServiceDatabaseTest {
 
     static final Instant IMPORTED = Instant.parse("2026-12-10T04:30:00Z");
@@ -87,7 +89,8 @@ class MarketDataServiceDatabaseTest {
                                          boolean inGoodStanding) {
         return new CharityRecord(number, name, null, null, income, income == null ? null : income / 2, null,
                 change == null ? null : new BigDecimal(change), MarketDataMapper.incomeBand(income), false, false,
-                inGoodStanding ? "Submission Received" : "Submission Overdue", classic, inGoodStanding, IMPORTED);
+                inGoodStanding ? "Submission Received" : "Submission Overdue", classic, inGoodStanding, IMPORTED,
+                false, false, false);
     }
 
     private List<Long> search(MarketFilter filter) {
