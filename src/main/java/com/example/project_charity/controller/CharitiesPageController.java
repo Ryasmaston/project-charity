@@ -1,6 +1,8 @@
 package com.example.project_charity.controller;
 
 import com.example.project_charity.charitycommission.CharityCommissionUnavailableException;
+import com.example.project_charity.model.Charity;
+import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.service.CharityProfileService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -17,9 +19,11 @@ import java.util.OptionalLong;
 @Controller
 public class CharitiesPageController {
 
+    private final CharityRepository charityRepository;
     private final CharityProfileService charityProfileService;
 
-    public CharitiesPageController(CharityProfileService charityProfileService) {
+    public CharitiesPageController(CharityRepository charityRepository, CharityProfileService charityProfileService) {
+        this.charityRepository = charityRepository;
         this.charityProfileService = charityProfileService;
     }
 
@@ -40,6 +44,9 @@ public class CharitiesPageController {
     public String showCharity(@PathVariable long registeredNumber, Model model) {
         model.addAttribute("charity", charityProfileService.findClassicCharity(registeredNumber)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+        // Set when the charity has joined Project Charity, so users can schedule donations to it
+        model.addAttribute("platformCharityId", charityRepository.findByCharityNumber(registeredNumber)
+                .map(Charity::getId).orElse(null));
         return "charities/show";
     }
 

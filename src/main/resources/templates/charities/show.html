@@ -23,6 +23,12 @@
         <p class="mt-1 text-sm text-stone-500" th:if="${!#lists.isEmpty(charity.otherNames)}">
             Also known as <span th:text="${#strings.listJoin(charity.otherNames, ', ')}">Other names</span>
         </p>
+        <!-- Only for charities on Project Charity, and user accounts (navUser comes from NavModelAdvice) -->
+        <a th:if="${navUser and platformCharityId != null}"
+           th:href="@{/profile(schedule='charity:' + ${platformCharityId})} + '#schedules'"
+           class="mt-4 inline-block rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+            Schedule donations
+        </a>
     </section>
 
     <section th:if="${!#lists.isEmpty(charity.warnings)}" class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">

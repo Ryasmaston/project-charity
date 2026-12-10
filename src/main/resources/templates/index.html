@@ -255,7 +255,7 @@
             card.append(initial, name, raised);
 
             if (me.type === 'USER') {
-                card.append(donateForm(charity));
+                card.append(donateForm(charity), scheduleLink(`charity:${charity.id}`, charity.name, 'mt-2 self-start'));
             }
             grid.append(card);
         }
@@ -418,6 +418,7 @@
         remove.textContent = 'Delete';
         remove.onclick = () => deletePie(pie);
         actions.append(edit, remove);
+        if (!needsUpdating) actions.prepend(scheduleLink(`pie:${pie.id}`, pie.name));
         card.append(actions);
 
         return card;
@@ -472,6 +473,16 @@
             }
         };
         return form;
+    }
+
+    // Opens the profile page's new schedule form with this charity or pie already picked
+    function scheduleLink(target, name, extraClass = '') {
+        const link = document.createElement('a');
+        link.href = `/profile?schedule=${encodeURIComponent(target)}#schedules`;
+        link.className = `text-sm text-emerald-700 hover:text-emerald-900 ${extraClass}`;
+        link.textContent = 'Schedule';
+        link.setAttribute('aria-label', `Schedule regular donations to ${name}`);
+        return link;
     }
 
     async function deletePie(pie) {

@@ -4,12 +4,19 @@ import com.example.project_charity.config.SecurityConfig;
 import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.CharityBeneficiary;
 import com.example.project_charity.model.CharityCategory;
+import com.example.project_charity.model.ScheduleFrequency;
+import com.example.project_charity.model.ScheduleRunOutcome;
+import com.example.project_charity.model.ScheduleStatus;
+import com.example.project_charity.model.ScheduleTargetType;
 import com.example.project_charity.model.Transaction;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.CategoryPreferenceService;
 import com.example.project_charity.service.OperatingAreaCatalog;
+import com.example.project_charity.service.ScheduleSummary;
+import com.example.project_charity.service.ScheduleTargetOption;
+import com.example.project_charity.service.ScheduledDonationService;
 import com.example.project_charity.service.UserPreferences;
 import com.example.project_charity.service.TransactionService;
 import com.example.project_charity.service.UserService;
@@ -31,12 +38,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -96,6 +105,8 @@ class ProfilePageControllerWebTest {
     private TransactionService transactionService;
     @MockitoBean
     private CategoryPreferenceService preferenceService;
+    @MockitoBean
+    private ScheduledDonationService scheduledDonationService;
 
     private final User alice = new User(1L, "auth0|alice", "alice", "alice@example.com", 1500);
 
@@ -213,6 +224,84 @@ class ProfilePageControllerWebTest {
         mvc.perform(get("/profile").with(asAlice()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("You haven't donated any points yet.")));
+    }
+
+    // ----- Scheduled donations section -----
+
+    private static final ScheduleTargetOption OXFAM = new ScheduleTargetOption("charity:3", "Oxfam", ScheduleTargetOption.CHARITIES, false);
+    private static final ScheduleTargetOption MONTHLY_PIE = new ScheduleTargetOption("pie:5", "Monthly giving", ScheduleTargetOption.PIES, false);
+    private static final ScheduleTargetOption BROKEN_PIE = new ScheduleTargetOption("pie:9", "Old pie (needs updating)", ScheduleTargetOption.PIES, true);
+
+    private static ScheduleSummary weeklyToOxfam(long id, ScheduleStatus status, String pausedReason) {
+        return new ScheduleSummary(id, ScheduleTargetType.CHARITY, "Oxfam", 500, ScheduleFrequency.WEEKLY, 1, null,
+                LocalDate.of(2026, 12, 14), status, pausedReason, List.of(
+                new ScheduleSummary.Run(LocalDate.of(2026, 12, 7), Instant.parse("2026-12-07T00:05:00Z"), ScheduleRunOutcome.PAID, 500),
+                new ScheduleSummary.Run(LocalDate.of(2026, 11, 30), Instant.parse("2026-11-30T00:05:00Z"), ScheduleRunOutcome.SKIPPED_NOT_ENOUGH_POINTS, null)));
+    }
+
+    @Test
+    void showsSchedulesWithTheirRecentPaymentsAndButtons() throws Exception {
+        when(preferenceService.preferencesFor(1L)).thenReturn(UserPreferences.none());
+        when(scheduledDonationService.summariesFor(1L)).thenReturn(List.of(weeklyToOxfam(7L, ScheduleStatus.ACTIVE, null)));
+        when(scheduledDonationService.targetOptions(1L)).thenReturn(List.of(MONTHLY_PIE, OXFAM));
+        when(scheduledDonationService.earliestStart()).thenReturn(LocalDate.of(2026, 12, 11));
+        when(scheduledDonationService.latestStart()).thenReturn(LocalDate.of(2027, 12, 10));
+
+        mvc.perform(get("/profile").with(asAlice()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Every Monday")))
+                .andExpect(content().string(containsString("Mon 14 Dec 2026")))
+                .andExpect(content().string(containsString("Skipped: not enough points")))
+                .andExpect(content().string(containsString("action=\"/profile/schedules/7/pay-now\"")))
+                .andExpect(content().string(containsString("action=\"/profile/schedules/7/pause\"")))
+                .andExpect(content().string(not(containsString("action=\"/profile/schedules/7/resume\""))))
+                .andExpect(content().string(containsString("<optgroup label=\"Your pies\">")))
+                // the first payment's date picker: tomorrow by default, up to a year ahead
+                .andExpect(content().string(containsString("name=\"startOn\" id=\"schedule-start\" type=\"date\"")))
+                .andExpect(content().string(containsString("value=\"2026-12-11\" min=\"2026-12-11\" max=\"2027-12-10\"")))
+                .andExpect(model().attribute("scheduleTarget", (Object) null));
+    }
+
+    @Test
+    void pausedScheduleShowsWhyAndAResumeButton() throws Exception {
+        when(preferenceService.preferencesFor(1L)).thenReturn(UserPreferences.none());
+        when(scheduledDonationService.summariesFor(1L)).thenReturn(List.of(
+                weeklyToOxfam(7L, ScheduleStatus.PAUSED, "The charity this paid has left Project Charity.")));
+
+        mvc.perform(get("/profile").with(asAlice()))
+                .andExpect(content().string(containsString("The charity this paid has left Project Charity.")))
+                .andExpect(content().string(containsString("action=\"/profile/schedules/7/resume\"")))
+                .andExpect(content().string(not(containsString("action=\"/profile/schedules/7/pay-now\""))));
+    }
+
+    // The Schedule buttons on pies and charities link to /profile?schedule=...
+    @Test
+    void scheduleLinkPicksTheTargetInTheNewScheduleForm() throws Exception {
+        when(preferenceService.preferencesFor(1L)).thenReturn(UserPreferences.none());
+        when(scheduledDonationService.targetOptions(1L)).thenReturn(List.of(MONTHLY_PIE, BROKEN_PIE, OXFAM));
+
+        mvc.perform(get("/profile").param("schedule", "charity:3").with(asAlice()))
+                .andExpect(model().attribute("scheduleTarget", "charity:3"))
+                .andExpect(content().string(containsString("<option value=\"charity:3\" selected=\"selected\">Oxfam</option>")))
+                .andExpect(content().string(containsString("<option value=\"pie:9\" disabled=\"disabled\">Old pie (needs updating)</option>")));
+
+        // A pie that can't be picked, or something not in the list, isn't preselected
+        mvc.perform(get("/profile").param("schedule", "pie:9").with(asAlice()))
+                .andExpect(model().attribute("scheduleTarget", (Object) null));
+        mvc.perform(get("/profile").param("schedule", "charity:999").with(asAlice()))
+                .andExpect(model().attribute("scheduleTarget", (Object) null));
+    }
+
+    @Test
+    void newScheduleFormIsReplacedByANoteAtTheLimit() throws Exception {
+        when(preferenceService.preferencesFor(1L)).thenReturn(UserPreferences.none());
+        List<ScheduleSummary> full = java.util.stream.LongStream.rangeClosed(1, ScheduledDonationService.MAX_ACTIVE_SCHEDULES)
+                .mapToObj(id -> weeklyToOxfam(id, ScheduleStatus.ACTIVE, null)).toList();
+        when(scheduledDonationService.summariesFor(1L)).thenReturn(full);
+
+        mvc.perform(get("/profile").with(asAlice()))
+                .andExpect(content().string(containsString("the most you can have")))
+                .andExpect(content().string(not(containsString("id=\"schedule-form\""))));
     }
 
     @Test

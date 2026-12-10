@@ -37,6 +37,162 @@
         </form>
     </section>
 
+    <!--
+        Scheduled donations: the user's schedules, then the form for a new one.
+        id="schedules" is where this section's buttons, and the Schedule buttons on pies and charities, land.
+    -->
+    <section id="schedules" class="scroll-mt-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-stone-900">Scheduled donations</h2>
+        <p class="mt-1 text-sm text-stone-500">
+            Give the same amount every week, every other week or every month, to a charity or through one of
+            your pies. Payments go out early in the morning (UK time) on the day. If you don't have enough points
+            that day, the payment is skipped and the schedule carries on.
+        </p>
+
+        <p th:if="${scheduleMessage}" role="status" th:text="${scheduleMessage}"
+           class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Saved</p>
+        <p th:if="${scheduleError}" role="alert" th:text="${scheduleError}"
+           class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Error</p>
+
+        <ul th:unless="${#lists.isEmpty(schedules)}" class="mt-4 divide-y divide-stone-100">
+            <li th:each="s : ${schedules}" class="py-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <p class="font-medium text-stone-900">
+                            <span class="tabular-nums" th:text="${#numbers.formatInteger(s.amount(), 1, 'COMMA')} + ' points'">500 points</span>
+                            to <span th:text="${s.targetLabel()}">Oxfam</span>
+                        </p>
+                        <p class="text-sm text-stone-500">
+                            <span th:text="${s.frequencyLabel()}">Every Monday</span> ·
+                            <span th:if="${s.active()}">next on <span th:text="${#temporals.format(s.nextRunOn(), 'EEE d MMM yyyy')}">Mon 15 Dec 2026</span></span>
+                            <span th:unless="${s.active()}" class="font-medium text-amber-700">Paused</span>
+                        </p>
+                        <p th:if="${s.pausedReason()}" class="mt-1 text-sm text-amber-800" th:text="${s.pausedReason()}">Reason</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 text-sm">
+                        <form th:if="${s.active()}" method="post" th:action="@{/profile/schedules/{id}/pay-now(id=${s.id()})}"
+                              th:data-confirm="'Donate ' + ${#numbers.formatInteger(s.amount(), 1, 'COMMA')} + ' points now? This counts as the next payment.'">
+                            <button class="rounded-md bg-emerald-600 px-3 py-1.5 font-medium text-white hover:bg-emerald-700">Pay now</button>
+                        </form>
+                        <form th:if="${s.active()}" method="post" th:action="@{/profile/schedules/{id}/pause(id=${s.id()})}">
+                            <button class="text-stone-600 hover:text-stone-900">Pause</button>
+                        </form>
+                        <form th:unless="${s.active()}" method="post" th:action="@{/profile/schedules/{id}/resume(id=${s.id()})}">
+                            <button class="text-stone-600 hover:text-stone-900">Resume</button>
+                        </form>
+                        <form method="post" th:action="@{/profile/schedules/{id}/delete(id=${s.id()})}"
+                              data-confirm="Delete this schedule? Past donations stay in your history.">
+                            <button class="text-stone-600 hover:text-red-700">Delete</button>
+                        </form>
+                    </div>
+                </div>
+                <ul th:unless="${#lists.isEmpty(s.recentRuns())}" class="mt-2 space-y-0.5 text-xs text-stone-500">
+                    <li th:each="run : ${s.recentRuns()}">
+                        <span class="tabular-nums" th:text="${#temporals.format(run.dueOn(), 'd MMM yyyy')}">8 Dec 2026</span>:
+                        <span th:text="${run.label()}">Paid</span><span th:if="${run.pointsAmount() != null}"
+                              th:text="' ' + ${#numbers.formatInteger(run.pointsAmount(), 1, 'COMMA')} + ' points'"> 500 points</span><span
+                              th:if="${run.early()}"> early, with Pay now</span>
+                    </li>
+                </ul>
+            </li>
+        </ul>
+
+        <!-- A new schedule -->
+        <th:block th:with="activeCount=${#lists.size(schedules.?[active()])}">
+            <p th:if="${activeCount >= maxActiveSchedules}" class="mt-6 text-sm text-stone-500"
+               th:text="'You have ' + ${maxActiveSchedules} + ' active schedules, the most you can have. Pause or delete one to add another.'">Limit</p>
+            <form th:unless="${activeCount >= maxActiveSchedules}" id="schedule-form" method="post" action="/profile/schedules"
+                  class="mt-6 rounded-lg border border-stone-200 bg-stone-50 p-4">
+                <h3 class="text-sm font-semibold text-stone-900">New schedule</h3>
+                <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <label class="text-sm">
+                        <span class="text-stone-600">Pay into</span>
+                        <select name="target" required class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2">
+                            <option value="" th:selected="${scheduleTarget == null}">Choose…</option>
+                            <optgroup label="Your pies" th:unless="${#lists.isEmpty(schedulePies)}">
+                                <option th:each="t : ${schedulePies}" th:value="${t.value()}" th:text="${t.label()}"
+                                        th:disabled="${t.disabled()}" th:selected="${t.value() == scheduleTarget}">Monthly giving</option>
+                            </optgroup>
+                            <optgroup label="Charities" th:unless="${#lists.isEmpty(scheduleCharities)}">
+                                <option th:each="t : ${scheduleCharities}" th:value="${t.value()}" th:text="${t.label()}"
+                                        th:selected="${t.value() == scheduleTarget}">Oxfam</option>
+                            </optgroup>
+                        </select>
+                    </label>
+                    <label class="text-sm">
+                        <span class="text-stone-600">Points each time</span>
+                        <input name="amount" type="number" min="1" th:max="${maxScheduleAmount}" step="1" value="100" required
+                               class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 tabular-nums">
+                    </label>
+                    <label class="text-sm">
+                        <span class="text-stone-600">How often</span>
+                        <select name="frequency" id="schedule-frequency" class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2">
+                            <option value="WEEKLY">Every week</option>
+                            <option value="FORTNIGHTLY">Every other week</option>
+                            <option value="MONTHLY" selected>Every month</option>
+                        </select>
+                    </label>
+                    <label class="text-sm">
+                        <span class="text-stone-600">First payment</span>
+                        <input name="startOn" id="schedule-start" type="date" required
+                               th:value="${scheduleEarliestStart}" th:min="${scheduleEarliestStart}" th:max="${scheduleLatestStart}"
+                               class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 tabular-nums">
+                    </label>
+                </div>
+                <!-- Says in words what the choices mean; the script below fills it in as they change -->
+                <p id="schedule-summary" class="mt-3 text-sm text-stone-600" aria-live="polite">
+                    Later payments fall on the same weekday, or the same day of the month. In months without that day,
+                    they're on the last day of the month.
+                </p>
+                <button type="submit" class="mt-3 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+                    Schedule donation
+                </button>
+            </form>
+        </th:block>
+    </section>
+
+    <script>
+        // Scheduled donations: ask before paying or deleting, and describe the new schedule in words,
+        // e.g. "Every other Friday, starting Fri 18 Dec."
+        (() => {
+            document.querySelectorAll('#schedules form[data-confirm]').forEach(form =>
+                form.addEventListener('submit', (ev) => {
+                    if (!confirm(form.dataset.confirm)) ev.preventDefault();
+                }));
+
+            const frequency = document.getElementById('schedule-frequency');
+            const start = document.getElementById('schedule-start');
+            const summary = document.getElementById('schedule-summary');
+            if (!frequency || !start) return;
+
+            const ordinal = (n) => {
+                if (n >= 11 && n <= 13) return `${n}th`;
+                return n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th');
+            };
+            const describe = () => {
+                const [y, m, d] = start.value.split('-').map(Number);
+                if (!y || !m || !d) {
+                    summary.textContent = 'Choose the date of the first payment.';
+                    return;
+                }
+                const date = new Date(y, m - 1, d); // a local date: no time zone shift
+                const weekday = date.toLocaleDateString('en-GB', { weekday: 'long' });
+                const first = date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+                const repeat = {
+                    WEEKLY: `Every ${weekday}`,
+                    FORTNIGHTLY: `Every other ${weekday}`,
+                    MONTHLY: `Monthly on the ${ordinal(d)}`,
+                }[frequency.value];
+                const shortMonths = frequency.value === 'MONTHLY' && d > 28
+                    ? ' In months without that day, it pays on the last day of the month.' : '';
+                summary.textContent = `${repeat}, starting ${first}.${shortMonths}`;
+            };
+            frequency.addEventListener('change', describe);
+            start.addEventListener('input', describe);
+            describe();
+        })();
+    </script>
+
     <!-- Preferences: what charities do, who they help, where they work -->
     <section class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
         <h2 class="text-lg font-semibold text-stone-900">Causes you care about</h2>

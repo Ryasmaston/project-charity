@@ -3,6 +3,7 @@ package com.example.project_charity.controller;
 import com.example.project_charity.charitycommission.CharityCommissionUnavailableException;
 import com.example.project_charity.service.CharityProfile;
 import com.example.project_charity.service.CharityProfileService;
+import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +36,10 @@ public class CharitiesPageControllerTest {
 
     @MockitoBean
     private CharityProfileService charityProfileService;
+
+    // Looks up whether the charity has joined Project Charity (for the "Schedule donations" button)
+    @MockitoBean
+    private CharityRepository charityRepository;
 
     private static final CharityProfile OXFAM = CharityProfile.builder()
             .registeredNumber(202918).name("OXFAM").activities("Working to end poverty.")
