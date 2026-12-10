@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+    Shared by the market pages (05a, and 05b/05c later).
+    attribution: the licence line every market page must show. It names the source only: never suggest the
+    Charity Commission endorses or partners with us.
+-->
+<p th:fragment="attribution" class="text-xs text-stone-400">
+    Data from the Charity Commission Register of Charities, under the Open Government Licence v3.0.
+</p>
+
+<!-- One public index card on the Markets home. card is a MarketIndexCard. -->
+<a th:fragment="indexCard(card)" th:href="@{/markets/indices/{id}(id=${card.id})}"
+   class="block rounded-xl border border-stone-200 bg-white p-5 shadow-sm hover:border-emerald-400">
+    <h3 class="font-semibold text-stone-900" th:text="${card.name}">Index</h3>
+    <p class="mt-1 text-sm text-stone-500" th:text="${card.description}">Description</p>
+    <p class="mt-3 text-sm tabular-nums text-stone-700" th:text="${card.count}">0 charities</p>
+</a>
+
+<!--
+    One charity in a market list. row is a MarketCharityRow: everything is already formatted.
+        <li th:replace="~{markets/fragments :: charityRow(${row})}"></li>
+-->
+<li th:fragment="charityRow(row)" class="space-y-3 p-6">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <a th:href="${row.profileUrl}" th:text="${row.name}"
+           class="font-medium text-stone-900 hover:text-emerald-700 hover:underline">Charity name</a>
+        <span th:if="${row.onOurApp}"
+              class="rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-medium text-white">On our app</span>
+    </div>
+
+    <dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm">
+        <div><dt class="inline text-stone-500">Size</dt> <dd class="inline tabular-nums" th:text="${row.sizeBand}">£10k–£25k</dd></div>
+        <div><dt class="inline text-stone-500">Income</dt> <dd class="inline tabular-nums" th:text="${row.latestIncome}">£0</dd></div>
+        <div><dt class="inline text-stone-500">Change</dt> <dd class="inline tabular-nums" th:text="${row.incomeChange}">–</dd></div>
+    </dl>
+
+    <ul th:if="${!#lists.isEmpty(row.categories)}" class="flex flex-wrap items-center gap-2 text-sm">
+        <li th:each="category : ${row.categories}" th:text="${category}"
+            class="rounded-full bg-emerald-50 px-3 py-1 text-emerald-700">Cause</li>
+        <li th:if="${row.moreCategories}" th:text="${row.moreCategories}" class="text-stone-500">+1 more</li>
+    </ul>
+
+    <p th:if="${!#lists.isEmpty(row.areas)}" class="text-sm text-stone-600">
+        <span th:text="${#strings.listJoin(row.areas, ', ')}">Area</span>
+        <span th:if="${row.moreAreas}" th:text="${row.moreAreas}" class="text-stone-500">+1 more</span>
+    </p>
+
+    <details class="text-sm">
+        <summary class="cursor-pointer text-stone-700" th:text="${row.trustSummary}">5 of 6 trust checks</summary>
+        <ul class="mt-2 grid gap-1 sm:grid-cols-2">
+            <li th:each="check : ${row.checks}">
+                <span th:if="${check.passed}" class="text-emerald-700" aria-label="Passed">✓</span>
+                <span th:unless="${check.passed}" class="text-red-700" aria-label="Not passed">✗</span>
+                <span th:text="${check.name}">Check</span>
+            </li>
+        </ul>
+    </details>
+</li>
+
+</body>
+</html>

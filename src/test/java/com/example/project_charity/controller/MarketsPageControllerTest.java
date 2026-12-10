@@ -1,29 +1,76 @@
 package com.example.project_charity.controller;
 
+import com.example.project_charity.config.SecurityConfig;
+import com.example.project_charity.market.CharityMarketSummary;
+import com.example.project_charity.market.IndexOverview;
+import com.example.project_charity.market.IndexResult;
+import com.example.project_charity.market.MarketIndexCatalog;
+import com.example.project_charity.market.MarketIndexService;
+import com.example.project_charity.market.TrustCheck;
+import com.example.project_charity.market.TrustCheckResult;
+import com.example.project_charity.model.CharityCategory;
+import com.example.project_charity.model.OperatingArea;
+import com.example.project_charity.model.User;
+import com.example.project_charity.repository.UserRepository;
+import com.example.project_charity.security.AccountRoleResolver;
+import com.example.project_charity.service.CategoryPreferenceService;
 import com.example.project_charity.service.MarketService;
 import com.example.project_charity.service.TrendingCharity;
-import com.example.project_charity.repository.UserRepository;
+import com.example.project_charity.service.UserPreferences;
+import org.hamcrest.Matcher;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.OidcLoginRequestPostProcessor;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 
+import static com.example.project_charity.security.AccountRoleResolver.ROLE_CHARITY;
+import static com.example.project_charity.security.AccountRoleResolver.ROLE_USER;
+import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.stringContainsInOrder;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(MarketsPageController.class)
-@AutoConfigureMockMvc(addFilters = false)
+@Import({SecurityConfig.class, UserControllerWebTest.TestOAuthConfig.class, MarketIndexCatalog.class})
+@TestPropertySource(properties = {
+        "okta.oauth2.issuer=https://test.auth0.example/",
+        "okta.oauth2.client-id=test-client-id",
+        "okta.oauth2.client-secret=test-client-secret"
+})
 public class MarketsPageControllerTest {
+
+    private static final String ATTRIBUTION =
+            "Data from the Charity Commission Register of Charities, under the Open Government Licence v3.0.";
+    private static final String SET_PREFERENCES = "Set your causes and areas to see this";
+    private static final String ROTATION_NOTE = "This list is shuffled daily so different charities get noticed.";
 
     @Autowired
     private MockMvc mockMvc;
@@ -31,28 +78,225 @@ public class MarketsPageControllerTest {
     @MockitoBean
     private MarketService marketService;
 
+    @MockitoBean
+    private MarketIndexService marketIndexService;
+
     // Needed by NavModelAdvice (the shared header's points badge), which every @WebMvcTest loads
     @MockitoBean
     private UserRepository userRepository;
 
+    @MockitoBean
+    private CategoryPreferenceService categoryPreferenceService;
+
+    @MockitoBean
+    private AccountRoleResolver roleResolver;
+
     private static final TrendingCharity BEES = new TrendingCharity(1, 7L, "Save the Bees", 120, 80, 4, 42.0);
     private static final TrendingCharity OCEAN = new TrendingCharity(2, 9L, "Ocean Cleanup", 60, 0, 2, null);
     private static final TrendingCharity SHELTER = new TrendingCharity(3, 4L, "Shelter", 30, 40, 2, -25.0);
+
+    @BeforeEach
+    void setUp() {
+        // alice is a user account; auth0|charity is a charity account, so has no users row
+        when(userRepository.findByAuth0Id("auth0|alice"))
+                .thenReturn(Optional.of(new User(1L, "auth0|alice", "alice", "alice@example.com", 1000)));
+        when(categoryPreferenceService.preferencesFor(1L)).thenReturn(UserPreferences.none());
+    }
+
+    private static OidcLoginRequestPostProcessor as(String subject, String role) {
+        return oidcLogin().idToken(t -> t.subject(subject)).authorities(new SimpleGrantedAuthority(role));
+    }
+
+    private static OidcLoginRequestPostProcessor alice() {
+        return as("auth0|alice", ROLE_USER);
+    }
+
+    private static OidcLoginRequestPostProcessor charityAccount() {
+        return as("auth0|charity", ROLE_CHARITY);
+    }
+
+    // --- Markets home ---
+
+    @Test
+    public void homeShowsEveryPublicIndexWithCountAndCommunityLink() throws Exception {
+        when(marketIndexService.listIndices()).thenReturn(List.of(
+                new IndexOverview("hidden-gems", "Hidden Gems", "Small, focused, active charities.", 43_551),
+                new IndexOverview("cause-animals", "Animals", "Focused charities working on animals.", 1_200),
+                new IndexOverview("well-run", "Well-Run", "Charities that pass our trust checks.", 1)));
+
+        mockMvc.perform(get("/markets").with(alice()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("markets/index"))
+                .andExpect(content().string(containsString(
+                        "Real data on every registered charity in England and Wales, updated daily.")))
+                .andExpect(content().string(stringContainsInOrder(
+                        "Hidden Gems", "Small, focused, active charities.", "43,551 charities",
+                        "Well-Run", "1 charity", "Causes", "Animals", "1,200 charities")))
+                .andExpect(content().string(containsString("href=\"/markets/indices/hidden-gems\"")))
+                .andExpect(content().string(containsString("href=\"/markets/indices/cause-animals\"")))
+                .andExpect(content().string(containsString("href=\"/markets/indices/well-run\"")))
+                .andExpect(content().string(containsString("href=\"/markets/community\"")))
+                .andExpect(content().string(containsString("Community activity")));
+    }
+
+    static Stream<Arguments> personalCards() {
+        UserPreferences both = new UserPreferences(Set.of(CharityCategory.ANIMALS), Set.of(), Set.of("Bristol"));
+        UserPreferences causesOnly = new UserPreferences(Set.of(CharityCategory.ANIMALS), Set.of(), Set.of());
+        return Stream.of(
+                arguments("user with causes and areas", alice(), both, allOf(
+                        containsString("href=\"/markets/indices/for-you\""),
+                        containsString("href=\"/markets/indices/local-heroes\""),
+                        not(containsString(SET_PREFERENCES)))),
+                arguments("user with causes only", alice(), causesOnly, allOf(
+                        containsString("href=\"/markets/indices/for-you\""),
+                        not(containsString("href=\"/markets/indices/local-heroes\"")),
+                        containsString(SET_PREFERENCES))),
+                arguments("user with no preferences", alice(), UserPreferences.none(), allOf(
+                        stringContainsInOrder("For You", SET_PREFERENCES, "Local Heroes", SET_PREFERENCES),
+                        not(containsString("href=\"/markets/indices/for-you\"")),
+                        containsString("<a href=\"/profile\" class=\"block rounded-xl"))),
+                arguments("charity account", charityAccount(), UserPreferences.none(), allOf(
+                        not(containsString("For You")),
+                        not(containsString("Local Heroes")),
+                        not(containsString(SET_PREFERENCES)))));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource
+    public void personalCards(String description, OidcLoginRequestPostProcessor login, UserPreferences prefs,
+                              Matcher<String> page) throws Exception {
+        when(categoryPreferenceService.preferencesFor(1L)).thenReturn(prefs);
+
+        mockMvc.perform(get("/markets").with(login))
+                .andExpect(status().isOk())
+                .andExpect(content().string(page));
+    }
+
+    // --- Index page ---
+
+    private static CharityMarketSummary bristolBees() {
+        List<TrustCheckResult> checks = Arrays.stream(TrustCheck.values())
+                .map(check -> new TrustCheckResult(check, check != TrustCheck.KEY_POLICIES))
+                .toList();
+        return new CharityMarketSummary(123L, "Bristol Bees", "10k-25k", 44_980L, 40_000L, new BigDecimal("17.9"),
+                List.of(CharityCategory.ANIMALS, CharityCategory.ENVIRONMENT, CharityCategory.EDUCATION,
+                        CharityCategory.HEALTH),
+                List.of(),
+                List.of(new OperatingArea("Bristol", OperatingArea.Kind.LOCAL_AUTHORITY, "England"),
+                        new OperatingArea("Somerset", OperatingArea.Kind.LOCAL_AUTHORITY, "England"),
+                        new OperatingArea("Devon", OperatingArea.Kind.LOCAL_AUTHORITY, "England")),
+                true, true, true, Instant.parse("2026-12-10T03:00:00Z"), checks);
+    }
+
+    private void givenIndex(String id, String name, boolean personal, boolean needsPreferences,
+                            List<CharityMarketSummary> charities) {
+        when(marketIndexService.getIndex(eq(id), eq(MarketsPageController.INDEX_LIMIT), any()))
+                .thenReturn(Optional.of(new IndexResult(id, name, name + " description.", personal,
+                        needsPreferences, charities)));
+    }
+
+    @Test
+    public void indexPageShowsFormattedCharityRow() throws Exception {
+        givenIndex("hidden-gems", "Hidden Gems", false, false, List.of(bristolBees()));
+
+        mockMvc.perform(get("/markets/indices/hidden-gems").with(alice()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("markets/index-page"))
+                .andExpect(content().string(stringContainsInOrder("Hidden Gems", "Hidden Gems description.")))
+                .andExpect(content().string(containsString("href=\"/charities/123\"")))
+                .andExpect(content().string(containsString("Bristol Bees")))
+                .andExpect(content().string(containsString("£10k–£25k")))
+                .andExpect(content().string(containsString("£44,980")))
+                .andExpect(content().string(containsString("+17.9%")))
+                .andExpect(content().string(stringContainsInOrder(
+                        "Animals", "Environment / conservation / heritage", "Education / training", "+1 more")))
+                .andExpect(content().string(not(containsString("The advancement of health"))))
+                .andExpect(content().string(stringContainsInOrder("Bristol", "Somerset", "+1 more")))
+                .andExpect(content().string(not(containsString("Devon"))))
+                .andExpect(content().string(containsString("5 of 6 trust checks")))
+                .andExpect(content().string(stringContainsInOrder(
+                        "✓", "Files on time", "✗", "Key policies", "✓", "Established", "✓", "Gift Aid",
+                        "✓", "Stable income", "✓", "In good standing")))
+                .andExpect(content().string(containsString("On our app")));
+    }
+
+    static Stream<Arguments> indexPageMessages() {
+        return Stream.of(
+                arguments("hidden-gems", "Hidden Gems", alice(), false, containsString(ROTATION_NOTE)),
+                arguments("well-run", "Well-Run", alice(), false, containsString(ROTATION_NOTE)),
+                arguments("small-and-growing", "Small & Growing", alice(), false,
+                        not(containsString(ROTATION_NOTE))),
+                arguments("for-you", "For You", alice(), true, allOf(
+                        containsString(SET_PREFERENCES),
+                        containsString("<a href=\"/profile\" class=\"font-medium text-emerald-700"),
+                        not(containsString(ROTATION_NOTE)))),
+                arguments("local-heroes", "Local Heroes", alice(), true, allOf(
+                        containsString(SET_PREFERENCES), containsString(ROTATION_NOTE))),
+                arguments("for-you", "For You", charityAccount(), true, allOf(
+                        containsString("Personal lists are for donor accounts"),
+                        containsString("<a href=\"/markets\" class=\"font-medium text-emerald-700"),
+                        not(containsString(SET_PREFERENCES)))));
+    }
+
+    @ParameterizedTest(name = "{0} as {2}")
+    @MethodSource
+    public void indexPageMessages(String id, String name, OidcLoginRequestPostProcessor login,
+                                  boolean needsPreferences, Matcher<String> page) throws Exception {
+        boolean personal = id.equals("for-you") || id.equals("local-heroes");
+        givenIndex(id, name, personal, needsPreferences, needsPreferences ? List.of() : List.of(bristolBees()));
+
+        mockMvc.perform(get("/markets/indices/" + id).with(login))
+                .andExpect(status().isOk())
+                .andExpect(content().string(page));
+    }
+
+    @Test
+    public void unknownIndexShowsFriendlyNotFound() throws Exception {
+        mockMvc.perform(get("/markets/indices/no-such-index").with(alice()))
+                .andExpect(status().isNotFound())
+                .andExpect(view().name("markets/not-found"))
+                .andExpect(content().string(containsString("href=\"/markets\"")));
+    }
+
+    // --- On every market page ---
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/markets", "/markets/community", "/markets/indices/hidden-gems",
+            "/markets/indices/no-such-index"})
+    public void attributionOnEveryMarketPage(String path) throws Exception {
+        givenIndex("hidden-gems", "Hidden Gems", false, false, List.of(bristolBees()));
+
+        mockMvc.perform(get(path).with(alice()))
+                .andExpect(content().string(containsString(ATTRIBUTION)))
+                .andExpect(content().string(not(containsString("endorse"))))
+                .andExpect(content().string(not(containsString("partner"))));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/markets", "/markets/community", "/markets/indices/hidden-gems"})
+    public void loggedOutUsersAreRedirectedToLogin(String path) throws Exception {
+        mockMvc.perform(get(path))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/oauth2/authorization/okta"));
+    }
+
+    // --- Community activity (the Popular/Rising view that used to be /markets) ---
 
     @Test
     public void testMarketsPageRendersPopularList() throws Exception {
         List<TrendingCharity> popular = List.of(BEES, OCEAN, SHELTER);
         when(marketService.getPopular(10)).thenReturn(popular);
 
-        mockMvc.perform(get("/markets"))
+        mockMvc.perform(get("/markets/community").with(alice()))
                 .andExpect(status().isOk())
-                .andExpect(view().name("markets/index"))
+                .andExpect(view().name("markets/community"))
                 .andExpect(model().attribute("charities", popular))
                 .andExpect(model().attribute("view", "popular"))
                 .andExpect(content().string(containsString("Save the Bees")))
                 .andExpect(content().string(containsString("Ocean Cleanup")))
                 .andExpect(content().string(containsString("+42.0%")))
-                .andExpect(content().string(containsString("-25.0%")));
+                .andExpect(content().string(containsString("-25.0%")))
+                .andExpect(content().string(containsString("donations made in this app")));
     }
 
     @Test
@@ -60,7 +304,7 @@ public class MarketsPageControllerTest {
         List<TrendingCharity> rising = List.of(BEES);
         when(marketService.getRising(10)).thenReturn(rising);
 
-        mockMvc.perform(get("/markets").param("view", "rising"))
+        mockMvc.perform(get("/markets/community").param("view", "rising").with(alice()))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("charities", rising))
                 .andExpect(model().attribute("view", "rising"));
@@ -72,9 +316,9 @@ public class MarketsPageControllerTest {
     public void testMarketsPageUnknownViewFallsBackToPopular() throws Exception {
         when(marketService.getPopular(10)).thenReturn(List.of(BEES));
 
-        mockMvc.perform(get("/markets").param("view", "bogus"))
+        mockMvc.perform(get("/markets/community").param("view", "bogus").with(alice()))
                 .andExpect(status().isOk())
-                .andExpect(view().name("markets/index"))
+                .andExpect(view().name("markets/community"))
                 .andExpect(model().attribute("view", "popular"));
 
         verify(marketService).getPopular(10);
@@ -85,7 +329,7 @@ public class MarketsPageControllerTest {
         TrendingCharity rocket = new TrendingCharity(1, 5L, "Rocket Fund", 2469, 200, 12, 1234.5);
         when(marketService.getRising(10)).thenReturn(List.of(rocket));
 
-        mockMvc.perform(get("/markets").param("view", "rising"))
+        mockMvc.perform(get("/markets/community").param("view", "rising").with(alice()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("+1,234.5%")));
     }
@@ -94,7 +338,7 @@ public class MarketsPageControllerTest {
     public void testMarketsPageShowsMessageWhenEmpty() throws Exception {
         when(marketService.getPopular(10)).thenReturn(List.of());
 
-        mockMvc.perform(get("/markets"))
+        mockMvc.perform(get("/markets/community").with(alice()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("No donations to show here yet")));
     }
@@ -103,9 +347,9 @@ public class MarketsPageControllerTest {
     public void testMarketsPageHasTabsAndActiveMarketsLink() throws Exception {
         when(marketService.getPopular(10)).thenReturn(List.of(BEES));
 
-        mockMvc.perform(get("/markets"))
-                .andExpect(content().string(containsString("href=\"/markets?view=popular\"")))
-                .andExpect(content().string(containsString("href=\"/markets?view=rising\"")))
+        mockMvc.perform(get("/markets/community").with(alice()))
+                .andExpect(content().string(containsString("href=\"/markets/community?view=popular\"")))
+                .andExpect(content().string(containsString("href=\"/markets/community?view=rising\"")))
                 .andExpect(content().string(containsString("aria-current=\"page\"")))
                 .andExpect(content().string(not(containsString("profit"))))
                 .andExpect(content().string(not(containsString("returns"))));
