@@ -17,8 +17,12 @@ public class Charity {
     @Column(name = "auth0_id")
     private String auth0Id;
 
-    @Column(nullable = false, unique = true, length = 50)
+    @Column(nullable = false, unique = true)
     private String name;
+
+    // Charity Commission registered number; null for charities that didn't sign up (e.g. seeded ones)
+    @Column(name = "charity_number", unique = true)
+    private Long charityNumber;
 
     private Integer points;
 
@@ -26,5 +30,10 @@ public class Charity {
         this.auth0Id = auth0Id;
         this.name = name;
         this.points = points;
+    }
+
+    public Charity(String auth0Id, String name, Long charityNumber, Integer points) {
+        this(auth0Id, name, points);
+        this.charityNumber = charityNumber;
     }
 }
