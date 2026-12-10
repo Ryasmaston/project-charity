@@ -16,7 +16,34 @@ function splitAmount(amount, percentages) {
     return shares;
 }
 
-// Draws a donut: one circle per slice, each dashed so only its share of the ring shows.
+// The ring, in the 42x42 viewBox: centre, and inner and outer radius (a highlighted slice is a little wider).
+// The SVG is turned -90deg with CSS, so angle 0 is 12 o'clock and slices go clockwise.
+const DONUT = { centre: 21, inner: 12.9, outer: 18.9, innerHighlighted: 12.15, outerHighlighted: 19.65, gap: 0.8 };
+
+// One slice as a filled shape, from angle a0 to a1 (radians). Its two ends are straight lines parallel to the
+// boundary they face, half a gap away from it, so the gap between two slices is the same width all the way
+// across the ring and centred on the boundary. (Ends cut along the radius would make wedge-shaped gaps.)
+function slicePath(a0, a1, inner, outer, halfGap) {
+    const { centre } = DONUT;
+    const point = (r, a) => `${(centre + r * Math.cos(a)).toFixed(3)} ${(centre + r * Math.sin(a)).toFixed(3)}`;
+    // How far round the circle of radius r the end sits, to be halfGap from the boundary. Capped at half
+    // the slice, so a tiny slice narrows to a point instead of turning inside out.
+    const inset = (r) => Math.min(Math.asin(Math.min(halfGap / r, 1)), (a1 - a0) / 2);
+    const o0 = a0 + inset(outer), o1 = a1 - inset(outer);
+    const i0 = a0 + inset(inner), i1 = a1 - inset(inner);
+    const large = (from, to) => (to - from > Math.PI ? 1 : 0);
+    return `M ${point(outer, o0)} A ${outer} ${outer} 0 ${large(o0, o1)} 1 ${point(outer, o1)}`
+        + ` L ${point(inner, i1)} A ${inner} ${inner} 0 ${large(i0, i1)} 0 ${point(inner, i0)} Z`;
+}
+
+// A whole ring, for a pie with a single slice: two circles, the inner one cut out
+function ringPath(inner, outer) {
+    const { centre } = DONUT;
+    const circle = (r) => `M ${centre + r} ${centre} A ${r} ${r} 0 1 1 ${centre - r} ${centre} A ${r} ${r} 0 1 1 ${centre + r} ${centre} Z`;
+    return `${circle(outer)} ${circle(inner)}`;
+}
+
+// Draws a donut: one shape per slice, with an even gap between slices.
 // slices: [{ name, percentage, colour }]. Anything short of 100% shows as a grey "Unassigned" slice.
 function drawDonut(svg, slices, { highlight = null, onHover = null, onClick = null } = {}) {
     svg.replaceChildren();
@@ -26,38 +53,37 @@ function drawDonut(svg, slices, { highlight = null, onHover = null, onClick = nu
         parts.push({ name: 'Unassigned', percentage: 100 - total, colour: UNASSIGNED_COLOUR, index: null });
     }
     const scale = total > 100 ? 100 / total : 1; // over 100%: still draw a whole ring, in proportion
-    const gap = parts.length > 1 ? 0.8 : 0;
 
     let offset = 0;
     for (const part of parts) {
         const length = part.percentage * scale;
         const isSlice = part.index !== null;
-        const circle = document.createElementNS(SVG_NS, 'circle');
-        circle.setAttribute('cx', 21);
-        circle.setAttribute('cy', 21);
-        circle.setAttribute('r', 15.9);
-        circle.setAttribute('pathLength', 100);
-        circle.setAttribute('fill', 'none');
-        circle.setAttribute('stroke', part.colour);
-        circle.setAttribute('stroke-width', isSlice && highlight === part.index ? 7.5 : 6);
-        circle.setAttribute('stroke-dasharray', `${Math.max(length - gap, 0.01)} ${100 - length + gap}`);
-        circle.setAttribute('stroke-dashoffset', -offset);
-        circle.style.transition = 'opacity 120ms, stroke-width 120ms';
+        const highlighted = isSlice && highlight === part.index;
+        const inner = highlighted ? DONUT.innerHighlighted : DONUT.inner;
+        const outer = highlighted ? DONUT.outerHighlighted : DONUT.outer;
+        const a0 = (offset / 100) * 2 * Math.PI;
+        const a1 = ((offset + length) / 100) * 2 * Math.PI;
+
+        const shape = document.createElementNS(SVG_NS, 'path');
+        shape.setAttribute('d', parts.length === 1 ? ringPath(inner, outer) : slicePath(a0, a1, inner, outer, DONUT.gap / 2));
+        shape.setAttribute('fill', part.colour);
+        shape.setAttribute('fill-rule', 'evenodd'); // cuts the middle out of a single-slice ring
+        shape.style.transition = 'opacity 120ms';
         if (highlight !== null && highlight !== part.index) {
-            circle.style.opacity = 0.35;
+            shape.style.opacity = 0.35;
         }
         if (isSlice && onHover) {
-            circle.addEventListener('mouseenter', () => onHover(part.index));
-            circle.addEventListener('mouseleave', () => onHover(null));
+            shape.addEventListener('mouseenter', () => onHover(part.index));
+            shape.addEventListener('mouseleave', () => onHover(null));
         }
         if (isSlice && onClick) {
-            circle.style.cursor = 'pointer';
-            circle.addEventListener('click', () => onClick(part.index));
+            shape.style.cursor = 'pointer';
+            shape.addEventListener('click', () => onClick(part.index));
         }
         const title = document.createElementNS(SVG_NS, 'title');
         title.textContent = `${part.name} · ${part.percentage}%`;
-        circle.append(title);
-        svg.append(circle);
+        shape.append(title);
+        svg.append(shape);
         offset += length;
     }
     svg.setAttribute('aria-label', slices.length
