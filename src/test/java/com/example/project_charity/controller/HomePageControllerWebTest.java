@@ -96,6 +96,37 @@ class HomePageControllerWebTest {
         verify(userRepository, never()).findByAuth0Id(any());
     }
 
+    // The random charity button moved here from the old charities list page
+    @Test
+    void homePageHasRandomCharityButton() throws Exception {
+        mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
+                .andExpect(content().string(containsString("href=\"/charities/random\"")))
+                .andExpect(content().string(containsString("Show me a random charity")));
+    }
+
+    @Test
+    void homePageShowsTheMessageWhenNoRandomCharityCouldBeFound() throws Exception {
+        mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER))
+                        .flashAttr("message", CharitiesPageController.NO_RANDOM_CHARITY))
+                .andExpect(content().string(containsString("We couldn&#39;t pick a random charity just now.")));
+    }
+
+    @Test
+    void homePageHasNoMessageByDefault() throws Exception {
+        mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
+                .andExpect(content().string(not(containsString("role=\"status\""))));
+    }
+
+    // Charity search lives in the header now, and the charities list page is gone
+    @Test
+    void headerHasCharitySearchAndNoCharitiesLink() throws Exception {
+        mvc.perform(get("/").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
+                .andExpect(content().string(containsString("id=\"nav-search\"")))
+                .andExpect(content().string(containsString("id=\"nav-search-results\"")))
+                .andExpect(content().string(containsString("src=\"/js/nav-search.js\"")))
+                .andExpect(content().string(not(containsString("href=\"/charities\""))));
+    }
+
     @Test
     void homePageNeedsLogin() throws Exception {
         mvc.perform(get("/")).andExpect(status().is3xxRedirection());
