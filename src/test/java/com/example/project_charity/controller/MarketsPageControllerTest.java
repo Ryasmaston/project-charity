@@ -4,10 +4,14 @@ import com.example.project_charity.config.SecurityConfig;
 import com.example.project_charity.market.CharityMarketSummary;
 import com.example.project_charity.market.IndexOverview;
 import com.example.project_charity.market.IndexResult;
+import com.example.project_charity.market.MarketDataService;
+import com.example.project_charity.market.MarketFilter;
 import com.example.project_charity.market.MarketIndexCatalog;
 import com.example.project_charity.market.MarketIndexService;
+import com.example.project_charity.market.MarketSort;
 import com.example.project_charity.market.TrustCheck;
 import com.example.project_charity.market.TrustCheckResult;
+import com.example.project_charity.model.CharityBeneficiary;
 import com.example.project_charity.model.CharityCategory;
 import com.example.project_charity.model.OperatingArea;
 import com.example.project_charity.model.User;
@@ -15,6 +19,7 @@ import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.CategoryPreferenceService;
 import com.example.project_charity.service.MarketService;
+import com.example.project_charity.service.OperatingAreaCatalog;
 import com.example.project_charity.service.TrendingCharity;
 import com.example.project_charity.service.UserPreferences;
 import org.hamcrest.Matcher;
@@ -32,6 +37,7 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -59,7 +65,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(MarketsPageController.class)
-@Import({SecurityConfig.class, UserControllerWebTest.TestOAuthConfig.class, MarketIndexCatalog.class})
+@Import({SecurityConfig.class, UserControllerWebTest.TestOAuthConfig.class, MarketIndexCatalog.class,
+        OperatingAreaCatalog.class})
 @TestPropertySource(properties = {
         "okta.oauth2.issuer=https://test.auth0.example/",
         "okta.oauth2.client-id=test-client-id",
@@ -81,6 +88,9 @@ public class MarketsPageControllerTest {
     @MockitoBean
     private MarketIndexService marketIndexService;
 
+    @MockitoBean
+    private MarketDataService marketDataService;
+
     // Needed by NavModelAdvice (the shared header's points badge), which every @WebMvcTest loads
     @MockitoBean
     private UserRepository userRepository;
@@ -90,6 +100,9 @@ public class MarketsPageControllerTest {
 
     @MockitoBean
     private AccountRoleResolver roleResolver;
+
+    private static final OperatingArea BRISTOL =
+            new OperatingArea("Bristol City", OperatingArea.Kind.LOCAL_AUTHORITY, "England");
 
     private static final TrendingCharity BEES = new TrendingCharity(1, 7L, "Save the Bees", 120, 80, 4, 42.0);
     private static final TrendingCharity OCEAN = new TrendingCharity(2, 9L, "Ocean Cleanup", 60, 0, 2, null);
@@ -101,6 +114,7 @@ public class MarketsPageControllerTest {
         when(userRepository.findByAuth0Id("auth0|alice"))
                 .thenReturn(Optional.of(new User(1L, "auth0|alice", "alice", "alice@example.com", 1000)));
         when(categoryPreferenceService.preferencesFor(1L)).thenReturn(UserPreferences.none());
+        when(marketDataService.area("Bristol City")).thenReturn(Optional.of(BRISTOL));
     }
 
     private static OidcLoginRequestPostProcessor as(String subject, String role) {
@@ -136,7 +150,9 @@ public class MarketsPageControllerTest {
                 .andExpect(content().string(containsString("href=\"/markets/indices/cause-animals\"")))
                 .andExpect(content().string(containsString("href=\"/markets/indices/well-run\"")))
                 .andExpect(content().string(containsString("href=\"/markets/community\"")))
-                .andExpect(content().string(containsString("Community activity")));
+                .andExpect(content().string(containsString("Community activity")))
+                .andExpect(content().string(containsString("href=\"/markets/explore\"")))
+                .andExpect(content().string(containsString("Explore all charities")));
     }
 
     static Stream<Arguments> personalCards() {
@@ -146,6 +162,8 @@ public class MarketsPageControllerTest {
                 arguments("user with causes and areas", alice(), both, allOf(
                         containsString("href=\"/markets/indices/for-you\""),
                         containsString("href=\"/markets/indices/local-heroes\""),
+                        containsString(">Personal</h2>"),
+                        not(containsString(">For you</h2>")),
                         not(containsString(SET_PREFERENCES)))),
                 arguments("user with causes only", alice(), causesOnly, allOf(
                         containsString("href=\"/markets/indices/for-you\""),
@@ -203,8 +221,8 @@ public class MarketsPageControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("markets/index-page"))
                 .andExpect(content().string(stringContainsInOrder("Hidden Gems", "Hidden Gems description.")))
-                .andExpect(content().string(containsString("href=\"/charities/123\"")))
-                .andExpect(content().string(containsString("Bristol Bees")))
+                .andExpect(content().string(containsString(
+                        "<a href=\"/charities/123\" class=\"font-medium text-emerald-700 hover:underline\">Bristol Bees</a>")))
                 .andExpect(content().string(containsString("£10k–£25k")))
                 .andExpect(content().string(containsString("£44,980")))
                 .andExpect(content().string(containsString("+17.9%")))
@@ -258,11 +276,97 @@ public class MarketsPageControllerTest {
                 .andExpect(content().string(containsString("href=\"/markets\"")));
     }
 
+    // --- Explore ---
+
+    private static final String NO_MATCHES = "No charities match these filters.";
+
+    private static MarketFilter.MarketFilterBuilder defaults() {
+        return MarketFilter.builder().limit(MarketsPageController.INDEX_LIMIT);
+    }
+
+    static Stream<Arguments> exploreFieldsReachFilter() {
+        return Stream.of(
+                arguments("", defaults()),
+                arguments("category=ANIMALS", defaults().categories(Set.of(CharityCategory.ANIMALS))),
+                arguments("beneficiary=CHILDREN", defaults().beneficiaries(Set.of(CharityBeneficiary.CHILDREN))),
+                arguments("area=Bristol City", defaults().areas(Set.of(BRISTOL))),
+                arguments("minIncome=1000&maxIncome=5000", defaults().minIncome(1000L).maxIncome(5000L)),
+                arguments("sort=INCOME_CHANGE", defaults().sort(MarketSort.INCOME_CHANGE)),
+                arguments("includeNotInGoodStanding=true", defaults().inGoodStandingOnly(false)),
+                arguments("includeNonClassic=true", defaults().classicOnly(false)),
+                // the form sends every field, blank when not chosen
+                arguments("category=&beneficiary=&area=&minIncome=&maxIncome=&sort=", defaults()));
+    }
+
+    @ParameterizedTest(name = "?{0}")
+    @MethodSource
+    public void exploreFieldsReachFilter(String query, MarketFilter.MarketFilterBuilder expected) throws Exception {
+        when(marketDataService.search(any())).thenReturn(List.of());
+
+        mockMvc.perform(get("/markets/explore?" + query).with(alice()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("markets/explore"));
+
+        verify(marketDataService).search(expected.build());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "minIncome=500&maxIncome=100|Min income can't be more than max income.",
+            "minIncome=abc|Income must be a whole number of pounds, 0 or more.",
+            "maxIncome=-5|Income must be a whole number of pounds, 0 or more.",
+            "area=Atlantis|Some filters weren't recognised. Please choose from the lists."})
+    public void exploreInvalidInputShowsMessage(String queryAndMessage) throws Exception {
+        String[] parts = queryAndMessage.split("\\|");
+
+        mockMvc.perform(get("/markets/explore?" + parts[0]).with(alice()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("markets/explore"))
+                .andExpect(content().string(containsString(parts[1].replace("'", "&#39;"))))
+                .andExpect(content().string(not(containsString(NO_MATCHES))));
+
+        verify(marketDataService, never()).search(any());
+    }
+
+    @Test
+    public void exploreKeepsSubmittedValues() throws Exception {
+        when(marketDataService.search(any())).thenReturn(List.of(bristolBees()));
+        MockHttpServletRequestBuilder request = get("/markets/explore")
+                .param("category", "ANIMALS").param("beneficiary", "CHILDREN").param("area", "Bristol City")
+                .param("minIncome", "1000").param("maxIncome", "50000").param("sort", "INCOME")
+                .param("includeNotInGoodStanding", "true").param("includeNonClassic", "true");
+
+        mockMvc.perform(request.with(alice()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<option value=\"ANIMALS\" selected=\"selected\">")))
+                .andExpect(content().string(containsString("<option value=\"CHILDREN\" selected=\"selected\">")))
+                .andExpect(content().string(containsString("<option value=\"Bristol City\" selected=\"selected\">")))
+                .andExpect(content().string(containsString("<option value=\"INCOME\" selected=\"selected\">")))
+                .andExpect(content().string(containsString("name=\"minIncome\" value=\"1000\"")))
+                .andExpect(content().string(containsString("name=\"maxIncome\" value=\"50000\"")))
+                .andExpect(content().string(containsString(
+                        "name=\"includeNotInGoodStanding\" value=\"true\" checked=\"checked\"")))
+                .andExpect(content().string(containsString(
+                        "name=\"includeNonClassic\" value=\"true\" checked=\"checked\"")))
+                // results use the shared 05a charity row
+                .andExpect(content().string(containsString(
+                        "<a href=\"/charities/123\" class=\"font-medium text-emerald-700 hover:underline\">Bristol Bees</a>")));
+    }
+
+    @Test
+    public void exploreShowsMessageWhenNoResults() throws Exception {
+        when(marketDataService.search(any())).thenReturn(List.of());
+
+        mockMvc.perform(get("/markets/explore").with(alice()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(NO_MATCHES)));
+    }
+
     // --- On every market page ---
 
     @ParameterizedTest
     @ValueSource(strings = {"/markets", "/markets/community", "/markets/indices/hidden-gems",
-            "/markets/indices/no-such-index"})
+            "/markets/indices/no-such-index", "/markets/explore"})
     public void attributionOnEveryMarketPage(String path) throws Exception {
         givenIndex("hidden-gems", "Hidden Gems", false, false, List.of(bristolBees()));
 
@@ -273,7 +377,7 @@ public class MarketsPageControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/markets", "/markets/community", "/markets/indices/hidden-gems"})
+    @ValueSource(strings = {"/markets", "/markets/community", "/markets/indices/hidden-gems", "/markets/explore"})
     public void loggedOutUsersAreRedirectedToLogin(String path) throws Exception {
         mockMvc.perform(get(path))
                 .andExpect(status().is3xxRedirection())
