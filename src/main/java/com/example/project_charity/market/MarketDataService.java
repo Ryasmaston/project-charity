@@ -20,10 +20,12 @@ import java.util.stream.Stream;
 public class MarketDataService {
 
     private final MarketDataStore store;
+    private final TrustCheckEvaluator trustChecks;
     private final Map<String, OperatingArea> areasByName;
 
-    public MarketDataService(MarketDataStore store, OperatingAreaCatalog catalog) {
+    public MarketDataService(MarketDataStore store, OperatingAreaCatalog catalog, TrustCheckEvaluator trustChecks) {
         this.store = store;
+        this.trustChecks = trustChecks;
         this.areasByName = Stream.of(catalog.regions(), catalog.localAuthorities(), catalog.countries())
                 .flatMap(List::stream)
                 .collect(Collectors.toUnmodifiableMap(OperatingArea::name, Function.identity()));
@@ -43,7 +45,8 @@ public class MarketDataService {
         return summaries(store.search(filter));
     }
 
-    private List<CharityMarketSummary> summaries(List<MarketRow> rows) {
+    /** The rows as summaries, in the same order, with their codes, areas and trust checklists. */
+    List<CharityMarketSummary> summaries(List<MarketRow> rows) {
         List<Long> numbers = rows.stream().map(MarketRow::registeredNumber).toList();
         Map<Long, List<Integer>> codes = store.classificationCodes(numbers);
         Map<Long, List<String>> areas = store.areaNames(numbers);
@@ -57,7 +60,8 @@ public class MarketDataService {
                             .flatMap(Optional::stream).toList(),
                     areas.getOrDefault(row.registeredNumber(), List.of()).stream()
                             .map(areasByName::get).filter(Objects::nonNull).toList(),
-                    row.classic(), row.inGoodStanding(), row.onOurApp(), row.importedAt());
+                    row.classic(), row.inGoodStanding(), row.onOurApp(), row.importedAt(),
+                    trustChecks.evaluate(row.trustFacts()));
         }).toList();
     }
 }

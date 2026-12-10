@@ -5,7 +5,8 @@ public enum MarketExtractFile {
     CHARITY("charity"),
     CLASSIFICATION("charity_classification"),
     AREA("charity_area_of_operation"),
-    ANNUAL_RETURN_HISTORY("charity_annual_return_history");
+    ANNUAL_RETURN_HISTORY("charity_annual_return_history"),
+    POLICY("charity_policy");
 
     private final String name;
 

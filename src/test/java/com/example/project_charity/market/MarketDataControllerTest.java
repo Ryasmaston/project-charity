@@ -72,7 +72,8 @@ class MarketDataControllerTest {
 
     private static final CharityMarketSummary BEES = new CharityMarketSummary(1001L, "SAVE THE BEES", "100k-250k",
             115_000L, 99_000L, new BigDecimal("15.0"), List.of(CharityCategory.ANIMALS),
-            List.of(CharityBeneficiary.CHILDREN), List.of(LEEDS), true, true, false, Instant.parse("2026-12-10T04:30:00Z"));
+            List.of(CharityBeneficiary.CHILDREN), List.of(LEEDS), true, true, false, Instant.parse("2026-12-10T04:30:00Z"),
+            List.of(new TrustCheckResult(TrustCheck.GIFT_AID, true)));
 
     @Autowired
     private MockMvc mockMvc;

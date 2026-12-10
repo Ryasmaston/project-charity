@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({MarketExtractImporter.class, MarketDataStore.class, MarketDataMapper.class, ClassicCharityPolicy.class,
-        OperatingAreaCatalog.class, MarketExtractImporterTest.FixedClock.class})
+        OperatingAreaCatalog.class, MarketIndexThresholds.class, MarketExtractImporterTest.FixedClock.class})
 class MarketExtractImporterTest {
 
     static final Instant NOW = Instant.parse("2026-12-10T05:30:00Z");
