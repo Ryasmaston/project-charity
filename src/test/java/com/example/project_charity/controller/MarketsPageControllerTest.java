@@ -22,9 +22,7 @@ import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.CategoryPreferenceService;
-import com.example.project_charity.service.MarketService;
 import com.example.project_charity.service.OperatingAreaCatalog;
-import com.example.project_charity.service.TrendingCharity;
 import com.example.project_charity.service.UserPreferences;
 import org.hamcrest.Matcher;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,7 +57,6 @@ import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -87,9 +84,6 @@ public class MarketsPageControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private MarketService marketService;
-
-    @MockitoBean
     private MarketIndexService marketIndexService;
 
     @MockitoBean
@@ -110,10 +104,6 @@ public class MarketsPageControllerTest {
 
     private static final OperatingArea BRISTOL =
             new OperatingArea("Bristol City", OperatingArea.Kind.LOCAL_AUTHORITY, "England");
-
-    private static final TrendingCharity BEES = new TrendingCharity(1, 7L, "Save the Bees", 120, 80, 4, 42.0);
-    private static final TrendingCharity OCEAN = new TrendingCharity(2, 9L, "Ocean Cleanup", 60, 0, 2, null);
-    private static final TrendingCharity SHELTER = new TrendingCharity(3, 4L, "Shelter", 30, 40, 2, -25.0);
 
     @BeforeEach
     void setUp() {
@@ -139,7 +129,7 @@ public class MarketsPageControllerTest {
     // --- Markets home ---
 
     @Test
-    public void homeShowsEveryPublicIndexWithCountAndCommunityLink() throws Exception {
+    public void homeShowsEveryPublicIndexWithCount() throws Exception {
         when(marketIndexService.listIndices()).thenReturn(List.of(
                 new IndexOverview("hidden-gems", "Hidden Gems", "Small, focused, active charities.", 43_551),
                 new IndexOverview("cause-animals", "Animals", "Focused charities working on animals.", 1_200),
@@ -156,8 +146,7 @@ public class MarketsPageControllerTest {
                 .andExpect(content().string(containsString("href=\"/markets/indices/hidden-gems\"")))
                 .andExpect(content().string(containsString("href=\"/markets/indices/cause-animals\"")))
                 .andExpect(content().string(containsString("href=\"/markets/indices/well-run\"")))
-                .andExpect(content().string(containsString("href=\"/markets/community\"")))
-                .andExpect(content().string(containsString("Community activity")))
+                .andExpect(content().string(not(containsString("/markets/community"))))
                 .andExpect(content().string(containsString("href=\"/markets/explore\"")))
                 .andExpect(content().string(containsString("Explore all charities")));
     }
@@ -230,9 +219,9 @@ public class MarketsPageControllerTest {
                 .andExpect(content().string(stringContainsInOrder("Hidden Gems", "Hidden Gems description.")))
                 .andExpect(content().string(containsString(
                         "<a href=\"/charities/123\" class=\"font-medium text-emerald-700 hover:underline\">Bristol Bees</a>")))
-                .andExpect(content().string(containsString("£10k–£25k")))
-                .andExpect(content().string(containsString("£44,980")))
-                .andExpect(content().string(containsString("+17.9%")))
+                .andExpect(content().string(not(containsString("£10k–£25k"))))
+                .andExpect(content().string(not(containsString("£44,980"))))
+                .andExpect(content().string(not(containsString("+17.9%"))))
                 .andExpect(content().string(stringContainsInOrder(
                         "Animals", "Environment / conservation / heritage", "Education / training", "+1 more")))
                 .andExpect(content().string(not(containsString("The advancement of health"))))
@@ -242,7 +231,7 @@ public class MarketsPageControllerTest {
                 .andExpect(content().string(stringContainsInOrder(
                         "✓", "Files on time", "✗", "Key policies", "✓", "Established", "✓", "Gift Aid",
                         "✓", "Stable income", "✓", "In good standing")))
-                .andExpect(content().string(containsString("On our app")));
+                .andExpect(content().string(not(containsString("On our app"))));
     }
 
     static Stream<Arguments> indexPageMessages() {
@@ -424,8 +413,8 @@ public class MarketsPageControllerTest {
     // --- On every market page ---
 
     @ParameterizedTest
-    @ValueSource(strings = {"/markets", "/markets/community", "/markets/indices/hidden-gems",
-            "/markets/indices/no-such-index", "/markets/explore", "/markets/methodology"})
+    @ValueSource(strings = {"/markets", "/markets/indices/hidden-gems", "/markets/indices/no-such-index",
+            "/markets/explore", "/markets/methodology"})
     public void attributionOnEveryMarketPage(String path) throws Exception {
         givenIndex("hidden-gems", "Hidden Gems", false, false, List.of(bristolBees()));
         when(marketMethodology.methodology()).thenReturn(methodology("£1,000 to £100,000"));
@@ -437,86 +426,10 @@ public class MarketsPageControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/markets", "/markets/community", "/markets/indices/hidden-gems", "/markets/explore",
-            "/markets/methodology"})
+    @ValueSource(strings = {"/markets", "/markets/indices/hidden-gems", "/markets/explore", "/markets/methodology"})
     public void loggedOutUsersAreRedirectedToLogin(String path) throws Exception {
         mockMvc.perform(get(path))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/oauth2/authorization/okta"));
-    }
-
-    // --- Community activity (the Popular/Rising view that used to be /markets) ---
-
-    @Test
-    public void testMarketsPageRendersPopularList() throws Exception {
-        List<TrendingCharity> popular = List.of(BEES, OCEAN, SHELTER);
-        when(marketService.getPopular(10)).thenReturn(popular);
-
-        mockMvc.perform(get("/markets/community").with(alice()))
-                .andExpect(status().isOk())
-                .andExpect(view().name("markets/community"))
-                .andExpect(model().attribute("charities", popular))
-                .andExpect(model().attribute("view", "popular"))
-                .andExpect(content().string(containsString("Save the Bees")))
-                .andExpect(content().string(containsString("Ocean Cleanup")))
-                .andExpect(content().string(containsString("+42.0%")))
-                .andExpect(content().string(containsString("-25.0%")))
-                .andExpect(content().string(containsString("donations made in this app")));
-    }
-
-    @Test
-    public void testMarketsPageRisingTab() throws Exception {
-        List<TrendingCharity> rising = List.of(BEES);
-        when(marketService.getRising(10)).thenReturn(rising);
-
-        mockMvc.perform(get("/markets/community").param("view", "rising").with(alice()))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("charities", rising))
-                .andExpect(model().attribute("view", "rising"));
-
-        verify(marketService, never()).getPopular(anyInt());
-    }
-
-    @Test
-    public void testMarketsPageUnknownViewFallsBackToPopular() throws Exception {
-        when(marketService.getPopular(10)).thenReturn(List.of(BEES));
-
-        mockMvc.perform(get("/markets/community").param("view", "bogus").with(alice()))
-                .andExpect(status().isOk())
-                .andExpect(view().name("markets/community"))
-                .andExpect(model().attribute("view", "popular"));
-
-        verify(marketService).getPopular(10);
-    }
-
-    @Test
-    public void testMarketsPageFormatsLargePercentagesWithThousandsSeparator() throws Exception {
-        TrendingCharity rocket = new TrendingCharity(1, 5L, "Rocket Fund", 2469, 200, 12, 1234.5);
-        when(marketService.getRising(10)).thenReturn(List.of(rocket));
-
-        mockMvc.perform(get("/markets/community").param("view", "rising").with(alice()))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("+1,234.5%")));
-    }
-
-    @Test
-    public void testMarketsPageShowsMessageWhenEmpty() throws Exception {
-        when(marketService.getPopular(10)).thenReturn(List.of());
-
-        mockMvc.perform(get("/markets/community").with(alice()))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("No donations to show here yet")));
-    }
-
-    @Test
-    public void testMarketsPageHasTabsAndActiveMarketsLink() throws Exception {
-        when(marketService.getPopular(10)).thenReturn(List.of(BEES));
-
-        mockMvc.perform(get("/markets/community").with(alice()))
-                .andExpect(content().string(containsString("href=\"/markets/community?view=popular\"")))
-                .andExpect(content().string(containsString("href=\"/markets/community?view=rising\"")))
-                .andExpect(content().string(containsString("aria-current=\"page\"")))
-                .andExpect(content().string(not(containsString("profit"))))
-                .andExpect(content().string(not(containsString("returns"))));
     }
 }

@@ -25,7 +25,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Random;
 
 /**
  * Dev-only: on every startup, finds or creates the fictional seed charities and users (never
@@ -90,10 +89,8 @@ public class DevDataSeeder implements ApplicationRunner {
             new SeedPie(6, "Water and food", PieVisibility.PRIVATE, 0, WATER_AND_FOOD, WATER_AND_FOOD.slices()),
             new SeedPie(9, "Local heroes, my mix", PieVisibility.PRIVATE, 0, MY_MIX, MY_MIX.slices()));
 
-    private static final long RANDOM_SEED = 42L;
     private static final int SEED_USER_POINTS = 1000;
-    private static final int DAYS_OF_HISTORY = 60;
-    private static final int SECONDS_PER_DAY = 24 * 60 * 60;
+    private static final int DONATIONS_PER_CHARITY = 5;
 
     private final JdbcTemplate jdbcTemplate;
     private final UserRepository userRepository;
@@ -123,29 +120,19 @@ public class DevDataSeeder implements ApplicationRunner {
     public void seed(Instant now) {
         deleteSeedUserTransactions();
 
-        Random random = new Random(RANDOM_SEED);
         List<User> users = findOrCreateUsers();
         Map<String, Charity> charities = findOrCreateCharities();
 
+        // Each charity gets the same few donations from different seed users, spread over the last 30 days
         List<Transaction> transactions = new ArrayList<>();
-        Donor donor = (charityName, daysAgo, amount) -> {
-            Instant createdAt = now
-                    .minus(Duration.ofDays(daysAgo))
-                    .minusSeconds(random.nextInt(SECONDS_PER_DAY));
-            Transaction transaction = new Transaction(
-                    users.get(random.nextInt(users.size())), charities.get(charityName), amount);
-            transaction.setCreatedAt(createdAt);
-            transactions.add(transaction);
-        };
-
-        steadyGiant(GIANT_1, donor, random);
-        steadyGiant(GIANT_2, donor, random);
-        riser(donor, random);
-        faller(donor, random);
-        quiet(QUIET_1, donor, random);
-        quiet(QUIET_2, donor, random);
-        dormant(donor, random);
-        newcomer(donor, random);
+        for (int c = 0; c < SEED_CHARITY_NAMES.size(); c++) {
+            for (int i = 0; i < DONATIONS_PER_CHARITY; i++) {
+                Transaction transaction = new Transaction(
+                        users.get((c + i) % users.size()), charities.get(SEED_CHARITY_NAMES.get(c)), 20 + 10 * i);
+                transaction.setCreatedAt(now.minus(Duration.ofDays(i * 6 + c % 6))); // 0 to 29 days ago
+                transactions.add(transaction);
+            }
+        }
 
         transactionRepository.saveAll(transactions);
         charityRepository.flush();
@@ -229,77 +216,5 @@ public class DevDataSeeder implements ApplicationRunner {
                 (Object) ids);
         charities.forEach(charity -> charity.setPoints(totals.getOrDefault(charity.getId(), 0)));
         charityRepository.flush();
-    }
-
-    /** Most days, several large donations. */
-    private void steadyGiant(String name, Donor donor, Random random) {
-        for (int day = 0; day < DAYS_OF_HISTORY; day++) {
-            if (random.nextInt(100) < 85) {
-                donateMany(name, day, between(random, 4, 8), 50, 200, donor, random);
-            }
-        }
-    }
-
-    /**
-     * Modest activity every day of the previous week (so it has points last week, which the
-     * Rising view requires), then points roughly triple in the last 7 days.
-     */
-    private void riser(Donor donor, Random random) {
-        for (int day = 7; day < 14; day++) {
-            donateMany(RISER, day, between(random, 2, 4), 50, 100, donor, random);
-        }
-        for (int day = 0; day < 7; day++) {
-            donateMany(RISER, day, between(random, 6, 10), 50, 150, donor, random);
-        }
-    }
-
-    /** Busy the previous week, then points drop by about two thirds in the last 7 days. */
-    private void faller(Donor donor, Random random) {
-        for (int day = 7; day < 14; day++) {
-            donateMany(FALLER, day, between(random, 6, 10), 50, 150, donor, random);
-        }
-        for (int day = 0; day < 7; day++) {
-            donateMany(FALLER, day, between(random, 2, 4), 50, 150, donor, random);
-        }
-    }
-
-    /** A few small donations spread across the whole history. */
-    private void quiet(String name, Donor donor, Random random) {
-        int count = between(random, 8, 12);
-        for (int i = 0; i < count; i++) {
-            donor.donate(name, random.nextInt(DAYS_OF_HISTORY), between(random, 5, 25));
-        }
-    }
-
-    /** Donations only older than 14 days. */
-    private void dormant(Donor donor, Random random) {
-        for (int day = 15; day < DAYS_OF_HISTORY; day++) {
-            if (random.nextInt(100) < 60) {
-                donateMany(DORMANT, day, between(random, 1, 4), 20, 100, donor, random);
-            }
-        }
-    }
-
-    /** Donations only in the last 3 days. */
-    private void newcomer(Donor donor, Random random) {
-        for (int day = 0; day < 3; day++) {
-            donateMany(NEWCOMER, day, between(random, 3, 6), 20, 120, donor, random);
-        }
-    }
-
-    private void donateMany(String name, int daysAgo, int count, int minAmount, int maxAmount,
-                            Donor donor, Random random) {
-        for (int i = 0; i < count; i++) {
-            donor.donate(name, daysAgo, between(random, minAmount, maxAmount));
-        }
-    }
-
-    private static int between(Random random, int min, int max) {
-        return min + random.nextInt(max - min + 1);
-    }
-
-    @FunctionalInterface
-    private interface Donor {
-        void donate(String charityName, int daysAgo, int amount);
     }
 }

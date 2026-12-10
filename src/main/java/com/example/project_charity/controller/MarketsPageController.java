@@ -15,8 +15,6 @@ import com.example.project_charity.model.CharityCategory;
 import com.example.project_charity.model.OperatingArea;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.CategoryPreferenceService;
-import com.example.project_charity.service.MarketService;
-import com.example.project_charity.service.MarketView;
 import com.example.project_charity.service.OperatingAreaCatalog;
 import com.example.project_charity.service.UserPreferences;
 import jakarta.servlet.http.HttpServletResponse;
@@ -27,7 +25,6 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,19 +34,17 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The Markets pages: home (the indices), one page per index, Explore (search every charity), "How we measure
- * this" (the methodology) and community activity (donations in this app).
+ * The Markets pages: home (the indices), one page per index, Explore (search every charity) and "How we measure
+ * this" (the methodology).
  */
 @Controller
 public class MarketsPageController {
 
-    static final int PAGE_LIMIT = 10;
     static final int INDEX_LIMIT = 50;
 
     /** Indices whose order is the daily rotation, so their page says the list is shuffled daily. */
     private static final Set<Kind> ROTATING = Set.of(Kind.HIDDEN_GEMS, Kind.LOCAL_HEROES, Kind.WELL_RUN);
 
-    private final MarketService marketService;
     private final MarketIndexService marketIndexService;
     private final MarketIndexCatalog catalog;
     private final UserRepository userRepository;
@@ -59,11 +54,10 @@ public class MarketsPageController {
     /** The Explore page's area dropdown: option group label to areas. */
     private final Map<String, List<OperatingArea>> areaGroups;
 
-    public MarketsPageController(MarketService marketService, MarketIndexService marketIndexService,
-                                 MarketIndexCatalog catalog, UserRepository userRepository,
-                                 CategoryPreferenceService preferences, MarketDataService marketDataService,
-                                 MarketMethodology methodology, OperatingAreaCatalog areas) {
-        this.marketService = marketService;
+    public MarketsPageController(MarketIndexService marketIndexService, MarketIndexCatalog catalog,
+                                 UserRepository userRepository, CategoryPreferenceService preferences,
+                                 MarketDataService marketDataService, MarketMethodology methodology,
+                                 OperatingAreaCatalog areas) {
         this.marketIndexService = marketIndexService;
         this.catalog = catalog;
         this.userRepository = userRepository;
@@ -87,18 +81,6 @@ public class MarketsPageController {
                         .toList())
                 .orElse(List.of()));
         return "markets/index";
-    }
-
-    // An unknown ?view= (e.g. edited in the address bar) shows Popular rather than an error page.
-    @GetMapping("/markets/community")
-    public String community(@RequestParam(required = false) String view, Model model) {
-        MarketView marketView = MarketView.parse(view).orElse(MarketView.POPULAR);
-        model.addAttribute("view", marketView.param());
-        model.addAttribute("charities", switch (marketView) {
-            case POPULAR -> marketService.getPopular(PAGE_LIMIT);
-            case RISING -> marketService.getRising(PAGE_LIMIT);
-        });
-        return "markets/community";
     }
 
     @GetMapping("/markets/indices/{id}")

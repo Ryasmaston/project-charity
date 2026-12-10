@@ -67,9 +67,4 @@ public class MarketIndexService {
                     charities);
         });
     }
-
-    /** The charity's trust checklist: the checks in use, each passed or not (never just a score). */
-    public List<TrustCheckResult> trustChecks(CharityMarketSummary summary) {
-        return summary.trustChecks();
-    }
 }

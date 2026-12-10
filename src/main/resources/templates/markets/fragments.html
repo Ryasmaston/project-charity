@@ -24,18 +24,8 @@
         <li th:replace="~{markets/fragments :: charityRow(${row})}"></li>
 -->
 <li th:fragment="charityRow(row)" class="space-y-3 p-6">
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <a th:href="${row.profileUrl}" th:text="${row.name}"
-           class="font-medium text-emerald-700 hover:underline">Charity name</a>
-        <span th:if="${row.onOurApp}"
-              class="rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-medium text-white">On our app</span>
-    </div>
-
-    <dl class="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-        <div><dt class="inline text-stone-500">Size</dt> <dd class="inline tabular-nums" th:text="${row.sizeBand}">£10k–£25k</dd></div>
-        <div><dt class="inline text-stone-500">Income</dt> <dd class="inline tabular-nums" th:text="${row.latestIncome}">£0</dd></div>
-        <div><dt class="inline text-stone-500">Change</dt> <dd class="inline tabular-nums" th:text="${row.incomeChange}">–</dd></div>
-    </dl>
+    <a th:href="${row.profileUrl}" th:text="${row.name}"
+       class="font-medium text-emerald-700 hover:underline">Charity name</a>
 
     <ul th:if="${!#lists.isEmpty(row.categories)}" class="flex flex-wrap items-center gap-2 text-sm">
         <li th:each="category : ${row.categories}" th:text="${category}"

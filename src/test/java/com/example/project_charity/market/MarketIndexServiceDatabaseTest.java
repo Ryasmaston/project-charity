@@ -645,17 +645,4 @@ class MarketIndexServiceDatabaseTest {
     void unknownIndexIsEmpty() {
         assertThat(service().getIndex("penny-stocks", 50, Optional.empty())).isEmpty();
     }
-
-    @Test
-    void trustChecksForASummaryAreItsChecklist() {
-        Seed noGiftAid = charity();
-        noGiftAid.giftAid = false;
-        noGiftAid.insert();
-        CharityMarketSummary summary = service().getIndex("well-run", 50, Optional.empty()).orElseThrow()
-                .charities().getFirst();
-
-        assertThat(service().trustChecks(summary))
-                .contains(new TrustCheckResult(TrustCheck.GIFT_AID, false),
-                        new TrustCheckResult(TrustCheck.FILES_ON_TIME, true));
-    }
 }

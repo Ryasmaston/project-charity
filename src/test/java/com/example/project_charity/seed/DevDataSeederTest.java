@@ -111,103 +111,18 @@ class DevDataSeederTest {
         assertThat(fromOthers).isZero();
     }
 
-    // --- patterns for the market views ---
+    // --- dates ---
 
     @Test
-    void allTransactionsAreWithinLast60Days() {
+    void allTransactionsAreWithinLast30Days() {
         seeder.seed(NOW);
 
         for (String name : SEED_CHARITY_NAMES) {
             assertThat(donations(name)).as(name).allSatisfy(d -> {
                 assertThat(d.createdAt()).isBeforeOrEqualTo(NOW);
-                assertThat(d.createdAt()).isAfter(daysAgo(60));
+                assertThat(d.createdAt()).isAfter(daysAgo(30));
             });
         }
-    }
-
-    @Test
-    void steadyGiantsHaveManyDonationsOnMostDays() {
-        seeder.seed(NOW);
-
-        for (String giant : List.of(GIANT_1, GIANT_2)) {
-            List<Donation> donations = donations(giant);
-            long activeDays = donations.stream()
-                    .map(d -> Duration.between(d.createdAt(), NOW).toDays()).distinct().count();
-            assertThat(activeDays).as(giant).isGreaterThanOrEqualTo(45);
-            assertThat(donations.size()).as(giant).isGreaterThan(200);
-        }
-    }
-
-    @Test
-    void riserHasPointsInPrevious7DaysAndAtLeast3DonationsInLast7Days() {
-        seeder.seed(NOW);
-
-        assertThat(pointsBetween(RISER, 14, 7)).isPositive();
-        assertThat(countBetween(RISER, 7, 0)).isGreaterThanOrEqualTo(3);
-    }
-
-    @Test
-    void riserHasDonationsOnEveryDayOfThePreviousWeek() {
-        seeder.seed(NOW);
-
-        for (int day = 7; day < 14; day++) {
-            assertThat(countBetween(RISER, day + 1, day)).as("day " + day).isGreaterThanOrEqualTo(1);
-        }
-    }
-
-    @Test
-    void riserHasMoreDonationsInLast7DaysThanPrevious7() {
-        seeder.seed(NOW);
-
-        assertThat(countBetween(RISER, 7, 0)).isGreaterThan(countBetween(RISER, 14, 7));
-    }
-
-    @Test
-    void riserHasHighestGrowthOfAllSeedCharities() {
-        seeder.seed(NOW);
-
-        double riserGrowth = growth(RISER);
-        for (String name : SEED_CHARITY_NAMES) {
-            if (name.equals(RISER) || pointsBetween(name, 14, 7) == 0) {
-                continue;
-            }
-            assertThat(growth(name)).as(name).isLessThan(riserGrowth);
-        }
-    }
-
-    @Test
-    void fallerHasFewerDonationsInLast7DaysThanPrevious7() {
-        seeder.seed(NOW);
-
-        assertThat(countBetween(FALLER, 7, 0)).isLessThan(countBetween(FALLER, 14, 7));
-        assertThat(pointsBetween(FALLER, 7, 0)).isLessThan(pointsBetween(FALLER, 14, 7));
-    }
-
-    @Test
-    void quietCharitiesHaveAFewSmallDonations() {
-        seeder.seed(NOW);
-
-        for (String quiet : List.of(QUIET_1, QUIET_2)) {
-            List<Donation> donations = donations(quiet);
-            assertThat(donations.size()).as(quiet).isBetween(3, 15);
-            assertThat(donations).allSatisfy(d -> assertThat(d.amount()).isLessThanOrEqualTo(25));
-        }
-    }
-
-    @Test
-    void dormantHasNoDonationsInLast14Days() {
-        seeder.seed(NOW);
-
-        assertThat(donations(DORMANT)).isNotEmpty()
-                .allSatisfy(d -> assertThat(d.createdAt()).isBefore(daysAgo(14)));
-    }
-
-    @Test
-    void newcomerOnlyHasDonationsInLast3Days() {
-        seeder.seed(NOW);
-
-        assertThat(donations(NEWCOMER)).isNotEmpty()
-                .allSatisfy(d -> assertThat(d.createdAt()).isAfter(daysAgo(3)));
     }
 
     // --- re-running ---
@@ -470,26 +385,6 @@ class DevDataSeederTest {
                 "JOIN charities c ON c.id = t.charity_id WHERE c.name = ?",
                 (rs, i) -> new Donation(rs.getInt(1), rs.getTimestamp(2).toInstant()),
                 charityName);
-    }
-
-    private List<Donation> between(String charityName, int fromDaysAgo, int toDaysAgo) {
-        Instant from = daysAgo(fromDaysAgo);
-        Instant to = daysAgo(toDaysAgo);
-        return donations(charityName).stream()
-                .filter(d -> d.createdAt().isAfter(from) && !d.createdAt().isAfter(to))
-                .toList();
-    }
-
-    private int countBetween(String charityName, int fromDaysAgo, int toDaysAgo) {
-        return between(charityName, fromDaysAgo, toDaysAgo).size();
-    }
-
-    private int pointsBetween(String charityName, int fromDaysAgo, int toDaysAgo) {
-        return between(charityName, fromDaysAgo, toDaysAgo).stream().mapToInt(Donation::amount).sum();
-    }
-
-    private double growth(String charityName) {
-        return (double) pointsBetween(charityName, 7, 0) / pointsBetween(charityName, 14, 7);
     }
 
     private Instant daysAgo(int days) {
