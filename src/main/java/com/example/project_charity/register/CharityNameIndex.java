@@ -7,10 +7,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.PriorityQueue;
 import java.util.Set;
+import java.util.random.RandomGenerator;
 
 /**
  * In-memory fuzzy name search over the register extract, weighted towards bigger charities.
@@ -62,6 +64,28 @@ public class CharityNameIndex {
 
     public int size() {
         return entries.size();
+    }
+
+    /** How many random picks to try per number wanted before giving up (most entries qualify). */
+    static final int RANDOM_TRIES_PER_PICK = 20;
+
+    /**
+     * Up to {@code count} different registered numbers picked at random, leaving out charities with no
+     * reported income (mostly dormant or very small). Empty until the index is loaded.
+     */
+    public List<Long> randomRegisteredNumbers(int count, RandomGenerator random) {
+        List<Entry> snapshot = entries;
+        if (snapshot.isEmpty() || count <= 0) {
+            return List.of();
+        }
+        Set<Long> picked = new LinkedHashSet<>();
+        for (int tries = 0; picked.size() < count && tries < count * RANDOM_TRIES_PER_PICK; tries++) {
+            Entry e = snapshot.get(random.nextInt(snapshot.size()));
+            if (e.incomeBoost() > 0) {
+                picked.add(e.registeredNumber());
+            }
+        }
+        return List.copyOf(picked);
     }
 
     /** The best matches, best first, as main registered charities. */

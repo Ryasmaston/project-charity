@@ -20,6 +20,7 @@ import com.example.project_charity.service.CharityProfile.PayBand;
 import com.example.project_charity.service.CharityProfile.People;
 import com.example.project_charity.service.CharityProfile.Report;
 import com.example.project_charity.service.CharityProfile.Share;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -33,8 +34,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.TreeMap;
 import java.util.function.Supplier;
+import java.util.random.RandomGenerator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -56,6 +59,9 @@ public class CharityProfileService {
      */
     static final int MAX_FUZZY_CANDIDATES = 30;
 
+    /** Random picks to check for the random charity button: each costs up to two (cached) API calls. */
+    static final int MAX_RANDOM_CANDIDATES = 5;
+
     private static final DateTimeFormatter LONG_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.UK);
     private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("MMM yyyy", Locale.UK);
     private static final Pattern PAY_BAND = Pattern.compile("band_(\\d+)_(\\d+)");
@@ -64,12 +70,21 @@ public class CharityProfileService {
     private final CharityCommissionClient client;
     private final ClassicCharityPolicy policy;
     private final CharityNameIndex nameIndex;
+    private final RandomGenerator random;
 
+    @Autowired
     public CharityProfileService(CharityCommissionClient client, ClassicCharityPolicy policy,
                                  CharityNameIndex nameIndex) {
+        this(client, policy, nameIndex, RandomGenerator.getDefault());
+    }
+
+    // Tests pass a seeded generator
+    CharityProfileService(CharityCommissionClient client, ClassicCharityPolicy policy,
+                          CharityNameIndex nameIndex, RandomGenerator random) {
         this.client = client;
         this.policy = policy;
         this.nameIndex = nameIndex;
+        this.random = random;
     }
 
     /**
@@ -101,6 +116,18 @@ public class CharityProfileService {
                 .limit(MAX_SEARCH_RESULTS)
                 .filter(r -> classicDetails(r.registeredNumber()).isPresent())
                 .toList();
+    }
+
+    /**
+     * A random classic charity's registered number, for the "random charity" button. Picks from the register
+     * index (charities with some income) and checks up to MAX_RANDOM_CANDIDATES of them, since some won't be
+     * classic. Empty if the index isn't loaded yet or none of the picks qualify.
+     */
+    public OptionalLong randomClassicCharity() {
+        return nameIndex.randomRegisteredNumbers(MAX_RANDOM_CANDIDATES, random).stream()
+                .filter(n -> classicDetails(n).isPresent())
+                .mapToLong(Long::longValue)
+                .findFirst();
     }
 
     /**

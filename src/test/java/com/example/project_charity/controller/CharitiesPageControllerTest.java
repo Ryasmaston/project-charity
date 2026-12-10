@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -218,5 +219,51 @@ public class CharitiesPageControllerTest {
         mockMvc.perform(get("/charities"))
                 .andExpect(model().attributeDoesNotExist("searchResults"));
         verify(charityProfileService, never()).searchClassic(anyString());
+    }
+
+    // --- Random charity button ---
+
+    @Test
+    public void testCharitiesPageHasRandomCharityButton() throws Exception {
+        mockMvc.perform(get("/charities"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/charities/random\"")))
+                .andExpect(content().string(containsString("Show me a random charity")));
+    }
+
+    @Test
+    public void testRandomCharityRedirectsToItsPage() throws Exception {
+        when(charityProfileService.randomClassicCharity()).thenReturn(OptionalLong.of(202918));
+
+        mockMvc.perform(get("/charities/random"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/charities/202918"));
+    }
+
+    @Test
+    public void testRandomCharityGoesBackToCharitiesWithAMessageWhenNoneFound() throws Exception {
+        when(charityProfileService.randomClassicCharity()).thenReturn(OptionalLong.empty());
+
+        mockMvc.perform(get("/charities/random"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/charities"))
+                .andExpect(flash().attribute("message", CharitiesPageController.NO_RANDOM_CHARITY));
+    }
+
+    @Test
+    public void testRandomCharityMessageIsShownOnCharitiesPage() throws Exception {
+        mockMvc.perform(get("/charities").flashAttr("message", CharitiesPageController.NO_RANDOM_CHARITY))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("We couldn&#39;t pick a random charity just now.")));
+    }
+
+    @Test
+    public void testRandomCharityShowsUnavailablePageWhenCommissionIsDown() throws Exception {
+        when(charityProfileService.randomClassicCharity())
+                .thenThrow(new CharityCommissionUnavailableException("down", null));
+
+        mockMvc.perform(get("/charities/random"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(view().name("charities/unavailable"));
     }
 }

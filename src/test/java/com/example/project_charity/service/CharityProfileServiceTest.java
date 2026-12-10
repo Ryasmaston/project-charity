@@ -32,11 +32,13 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SplittableRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -353,5 +355,66 @@ class CharityProfileServiceTest {
 
         assertThat(results).hasSize(CharityProfileService.MAX_SEARCH_RESULTS);
         assertThat(results).extracting(CharitySearchResult::registeredNumber).allMatch(n -> n > 5);
+    }
+
+    // --- Random charity ---
+
+    private CharityProfileService randomService(long seed, RegisterCharity... charities) {
+        nameIndex.load(List.of(charities));
+        return new CharityProfileService(client, new ClassicCharityPolicy(), nameIndex, new SplittableRandom(seed));
+    }
+
+    @Test
+    void randomCharityIsAClassicCharityFromTheIndex() {
+        CharityProfileService random = randomService(1,
+                new RegisterCharity(11, "LEEDS FOOD AID", 50_000L),
+                new RegisterCharity(12, "ST MARY'S PARISH CHURCH", 50_000L));
+        when(client.getCharityDetails(11)).thenReturn(Optional.of(details(11, "Leeds Food Aid", "105")));
+        when(client.getCharityDetails(12)).thenReturn(Optional.of(details(12, "St Mary's Parish Church", "108")));
+
+        // Whichever is picked first, the church is skipped (mainly religious)
+        assertThat(random.randomClassicCharity()).hasValue(11);
+    }
+
+    @Test
+    void noRandomCharityWhenNoneOfThePicksAreClassic() {
+        CharityProfileService random = randomService(1,
+                new RegisterCharity(12, "ST MARY'S PARISH CHURCH", 50_000L),
+                new RegisterCharity(13, "GONE AWAY", 50_000L));
+        when(client.getCharityDetails(12)).thenReturn(Optional.of(details(12, "St Mary's Parish Church", "108")));
+        when(client.getCharityDetails(13)).thenReturn(Optional.empty());
+
+        assertThat(random.randomClassicCharity()).isEmpty();
+    }
+
+    @Test
+    void noRandomCharityBeforeTheIndexIsLoaded() {
+        assertThat(randomService(1).randomClassicCharity()).isEmpty();
+        verify(client, never()).getCharityDetails(anyLong());
+    }
+
+    @Test
+    void randomCharityChecksAtMostFivePicks() {
+        RegisterCharity[] churches = new RegisterCharity[20];
+        for (int i = 0; i < churches.length; i++) {
+            churches[i] = new RegisterCharity(100 + i, "PARISH CHURCH " + i, 50_000L);
+            when(client.getCharityDetails(100 + i))
+                    .thenReturn(Optional.of(details(100 + i, "Parish Church " + i, "108")));
+        }
+
+        assertThat(randomService(3, churches).randomClassicCharity()).isEmpty();
+        verify(client, times(CharityProfileService.MAX_RANDOM_CANDIDATES)).getCharityDetails(anyLong());
+    }
+
+    @Test
+    void randomCharityStopsCheckingOnceOneIsFound() {
+        RegisterCharity[] charities = new RegisterCharity[20];
+        for (int i = 0; i < charities.length; i++) {
+            charities[i] = new RegisterCharity(200 + i, "FOOD BANK " + i, 50_000L);
+            when(client.getCharityDetails(200 + i)).thenReturn(Optional.of(details(200 + i, "Food Bank " + i, "105")));
+        }
+
+        assertThat(randomService(4, charities).randomClassicCharity()).isPresent();
+        verify(client, times(1)).getCharityDetails(anyLong());
     }
 }
