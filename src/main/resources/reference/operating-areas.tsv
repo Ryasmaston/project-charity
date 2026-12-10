@@ -1,0 +1,457 @@
+# Areas a charity can operate in, from the Charity Commission's area-of-operation register extract (2026-12-10).
+# Tab-separated (some country names contain commas). kind: REGION, LOCAL_AUTHORITY or COUNTRY;
+# group: England or Wales for local authorities, the continent for countries, blank for regions.
+name	kind	group
+Throughout England	REGION	
+Throughout England And Wales	REGION	
+Throughout London	REGION	
+Throughout Wales	REGION	
+Barking And Dagenham	LOCAL_AUTHORITY	England
+Barnet	LOCAL_AUTHORITY	England
+Barnsley	LOCAL_AUTHORITY	England
+Bath And North East Somerset	LOCAL_AUTHORITY	England
+Bedford	LOCAL_AUTHORITY	England
+Bexley	LOCAL_AUTHORITY	England
+Birmingham City	LOCAL_AUTHORITY	England
+Blackburn With Darwen	LOCAL_AUTHORITY	England
+Blackpool	LOCAL_AUTHORITY	England
+Blaenau Gwent	LOCAL_AUTHORITY	Wales
+Bolton	LOCAL_AUTHORITY	England
+Bournemouth	LOCAL_AUTHORITY	England
+Bracknell Forest	LOCAL_AUTHORITY	England
+Bradford City	LOCAL_AUTHORITY	England
+Brent	LOCAL_AUTHORITY	England
+Bridgend	LOCAL_AUTHORITY	Wales
+Brighton And Hove	LOCAL_AUTHORITY	England
+Bristol City	LOCAL_AUTHORITY	England
+Bromley	LOCAL_AUTHORITY	England
+Buckinghamshire	LOCAL_AUTHORITY	England
+Bury	LOCAL_AUTHORITY	England
+Caerphilly	LOCAL_AUTHORITY	Wales
+Calderdale	LOCAL_AUTHORITY	England
+Cambridgeshire	LOCAL_AUTHORITY	England
+Camden	LOCAL_AUTHORITY	England
+Cardiff	LOCAL_AUTHORITY	Wales
+Carmarthenshire	LOCAL_AUTHORITY	Wales
+Central Bedfordshire	LOCAL_AUTHORITY	England
+Ceredigion	LOCAL_AUTHORITY	Wales
+Cheshire East	LOCAL_AUTHORITY	England
+Cheshire West & Chester	LOCAL_AUTHORITY	England
+City Of London	LOCAL_AUTHORITY	England
+City Of Swansea	LOCAL_AUTHORITY	Wales
+City Of Wakefield	LOCAL_AUTHORITY	England
+City Of Westminster	LOCAL_AUTHORITY	England
+City Of York	LOCAL_AUTHORITY	England
+Conwy	LOCAL_AUTHORITY	Wales
+Cornwall	LOCAL_AUTHORITY	England
+Coventry City	LOCAL_AUTHORITY	England
+Croydon	LOCAL_AUTHORITY	England
+Cumbria	LOCAL_AUTHORITY	England
+Darlington	LOCAL_AUTHORITY	England
+Denbighshire	LOCAL_AUTHORITY	Wales
+Derby City	LOCAL_AUTHORITY	England
+Derbyshire	LOCAL_AUTHORITY	England
+Devon	LOCAL_AUTHORITY	England
+Doncaster	LOCAL_AUTHORITY	England
+Dorset	LOCAL_AUTHORITY	England
+Dudley	LOCAL_AUTHORITY	England
+Durham	LOCAL_AUTHORITY	England
+Ealing	LOCAL_AUTHORITY	England
+East Riding Of Yorkshire	LOCAL_AUTHORITY	England
+East Sussex	LOCAL_AUTHORITY	England
+Enfield	LOCAL_AUTHORITY	England
+Essex	LOCAL_AUTHORITY	England
+Flintshire	LOCAL_AUTHORITY	Wales
+Gateshead	LOCAL_AUTHORITY	England
+Gloucestershire	LOCAL_AUTHORITY	England
+Greenwich	LOCAL_AUTHORITY	England
+Gwynedd	LOCAL_AUTHORITY	Wales
+Hackney	LOCAL_AUTHORITY	England
+Halton	LOCAL_AUTHORITY	England
+Hammersmith And Fulham	LOCAL_AUTHORITY	England
+Hampshire	LOCAL_AUTHORITY	England
+Haringey	LOCAL_AUTHORITY	England
+Harrow	LOCAL_AUTHORITY	England
+Hartlepool	LOCAL_AUTHORITY	England
+Havering	LOCAL_AUTHORITY	England
+Herefordshire	LOCAL_AUTHORITY	England
+Hertfordshire	LOCAL_AUTHORITY	England
+Hillingdon	LOCAL_AUTHORITY	England
+Hounslow	LOCAL_AUTHORITY	England
+Isle Of Anglesey	LOCAL_AUTHORITY	Wales
+Isle Of Wight	LOCAL_AUTHORITY	England
+Isles Of Scilly	LOCAL_AUTHORITY	England
+Islington	LOCAL_AUTHORITY	England
+Kensington And Chelsea	LOCAL_AUTHORITY	England
+Kent	LOCAL_AUTHORITY	England
+Kingston Upon Hull City	LOCAL_AUTHORITY	England
+Kingston Upon Thames	LOCAL_AUTHORITY	England
+Kirklees	LOCAL_AUTHORITY	England
+Knowsley	LOCAL_AUTHORITY	England
+Lambeth	LOCAL_AUTHORITY	England
+Lancashire	LOCAL_AUTHORITY	England
+Leeds City	LOCAL_AUTHORITY	England
+Leicester City	LOCAL_AUTHORITY	England
+Leicestershire	LOCAL_AUTHORITY	England
+Lewisham	LOCAL_AUTHORITY	England
+Lincolnshire	LOCAL_AUTHORITY	England
+Liverpool City	LOCAL_AUTHORITY	England
+Luton	LOCAL_AUTHORITY	England
+Manchester City	LOCAL_AUTHORITY	England
+Medway	LOCAL_AUTHORITY	England
+Merthyr Tydfil	LOCAL_AUTHORITY	Wales
+Merton	LOCAL_AUTHORITY	England
+Middlesbrough	LOCAL_AUTHORITY	England
+Milton Keynes	LOCAL_AUTHORITY	England
+Monmouthshire	LOCAL_AUTHORITY	Wales
+Neath Port Talbot	LOCAL_AUTHORITY	Wales
+Newcastle Upon Tyne City	LOCAL_AUTHORITY	England
+Newham	LOCAL_AUTHORITY	England
+Newport City	LOCAL_AUTHORITY	Wales
+Norfolk	LOCAL_AUTHORITY	England
+North East Lincolnshire	LOCAL_AUTHORITY	England
+North Lincolnshire	LOCAL_AUTHORITY	England
+North Somerset	LOCAL_AUTHORITY	England
+North Tyneside	LOCAL_AUTHORITY	England
+North Yorkshire	LOCAL_AUTHORITY	England
+Northamptonshire	LOCAL_AUTHORITY	England
+Northumberland	LOCAL_AUTHORITY	England
+Nottingham City	LOCAL_AUTHORITY	England
+Nottinghamshire	LOCAL_AUTHORITY	England
+Oldham	LOCAL_AUTHORITY	England
+Oxfordshire	LOCAL_AUTHORITY	England
+Pembrokeshire	LOCAL_AUTHORITY	Wales
+Peterborough City	LOCAL_AUTHORITY	England
+Plymouth City	LOCAL_AUTHORITY	England
+Poole	LOCAL_AUTHORITY	England
+Portsmouth City	LOCAL_AUTHORITY	England
+Powys	LOCAL_AUTHORITY	Wales
+Reading	LOCAL_AUTHORITY	England
+Redbridge	LOCAL_AUTHORITY	England
+Redcar And Cleveland	LOCAL_AUTHORITY	England
+Rhondda Cynon Taff	LOCAL_AUTHORITY	Wales
+Richmond Upon Thames	LOCAL_AUTHORITY	England
+Rochdale	LOCAL_AUTHORITY	England
+Rotherham	LOCAL_AUTHORITY	England
+Rutland	LOCAL_AUTHORITY	England
+Salford City	LOCAL_AUTHORITY	England
+Sandwell	LOCAL_AUTHORITY	England
+Sefton	LOCAL_AUTHORITY	England
+Sheffield City	LOCAL_AUTHORITY	England
+Shropshire	LOCAL_AUTHORITY	England
+Slough	LOCAL_AUTHORITY	England
+Solihull	LOCAL_AUTHORITY	England
+Somerset	LOCAL_AUTHORITY	England
+South Gloucestershire	LOCAL_AUTHORITY	England
+South Tyneside	LOCAL_AUTHORITY	England
+Southampton City	LOCAL_AUTHORITY	England
+Southend-on-sea	LOCAL_AUTHORITY	England
+Southwark	LOCAL_AUTHORITY	England
+St Helens	LOCAL_AUTHORITY	England
+Staffordshire	LOCAL_AUTHORITY	England
+Stockport	LOCAL_AUTHORITY	England
+Stockton-on-tees	LOCAL_AUTHORITY	England
+Stoke-on-trent City	LOCAL_AUTHORITY	England
+Suffolk	LOCAL_AUTHORITY	England
+Sunderland	LOCAL_AUTHORITY	England
+Surrey	LOCAL_AUTHORITY	England
+Sutton	LOCAL_AUTHORITY	England
+Swindon	LOCAL_AUTHORITY	England
+Tameside	LOCAL_AUTHORITY	England
+Telford & Wrekin	LOCAL_AUTHORITY	England
+Thurrock	LOCAL_AUTHORITY	England
+Torbay	LOCAL_AUTHORITY	England
+Torfaen	LOCAL_AUTHORITY	Wales
+Tower Hamlets	LOCAL_AUTHORITY	England
+Trafford	LOCAL_AUTHORITY	England
+Vale Of Glamorgan	LOCAL_AUTHORITY	Wales
+Walsall	LOCAL_AUTHORITY	England
+Waltham Forest	LOCAL_AUTHORITY	England
+Wandsworth	LOCAL_AUTHORITY	England
+Warrington	LOCAL_AUTHORITY	England
+Warwickshire	LOCAL_AUTHORITY	England
+West Berkshire	LOCAL_AUTHORITY	England
+West Sussex	LOCAL_AUTHORITY	England
+Wigan	LOCAL_AUTHORITY	England
+Wiltshire	LOCAL_AUTHORITY	England
+Windsor And Maidenhead	LOCAL_AUTHORITY	England
+Wirral	LOCAL_AUTHORITY	England
+Wokingham	LOCAL_AUTHORITY	England
+Wolverhampton	LOCAL_AUTHORITY	England
+Worcestershire	LOCAL_AUTHORITY	England
+Wrexham	LOCAL_AUTHORITY	Wales
+Abu Dhabi	COUNTRY	Europe
+Afghanistan	COUNTRY	Asia
+Ajman	COUNTRY	Asia
+Akrotiri	COUNTRY	Europe
+Aland Islands	COUNTRY	Europe
+Albania	COUNTRY	Europe
+Algeria	COUNTRY	Africa
+American Samoa	COUNTRY	Oceania
+Andorra	COUNTRY	Europe
+Angola	COUNTRY	Africa
+Anguilla	COUNTRY	North America
+Antarctica	COUNTRY	Antarctica
+Antigua And Barbuda	COUNTRY	North America
+Argentina	COUNTRY	South America
+Armenia	COUNTRY	Asia
+Aruba	COUNTRY	North America
+Ascension	COUNTRY	Africa
+Australia	COUNTRY	Oceania
+Austria	COUNTRY	Europe
+Azerbaijan	COUNTRY	Europe
+Bahrain	COUNTRY	Asia
+Baker Island	COUNTRY	Oceania
+Bangladesh	COUNTRY	Asia
+Barbados	COUNTRY	North America
+Belarus	COUNTRY	Europe
+Belgium	COUNTRY	Europe
+Belize	COUNTRY	North America
+Benin	COUNTRY	Africa
+Bermuda	COUNTRY	North America
+Bhutan	COUNTRY	Asia
+Bolivia	COUNTRY	South America
+Bonaire	COUNTRY	North America
+Bosnia And Herzegovina	COUNTRY	Europe
+Botswana	COUNTRY	Africa
+Bouvet Island	COUNTRY	Antarctica
+Brazil	COUNTRY	South America
+British Antarctic Territory	COUNTRY	Antarctica
+British Indian Ocean Territory	COUNTRY	Asia
+British Virgin Islands	COUNTRY	North America
+Brunei	COUNTRY	Asia
+Bulgaria	COUNTRY	Europe
+Burkina Faso	COUNTRY	Africa
+Burma	COUNTRY	Asia
+Burundi	COUNTRY	Africa
+Cambodia	COUNTRY	Asia
+Cameroon	COUNTRY	Africa
+Canada	COUNTRY	North America
+Cape Verde	COUNTRY	Europe
+Cayman Islands	COUNTRY	North America
+Central African Republic	COUNTRY	Africa
+Ceuta	COUNTRY	Europe
+Chad	COUNTRY	Africa
+Chile	COUNTRY	South America
+China	COUNTRY	Asia
+Christmas Island	COUNTRY	Asia
+Cocos (KEELING) ISLANDS	COUNTRY	Asia
+Colombia	COUNTRY	South America
+Comoros	COUNTRY	Africa
+Congo	COUNTRY	Africa
+Congo (Democratic Republic)	COUNTRY	Africa
+Cook Islands	COUNTRY	Oceania
+Costa Rica	COUNTRY	North America
+Croatia	COUNTRY	Europe
+Cuba	COUNTRY	North America
+Cyprus	COUNTRY	Europe
+Czech Republic	COUNTRY	Europe
+Denmark	COUNTRY	Europe
+Dhekelia	COUNTRY	Europe
+Djibouti	COUNTRY	Africa
+Dominica	COUNTRY	North America
+Dominican Republic	COUNTRY	North America
+Dubai	COUNTRY	Asia
+East Timor	COUNTRY	Asia
+Easter Island	COUNTRY	Oceania
+Ecuador	COUNTRY	South America
+Egypt	COUNTRY	Africa
+El Salvador	COUNTRY	North America
+Equatorial Guinea	COUNTRY	Africa
+Eritrea	COUNTRY	Africa
+Estonia	COUNTRY	Europe
+Eswatini	COUNTRY	Africa
+Ethiopia	COUNTRY	Africa
+Falkland Islands	COUNTRY	South America
+Faroe Islands	COUNTRY	Europe
+Fiji	COUNTRY	Oceania
+Finland	COUNTRY	Europe
+France	COUNTRY	Europe
+French Guiana	COUNTRY	South America
+French Polynesia	COUNTRY	Oceania
+French Southern Territories	COUNTRY	Antarctica
+Fujairah	COUNTRY	Asia
+Gabon	COUNTRY	Africa
+Georgia	COUNTRY	Europe
+Germany	COUNTRY	Europe
+Ghana	COUNTRY	Africa
+Gibraltar	COUNTRY	Europe
+Greece	COUNTRY	Europe
+Greenland	COUNTRY	North America
+Grenada	COUNTRY	North America
+Guadeloupe	COUNTRY	North America
+Guam	COUNTRY	Oceania
+Guatemala	COUNTRY	North America
+Guernsey	COUNTRY	Europe
+Guinea	COUNTRY	Africa
+Guinea-bissau	COUNTRY	Africa
+Guyana	COUNTRY	South America
+Haiti	COUNTRY	North America
+Heard Island And Mcdonald Islands	COUNTRY	Antarctica
+Honduras	COUNTRY	North America
+Hong Kong	COUNTRY	Asia
+Howland Island	COUNTRY	Oceania
+Hungary	COUNTRY	Europe
+Iceland	COUNTRY	Europe
+India	COUNTRY	Asia
+Indonesia	COUNTRY	Asia
+Iran	COUNTRY	Asia
+Iraq	COUNTRY	Asia
+Ireland	COUNTRY	Europe
+Isle Of Man	COUNTRY	Europe
+Israel	COUNTRY	Asia
+Italy	COUNTRY	Europe
+Ivory Coast	COUNTRY	Africa
+Jamaica	COUNTRY	North America
+Japan	COUNTRY	Asia
+Jarvis Island	COUNTRY	Oceania
+Jersey	COUNTRY	Europe
+Johnston Atoll	COUNTRY	Oceania
+Jordan	COUNTRY	Asia
+Kazakhstan	COUNTRY	Asia
+Kenya	COUNTRY	Africa
+Kingman Reef	COUNTRY	Oceania
+Kiribati	COUNTRY	Oceania
+Kosovo	COUNTRY	Europe
+Kuwait	COUNTRY	Asia
+Kyrgyzstan	COUNTRY	Asia
+Laos	COUNTRY	Asia
+Latvia	COUNTRY	Europe
+Lebanon	COUNTRY	Asia
+Lesotho	COUNTRY	Africa
+Liberia	COUNTRY	Africa
+Libya	COUNTRY	Africa
+Liechtenstein	COUNTRY	Europe
+Lithuania	COUNTRY	Europe
+Luxembourg	COUNTRY	Europe
+Macau	COUNTRY	Asia
+Macedonia	COUNTRY	Europe
+Madagascar	COUNTRY	Africa
+Malawi	COUNTRY	Africa
+Malaysia	COUNTRY	Asia
+Maldives	COUNTRY	Asia
+Mali	COUNTRY	Africa
+Malta	COUNTRY	Europe
+Marshall Islands	COUNTRY	Oceania
+Martinique	COUNTRY	North America
+Mauritania	COUNTRY	Africa
+Mauritius	COUNTRY	Africa
+Mayotte	COUNTRY	Africa
+Melilla	COUNTRY	Europe
+Mexico	COUNTRY	North America
+Micronesia	COUNTRY	Oceania
+Midway Islands	COUNTRY	Oceania
+Moldova	COUNTRY	Europe
+Monaco	COUNTRY	Europe
+Mongolia	COUNTRY	Asia
+Montenegro	COUNTRY	Europe
+Montserrat	COUNTRY	North America
+Morocco	COUNTRY	Africa
+Mozambique	COUNTRY	Africa
+Namibia	COUNTRY	Africa
+Nauru	COUNTRY	Oceania
+Navassa Island	COUNTRY	North America
+Nepal	COUNTRY	Asia
+Netherlands	COUNTRY	Europe
+Netherlands Antilles	COUNTRY	North America
+New Caledonia	COUNTRY	Oceania
+New Zealand	COUNTRY	Oceania
+Nicaragua	COUNTRY	North America
+Niger	COUNTRY	Africa
+Nigeria	COUNTRY	Africa
+Niue	COUNTRY	Oceania
+Norfolk Island	COUNTRY	Oceania
+North Korea	COUNTRY	Asia
+Northern Ireland	COUNTRY	Europe
+Northern Mariana Islands	COUNTRY	Oceania
+Norway	COUNTRY	Europe
+Occupied Palestinian Territories	COUNTRY	Asia
+Oman	COUNTRY	Asia
+Pakistan	COUNTRY	Asia
+Palau	COUNTRY	Oceania
+Palmyra Atoll	COUNTRY	Oceania
+Panama	COUNTRY	North America
+Papua New Guinea	COUNTRY	Oceania
+Paraguay	COUNTRY	South America
+Peru	COUNTRY	South America
+Philippines	COUNTRY	Asia
+Pitcairn, Henderson, Ducie And Oeno Islands	COUNTRY	Oceania
+Poland	COUNTRY	Europe
+Portugal	COUNTRY	Europe
+Puerto Rico	COUNTRY	North America
+Qatar	COUNTRY	Asia
+Ras Al-khaimah	COUNTRY	Asia
+Romania	COUNTRY	Europe
+Russia	COUNTRY	Europe
+Rwanda	COUNTRY	Africa
+Réunion	COUNTRY	Africa
+Saba	COUNTRY	North America
+Saint Barthélemy	COUNTRY	North America
+Saint Helena	COUNTRY	Africa
+Saint Pierre And Miquelon	COUNTRY	North America
+Saint Vincent	COUNTRY	North America
+Saint-Martin	COUNTRY	North America
+Samoa	COUNTRY	Oceania
+San Marino	COUNTRY	Europe
+Saudi Arabia	COUNTRY	Asia
+Scotland	COUNTRY	Europe
+Senegal	COUNTRY	Africa
+Serbia	COUNTRY	Europe
+Seychelles	COUNTRY	Africa
+Sierra Leone	COUNTRY	Africa
+Singapore	COUNTRY	Asia
+Sint Eustatius	COUNTRY	North America
+Sint Maarten	COUNTRY	North America
+Slovakia	COUNTRY	Europe
+Slovenia	COUNTRY	Europe
+Solomon Islands	COUNTRY	Oceania
+Somalia	COUNTRY	Africa
+South Africa	COUNTRY	Africa
+South Georgia And South Sandwich Islands	COUNTRY	South America
+South Korea	COUNTRY	Asia
+South Sudan	COUNTRY	Africa
+Spain	COUNTRY	Europe
+Sri Lanka	COUNTRY	Asia
+St Kitts And Nevis	COUNTRY	North America
+St Lucia	COUNTRY	North America
+Sudan	COUNTRY	Africa
+Suriname	COUNTRY	South America
+Svalbard And Jan Mayen	COUNTRY	Europe
+Sweden	COUNTRY	Europe
+Switzerland	COUNTRY	Europe
+Syria	COUNTRY	Asia
+São Tomé And Principe	COUNTRY	Africa
+Taiwan	COUNTRY	Asia
+Tajikistan	COUNTRY	Asia
+Tanzania	COUNTRY	Africa
+Thailand	COUNTRY	Asia
+The Bahamas	COUNTRY	North America
+The Gambia	COUNTRY	Africa
+Togo	COUNTRY	Africa
+Tokelau	COUNTRY	Oceania
+Tonga	COUNTRY	Oceania
+Trinidad And Tobago	COUNTRY	North America
+Tristan Da Cunha	COUNTRY	Africa
+Tunisia	COUNTRY	Africa
+Turkey	COUNTRY	Asia
+Turkmenistan	COUNTRY	Asia
+Turks And Caicos Islands	COUNTRY	North America
+Tuvalu	COUNTRY	Oceania
+Uganda	COUNTRY	Africa
+Ukraine	COUNTRY	Europe
+Umm Al-quwain	COUNTRY	Asia
+United Arab Emirates	COUNTRY	Asia
+United States	COUNTRY	North America
+United States Virgin Islands	COUNTRY	North America
+Uruguay	COUNTRY	South America
+Uzbekistan	COUNTRY	Asia
+Vanuatu	COUNTRY	Oceania
+Vatican City	COUNTRY	Europe
+Venezuela	COUNTRY	South America
+Vietnam	COUNTRY	Asia
+Wake Island	COUNTRY	Oceania
+Wallis And Futuna	COUNTRY	Oceania
+Western Sahara	COUNTRY	Africa
+Yemen	COUNTRY	Asia
+Zambia	COUNTRY	Africa
+Zimbabwe	COUNTRY	Africa
