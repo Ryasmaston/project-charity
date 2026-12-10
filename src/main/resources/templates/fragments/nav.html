@@ -5,7 +5,10 @@
 <!--
     The site header, shared by every page. Use it with:
         <header th:replace="~{fragments/nav :: header('markets')}"></header>
-    The argument is the current page (home, charities, markets, pies or profile): its link is highlighted.
+    The argument is the current page (home, markets, pies or profile): its link is highlighted. Pages without a
+    nav link of their own (such as a charity's page) pass something else, e.g. 'charities'.
+
+    The search box finds charities on the register as you type (static/js/nav-search.js).
 
     navUser and navPoints come from NavModelAdvice. Profile and the points badge are only for user accounts
     (charity and pending accounts have no profile page or points to spend).
@@ -18,9 +21,16 @@
             <span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-600 text-sm font-bold text-white">PC</span>
             <span class="font-semibold">Project Charity</span>
         </a>
+        <form role="search" class="relative mx-6 max-w-xs flex-1" autocomplete="off">
+            <label for="nav-search" class="sr-only">Search charities</label>
+            <input id="nav-search" type="search" placeholder="Search charities"
+                   role="combobox" aria-autocomplete="list" aria-controls="nav-search-results" aria-expanded="false"
+                   class="w-full rounded-md border border-stone-300 px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+            <ul id="nav-search-results" role="listbox" aria-label="Matching charities"
+                class="absolute inset-x-0 top-full z-10 mt-1 hidden max-h-80 overflow-y-auto rounded-md border border-stone-200 bg-white text-sm shadow-lg"></ul>
+        </form>
         <div class="flex items-center gap-5 text-sm">
             <a th:replace="~{fragments/nav :: link('/', 'Home', ${active == 'home'})}"></a>
-            <a th:replace="~{fragments/nav :: link('/charities', 'Charities', ${active == 'charities'})}"></a>
             <a th:replace="~{fragments/nav :: link('/markets', 'Markets', ${active == 'markets'})}"></a>
             <a th:replace="~{fragments/nav :: link('/pies', 'Pies', ${active == 'pies'})}"></a>
             <th:block th:if="${navUser}"><!--/* th:if goes on a wrapper: th:replace runs first on the same tag */-->
@@ -39,6 +49,7 @@
             </form>
         </div>
     </nav>
+    <script src="/js/nav-search.js" defer></script>
 </header>
 
 <!-- One nav link; the current page's link is darker and marked aria-current for screen readers -->
