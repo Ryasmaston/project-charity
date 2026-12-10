@@ -76,7 +76,8 @@ public class DevDataSeeder implements ApplicationRunner {
             ANIMAL_LOVERS, WATER_AND_FOOD, LOCAL_HEROES, MY_MIX,
             // Never copied; the newest shares, so they lead the New tab
             new SeedPie(4, "Something for everyone", PieVisibility.PUBLIC, 2, null, slices(
-                    GIANT_1, 13, GIANT_2, 13, RISER, 13, FALLER, 13, QUIET_1, 12, QUIET_2, 12, DORMANT, 12, NEWCOMER, 12)),
+                    // Split evenly as the editor's "Split evenly" does: spare points spread round the ring
+                    GIANT_1, 12, GIANT_2, 13, RISER, 12, FALLER, 13, QUIET_1, 12, QUIET_2, 13, DORMANT, 12, NEWCOMER, 13)),
             new SeedPie(5, "Heritage", PieVisibility.PUBLIC, 1, null, slices(DORMANT, 100)),
             // Private: never on /pies
             new SeedPie(6, "Just for me", PieVisibility.PRIVATE, 0, null, slices(GIANT_1, 70, QUIET_1, 30)),

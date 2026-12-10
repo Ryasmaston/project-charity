@@ -14,6 +14,10 @@
 
 <main class="mx-auto w-full max-w-5xl flex-1 space-y-10 px-6 py-10">
 
+    <!-- Set when the random charity button couldn't find one (see CharitiesPageController) -->
+    <p th:if="${message}" role="status" th:text="${message}"
+       class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">Message</p>
+
     <!-- First login: choose an account type -->
     <section id="onboarding" class="hidden">
         <div class="mx-auto max-w-2xl text-center">
@@ -146,7 +150,7 @@
     <section id="charities-section" class="hidden">
         <div class="flex items-baseline justify-between">
             <h2 class="text-xl font-semibold">Charities</h2>
-            <a href="/charities" class="text-sm text-emerald-700 hover:underline">See all →</a>
+            <a href="/charities/random" class="text-sm text-emerald-700 hover:underline">Show me a random charity</a>
         </div>
         <div id="charity-grid" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
     </section>
@@ -667,10 +671,14 @@
         renderEditorRows();
     };
 
+    // Whole percentages can't split 100 evenly between e.g. 6 charities, so the spare points are spread round
+    // the ring rather than given to the first slices: each boundary lands on the nearest whole percent below
+    // where an exact split would put it (k × 100 / n). With 6 slices that's 16, 17, 17, 16, 17, 17, which still
+    // splits exactly in half, top to bottom, like a real even split.
     $('pie-split-evenly').onclick = () => {
         const n = editor.slices.length;
-        const base = Math.floor(100 / n);
-        editor.slices.forEach((slice, i) => { slice.percentage = base + (i < 100 - base * n ? 1 : 0); });
+        const boundary = (k) => Math.floor(k * 100 / n);
+        editor.slices.forEach((slice, i) => { slice.percentage = boundary(i + 1) - boundary(i); });
         renderEditorRows();
     };
 
