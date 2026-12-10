@@ -8,6 +8,10 @@ import com.example.project_charity.market.MarketDataService;
 import com.example.project_charity.market.MarketFilter;
 import com.example.project_charity.market.MarketIndexCatalog;
 import com.example.project_charity.market.MarketIndexService;
+import com.example.project_charity.market.MarketMethodology;
+import com.example.project_charity.market.MarketMethodology.IndexRules;
+import com.example.project_charity.market.MarketMethodology.Methodology;
+import com.example.project_charity.market.MarketMethodology.TrustCheckRule;
 import com.example.project_charity.market.MarketSort;
 import com.example.project_charity.market.TrustCheck;
 import com.example.project_charity.market.TrustCheckResult;
@@ -100,6 +104,9 @@ public class MarketsPageControllerTest {
 
     @MockitoBean
     private AccountRoleResolver roleResolver;
+
+    @MockitoBean
+    private MarketMethodology marketMethodology;
 
     private static final OperatingArea BRISTOL =
             new OperatingArea("Bristol City", OperatingArea.Kind.LOCAL_AUTHORITY, "England");
@@ -362,13 +369,66 @@ public class MarketsPageControllerTest {
                 .andExpect(content().string(containsString(NO_MATCHES)));
     }
 
+    // --- How we measure this ---
+
+    private static Methodology methodology(String hiddenGemsIncome) {
+        return new Methodology("The Register", Instant.parse("2026-12-10T04:30:00Z"),
+                List.of("At most 50 charities per index."),
+                List.of(new IndexRules("hidden-gems", "Hidden Gems", "Small, focused, active charities.",
+                        List.of("Income from " + hiddenGemsIncome + "."))),
+                List.of(TrustCheck.ESTABLISHED),
+                List.of(new TrustCheckRule(TrustCheck.ESTABLISHED, "Established", "Registered at least 5 years ago.")),
+                List.of("Impact: what difference a charity makes."),
+                List.of("We never rank charities by running costs."));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"£1,000 to £100,000", "£2,000 to £250,000"})
+    public void methodologyPageShowsTheRulesFromMarketMethodology(String income) throws Exception {
+        when(marketMethodology.methodology()).thenReturn(methodology(income));
+
+        mockMvc.perform(get("/markets/methodology").with(alice()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("markets/methodology"))
+                .andExpect(content().string(stringContainsInOrder(
+                        "The Register", "10 December 2026, 04:30",
+                        "At most 50 charities per index.",
+                        "Hidden Gems", "Small, focused, active charities.", "Income from " + income + ".",
+                        "Established", "Registered at least 5 years ago.")))
+                .andExpect(content().string(not(containsString(
+                        income.startsWith("£1,") ? "£250,000" : "£100,000"))));
+    }
+
+    @Test
+    public void methodologyPageShowsWhatWeCantMeasureAndThingsToKnow() throws Exception {
+        when(marketMethodology.methodology()).thenReturn(methodology("£1,000 to £100,000"));
+
+        mockMvc.perform(get("/markets/methodology").with(alice()))
+                .andExpect(content().string(stringContainsInOrder(
+                        "What we can", "Impact: what difference a charity makes.",
+                        "Things to know", "We never rank charities by running costs.")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/markets|How do we measure this? →", "/markets/indices/hidden-gems|How this list is chosen"})
+    public void methodologyLinks(String pathAndLink) throws Exception {
+        String[] parts = pathAndLink.split("\\|");
+        givenIndex("hidden-gems", "Hidden Gems", false, false, List.of(bristolBees()));
+
+        mockMvc.perform(get(parts[0]).with(alice()))
+                .andExpect(content().string(containsString(
+                        "<a href=\"/markets/methodology\" class=\"font-medium text-emerald-700 hover:underline\">"
+                                + parts[1] + "</a>")));
+    }
+
     // --- On every market page ---
 
     @ParameterizedTest
     @ValueSource(strings = {"/markets", "/markets/community", "/markets/indices/hidden-gems",
-            "/markets/indices/no-such-index", "/markets/explore"})
+            "/markets/indices/no-such-index", "/markets/explore", "/markets/methodology"})
     public void attributionOnEveryMarketPage(String path) throws Exception {
         givenIndex("hidden-gems", "Hidden Gems", false, false, List.of(bristolBees()));
+        when(marketMethodology.methodology()).thenReturn(methodology("£1,000 to £100,000"));
 
         mockMvc.perform(get(path).with(alice()))
                 .andExpect(content().string(containsString(ATTRIBUTION)))
@@ -377,7 +437,8 @@ public class MarketsPageControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/markets", "/markets/community", "/markets/indices/hidden-gems", "/markets/explore"})
+    @ValueSource(strings = {"/markets", "/markets/community", "/markets/indices/hidden-gems", "/markets/explore",
+            "/markets/methodology"})
     public void loggedOutUsersAreRedirectedToLogin(String path) throws Exception {
         mockMvc.perform(get(path))
                 .andExpect(status().is3xxRedirection())

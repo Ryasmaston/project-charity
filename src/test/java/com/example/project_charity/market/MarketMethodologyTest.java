@@ -109,4 +109,12 @@ class MarketMethodologyTest {
         assertThat(methodology().cantMeasure()).anyMatch(s -> s.toLowerCase().contains("impact"))
                 .anyMatch(s -> s.toLowerCase().contains("reviews"));
     }
+
+    @Test
+    void listsThingsToKnow() {
+        assertThat(methodology().thingsToKnow()).containsExactly(
+                "Well-Run leans towards older, larger charities, because Gift Aid and Established favour them.",
+                "Charities with no returns due yet don't pass Files on time.",
+                "We never rank charities by how little they spend on running costs.");
+    }
 }

@@ -29,9 +29,15 @@ public class MarketMethodology {
             "Whether a charity follows the policies it says it has.",
             "Anything a charity hasn't told the Charity Commission.");
 
+    static final List<String> THINGS_TO_KNOW = List.of(
+            "Well-Run leans towards older, larger charities, because Gift Aid and Established favour them.",
+            "Charities with no returns due yet don't pass Files on time.",
+            "We never rank charities by how little they spend on running costs.");
+
     public record Methodology(String dataSource, Instant lastImportedAt, List<String> appliesToEveryIndex,
                               List<IndexRules> indices, List<TrustCheck> trustChecksInUse,
-                              List<TrustCheckRule> trustChecks, List<String> cantMeasure) {
+                              List<TrustCheckRule> trustChecks, List<String> cantMeasure,
+                              List<String> thingsToKnow) {
     }
 
     public record IndexRules(String id, String name, String description, List<String> rules) {
@@ -59,7 +65,7 @@ public class MarketMethodology {
                         rules(index))).toList(),
                 inUse,
                 inUse.stream().map(check -> new TrustCheckRule(check, check.getLabel(), rule(check))).toList(),
-                CANT_MEASURE);
+                CANT_MEASURE, THINGS_TO_KNOW);
     }
 
     private List<String> appliesToEveryIndex() {

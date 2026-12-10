@@ -8,6 +8,7 @@ import com.example.project_charity.market.MarketIndex;
 import com.example.project_charity.market.MarketIndex.Kind;
 import com.example.project_charity.market.MarketIndexCatalog;
 import com.example.project_charity.market.MarketIndexService;
+import com.example.project_charity.market.MarketMethodology;
 import com.example.project_charity.market.MarketSort;
 import com.example.project_charity.model.CharityBeneficiary;
 import com.example.project_charity.model.CharityCategory;
@@ -36,8 +37,8 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The Markets pages: home (the indices), one page per index, Explore (search every charity) and community
- * activity (donations in this app).
+ * The Markets pages: home (the indices), one page per index, Explore (search every charity), "How we measure
+ * this" (the methodology) and community activity (donations in this app).
  */
 @Controller
 public class MarketsPageController {
@@ -54,19 +55,21 @@ public class MarketsPageController {
     private final UserRepository userRepository;
     private final CategoryPreferenceService preferences;
     private final MarketDataService marketDataService;
+    private final MarketMethodology methodology;
     /** The Explore page's area dropdown: option group label to areas. */
     private final Map<String, List<OperatingArea>> areaGroups;
 
     public MarketsPageController(MarketService marketService, MarketIndexService marketIndexService,
                                  MarketIndexCatalog catalog, UserRepository userRepository,
                                  CategoryPreferenceService preferences, MarketDataService marketDataService,
-                                 OperatingAreaCatalog areas) {
+                                 MarketMethodology methodology, OperatingAreaCatalog areas) {
         this.marketService = marketService;
         this.marketIndexService = marketIndexService;
         this.catalog = catalog;
         this.userRepository = userRepository;
         this.preferences = preferences;
         this.marketDataService = marketDataService;
+        this.methodology = methodology;
         this.areaGroups = areaGroups(areas);
     }
 
@@ -130,6 +133,12 @@ public class MarketsPageController {
             model.addAttribute("error", e.getMessage());
         }
         return "markets/explore";
+    }
+
+    @GetMapping("/markets/methodology")
+    public String methodology(Model model) {
+        model.addAttribute("methodology", methodology.methodology());
+        return "markets/methodology";
     }
 
     private MarketFilter filter(ExploreForm form) {
