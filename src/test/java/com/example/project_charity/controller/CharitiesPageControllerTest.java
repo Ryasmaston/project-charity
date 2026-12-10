@@ -1,9 +1,6 @@
 package com.example.project_charity.controller;
 
 import com.example.project_charity.charitycommission.CharityCommissionUnavailableException;
-import com.example.project_charity.charitycommission.CharitySearchResult;
-import com.example.project_charity.model.Charity;
-import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.service.CharityProfile;
 import com.example.project_charity.service.CharityProfileService;
 import com.example.project_charity.repository.UserRepository;
@@ -21,9 +18,6 @@ import java.util.OptionalLong;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -34,9 +28,6 @@ public class CharitiesPageControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
-
-    @MockitoBean
-    private CharityRepository charityRepository;
 
     // Needed by NavModelAdvice (the shared header's points badge), which every @WebMvcTest loads
     @MockitoBean
@@ -75,45 +66,11 @@ public class CharitiesPageControllerTest {
             .regulatoryReports(List.of(new CharityProfile.Report("Official warning", "https://example.org/r", "5 January 2023")))
             .build();
 
+    // The list page was removed: search is in the nav bar and the random button is on the home page
     @Test
-    public void testGetCharitiesReturnsCharitiesView() throws Exception {
-        when(charityRepository.findAll()).thenReturn(List.of());
-
+    public void testCharitiesListPageIsGone() throws Exception {
         mockMvc.perform(get("/charities"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("charities/charities"));
-    }
-
-    @Test
-    public void testGetCharitiesAddsAllCharitiesToModel() throws Exception {
-        Charity oxfam = new Charity(null, "Oxfam", 100);
-        Charity shelter = new Charity(null, "Shelter", 250);
-        List<Charity> charities = List.of(oxfam, shelter);
-        when(charityRepository.findAll()).thenReturn(charities);
-
-        mockMvc.perform(get("/charities"))
-                .andExpect(model().attribute("charities", charities));
-
-        verify(charityRepository).findAll();
-    }
-
-    @Test
-    public void testGetCharitiesShowsCharityNamesOnPage() throws Exception {
-        when(charityRepository.findAll()).thenReturn(List.of(
-                new Charity(null, "Oxfam", 100),
-                new Charity(null, "Shelter", 250)));
-
-        mockMvc.perform(get("/charities"))
-                .andExpect(content().string(containsString("Oxfam")))
-                .andExpect(content().string(containsString("Shelter")));
-    }
-
-    @Test
-    public void testGetCharitiesShowsMessageWhenThereAreNone() throws Exception {
-        when(charityRepository.findAll()).thenReturn(List.of());
-
-        mockMvc.perform(get("/charities"))
-                .andExpect(content().string(containsString("No charities yet")));
+                .andExpect(status().isNotFound());
     }
 
     @Test
@@ -130,7 +87,8 @@ public class CharitiesPageControllerTest {
                 .andExpect(content().string(containsString("Oxfam House, OX4 2JY")))
                 .andExpect(content().string(containsString("tel:0300 200 1300")))
                 .andExpect(content().string(containsString("mailto:enquiries@oxfam.org.uk")))
-                .andExpect(content().string(containsString("https://www.oxfam.org.uk")));
+                .andExpect(content().string(containsString("https://www.oxfam.org.uk")))
+                .andExpect(content().string(containsString("id=\"nav-search\"")));
     }
 
     @Test
@@ -191,45 +149,7 @@ public class CharitiesPageControllerTest {
                 .andExpect(view().name("charities/unavailable"));
     }
 
-    @Test
-    public void testSearchShowsLinkedResults() throws Exception {
-        when(charityRepository.findAll()).thenReturn(List.of());
-        List<CharitySearchResult> results = List.of(new CharitySearchResult(202918L, 0, "OXFAM", "R"));
-        when(charityProfileService.searchClassic("oxfam")).thenReturn(results);
-
-        mockMvc.perform(get("/charities").param("q", "oxfam"))
-                .andExpect(status().isOk())
-                .andExpect(model().attribute("searchResults", results))
-                .andExpect(content().string(containsString("href=\"/charities/202918\"")));
-    }
-
-    @Test
-    public void testSearchWithNoMatchesSaysSo() throws Exception {
-        when(charityRepository.findAll()).thenReturn(List.of());
-        when(charityProfileService.searchClassic("zzz")).thenReturn(List.of());
-
-        mockMvc.perform(get("/charities").param("q", "zzz"))
-                .andExpect(content().string(containsString("No matching charities")));
-    }
-
-    @Test
-    public void testNoSearchWithoutQuery() throws Exception {
-        when(charityRepository.findAll()).thenReturn(List.of());
-
-        mockMvc.perform(get("/charities"))
-                .andExpect(model().attributeDoesNotExist("searchResults"));
-        verify(charityProfileService, never()).searchClassic(anyString());
-    }
-
     // --- Random charity button ---
-
-    @Test
-    public void testCharitiesPageHasRandomCharityButton() throws Exception {
-        mockMvc.perform(get("/charities"))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("href=\"/charities/random\"")))
-                .andExpect(content().string(containsString("Show me a random charity")));
-    }
 
     @Test
     public void testRandomCharityRedirectsToItsPage() throws Exception {
@@ -241,20 +161,13 @@ public class CharitiesPageControllerTest {
     }
 
     @Test
-    public void testRandomCharityGoesBackToCharitiesWithAMessageWhenNoneFound() throws Exception {
+    public void testRandomCharityGoesBackHomeWithAMessageWhenNoneFound() throws Exception {
         when(charityProfileService.randomClassicCharity()).thenReturn(OptionalLong.empty());
 
         mockMvc.perform(get("/charities/random"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/charities"))
+                .andExpect(redirectedUrl("/"))
                 .andExpect(flash().attribute("message", CharitiesPageController.NO_RANDOM_CHARITY));
-    }
-
-    @Test
-    public void testRandomCharityMessageIsShownOnCharitiesPage() throws Exception {
-        mockMvc.perform(get("/charities").flashAttr("message", CharitiesPageController.NO_RANDOM_CHARITY))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("We couldn&#39;t pick a random charity just now.")));
     }
 
     @Test
