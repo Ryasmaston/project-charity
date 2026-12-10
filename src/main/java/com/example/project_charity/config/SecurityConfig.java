@@ -40,6 +40,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/images/**", "/error").permitAll()
+                        // The profile page belongs to user accounts (it always shows the logged-in user's own profile)
+                        .requestMatchers("/profile", "/profile/**").hasAuthority(ROLE_USER)
                         // Only user accounts can change, top up or delete users (ownership is checked in UserController)
                         .requestMatchers(HttpMethod.POST, "/api/users/**").hasAuthority(ROLE_USER)
                         .requestMatchers(HttpMethod.PUT, "/api/users/**").hasAuthority(ROLE_USER)
