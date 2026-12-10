@@ -13,6 +13,10 @@
     <button type="submit">Search</button>
 </form>
 
+<p th:if="${message}" role="status" th:text="${message}">Message</p>
+
+<p><a href="/charities/random">Show me a random charity</a></p>
+
 <section th:if="${q != null}">
     <h2>Results for "<span th:text="${q}">query</span>"</h2>
     <p th:if="${#lists.isEmpty(searchResults)}">No matching charities.</p>
