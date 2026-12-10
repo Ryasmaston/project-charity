@@ -1,5 +1,7 @@
 package com.example.project_charity.controller;
 
+import com.example.project_charity.charitycommission.CharityCommissionClient;
+import com.example.project_charity.charitycommission.CharityDetailsResponse;
 import com.example.project_charity.config.SecurityConfig;
 import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.User;
@@ -56,6 +58,9 @@ class AccountControllerWebTest {
     @MockitoBean
     private AccountRoleResolver roleResolver;
 
+    @MockitoBean
+    private CharityCommissionClient charityCommission;
+
     private final User alice = new User(1L, "auth0|alice", "alice", "alice@example.com", 1000);
 
     @Test
@@ -102,6 +107,8 @@ class AccountControllerWebTest {
 
     @Test
     void choosingCharityCreatesCharityAndSwapsPendingRoleForCharityRole() throws Exception {
+        when(charityCommission.getCharityDetails(202918L)).thenReturn(Optional.of(
+                CharityDetailsResponse.builder().registeredNumber(202918L).name("OXFAM").build()));
         when(charityRepository.save(any(Charity.class))).thenAnswer(inv -> inv.getArgument(0));
         when(roleResolver.roleFor("auth0|oxfam")).thenReturn(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_CHARITY));
         MockHttpSession session = new MockHttpSession();
@@ -111,10 +118,11 @@ class AccountControllerWebTest {
                                 .idToken(t -> t.subject("auth0|oxfam"))
                                 .authorities(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_PENDING)))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\": \"CHARITY\", \"name\": \"Oxfam\"}"))
+                        .content("{\"type\": \"CHARITY\", \"charityNumber\": 202918}"))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/api/charities/me"))
-                .andExpect(jsonPath("$.name").value("Oxfam"))
+                .andExpect(jsonPath("$.name").value("OXFAM"))
+                .andExpect(jsonPath("$.charityNumber").value(202918))
                 .andExpect(jsonPath("$.points").value(0));
 
         SecurityContext saved = (SecurityContext) session.getAttribute(
@@ -127,11 +135,11 @@ class AccountControllerWebTest {
     }
 
     @Test
-    void choosingCharityWithTooLongNameReturns400() throws Exception {
+    void choosingCharityWithNonPositiveNumberReturns400() throws Exception {
         mvc.perform(post("/api/account/type")
                         .with(oidcLogin().idToken(t -> t.subject("auth0|oxfam")))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\": \"CHARITY\", \"name\": \"" + "x".repeat(51) + "\"}"))
+                        .content("{\"type\": \"CHARITY\", \"charityNumber\": 0}"))
                 .andExpect(status().isBadRequest());
 
         verify(charityRepository, never()).save(any());

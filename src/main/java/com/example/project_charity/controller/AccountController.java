@@ -1,5 +1,8 @@
 package com.example.project_charity.controller;
 
+import com.example.project_charity.charitycommission.CharityCommissionClient;
+import com.example.project_charity.charitycommission.CharityCommissionUnavailableException;
+import com.example.project_charity.charitycommission.CharityDetailsResponse;
 import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.CharityRepository;
@@ -9,7 +12,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -45,20 +48,22 @@ public class AccountController {
 
     public enum AccountType { USER, CHARITY }
 
-    // name is required for CHARITY (the charity's public name); USER takes its username from Auth0
-    public record ChooseTypeRequest(@NotNull AccountType type, @Size(max = 50) String name) {}
+    // charityNumber (Charity Commission registered number) is required for CHARITY; USER takes its username from Auth0
+    public record ChooseTypeRequest(@NotNull AccountType type, @Positive Long charityNumber) {}
 
     private final UserRepository userRepository;
     private final CharityRepository charityRepository;
     private final AccountRoleResolver roleResolver;
+    private final CharityCommissionClient charityCommission;
     private final SecurityContextRepository securityContextRepository = new DelegatingSecurityContextRepository(
             new RequestAttributeSecurityContextRepository(), new HttpSessionSecurityContextRepository());
 
     public AccountController(UserRepository userRepository, CharityRepository charityRepository,
-                             AccountRoleResolver roleResolver) {
+                             AccountRoleResolver roleResolver, CharityCommissionClient charityCommission) {
         this.userRepository = userRepository;
         this.charityRepository = charityRepository;
         this.roleResolver = roleResolver;
+        this.charityCommission = charityCommission;
     }
 
     // Send everyone to the home page; it works out the account type (user, charity or none yet)
@@ -85,7 +90,7 @@ public class AccountController {
         }
 
         if (request.type() == AccountType.CHARITY) {
-            Charity saved = createCharity(auth0Id, request.name());
+            Charity saved = createCharity(auth0Id, request.charityNumber());
             refreshRole(auth0Id, httpRequest, httpResponse);
             return ResponseEntity.created(URI.create("/api/charities/me")).body(saved);
         }
@@ -103,16 +108,30 @@ public class AccountController {
         return ResponseEntity.created(URI.create("/api/users/me")).body(saved);
     }
 
+    // Looks the registered number up with the Charity Commission for the charity's name.
     // Charities start with 0 points: they receive points from users' transactions
-    private Charity createCharity(String auth0Id, String name) {
-        if (name == null || name.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A charity needs a name");
+    private Charity createCharity(String auth0Id, Long charityNumber) {
+        if (charityNumber == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A charity needs its registered charity number");
         }
-        String trimmed = name.trim();
-        if (charityRepository.existsByName(trimmed)) {
+        if (charityRepository.existsByCharityNumber(charityNumber)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Charity number already registered");
+        }
+        String name;
+        try {
+            name = charityCommission.getCharityDetails(charityNumber)
+                    .map(CharityDetailsResponse::name)
+                    .map(String::trim)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                            "No registered charity with number " + charityNumber));
+        } catch (CharityCommissionUnavailableException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Couldn't reach the Charity Commission, please try again later", e);
+        }
+        if (charityRepository.existsByName(name)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Charity name already taken");
         }
-        return charityRepository.save(new Charity(auth0Id, trimmed, 0));
+        return charityRepository.save(new Charity(auth0Id, name, charityNumber, 0));
     }
 
     // Roles are worked out at login, so swap ROLE_PENDING for the new role in the current session
