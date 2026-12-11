@@ -6,6 +6,8 @@ import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.CategoryPreferenceService;
 import com.example.project_charity.service.OperatingAreaCatalog;
+import com.example.project_charity.service.ScheduleTargetOption;
+import com.example.project_charity.service.ScheduledDonationService;
 import com.example.project_charity.service.UserPreferences;
 import com.example.project_charity.service.TransactionService;
 import com.example.project_charity.service.UserService;
@@ -34,19 +36,23 @@ public class ProfilePageController {
     private final TransactionService transactionService;
     private final CategoryPreferenceService preferenceService;
     private final OperatingAreaCatalog areaCatalog;
+    private final ScheduledDonationService scheduledDonationService;
 
     public ProfilePageController(UserRepository userRepository, UserService userService,
                                  TransactionService transactionService, CategoryPreferenceService preferenceService,
-                                 OperatingAreaCatalog areaCatalog) {
+                                 OperatingAreaCatalog areaCatalog, ScheduledDonationService scheduledDonationService) {
         this.userRepository = userRepository;
         this.userService = userService;
         this.transactionService = transactionService;
         this.preferenceService = preferenceService;
         this.areaCatalog = areaCatalog;
+        this.scheduledDonationService = scheduledDonationService;
     }
 
     @GetMapping("/profile")
-    public String profile(@AuthenticationPrincipal OidcUser principal, Model model) {
+    // ?schedule=pie:5 (the Schedule buttons on pies and charities) picks what the new schedule form pays into
+    public String profile(@AuthenticationPrincipal OidcUser principal,
+                          @RequestParam(name = "schedule", required = false) String schedule, Model model) {
         User me = currentUser(principal);
         model.addAttribute("user", me);
         model.addAttribute("points", me.getPoints() == null ? 0 : me.getPoints());
@@ -61,6 +67,7 @@ public class ProfilePageController {
         model.addAttribute("transactions", transactionService.donationsBy(me.getId()).stream()
                 .map(UserController.DonationSummary::from).toList());
         model.addAttribute("maxTopUp", MAX_TOP_UP);
+        addScheduleModel(me, schedule, model);
         return "profile/index";
     }
 
@@ -93,6 +100,23 @@ public class ProfilePageController {
         userService.addPoints(me.getId(), amount);
         redirect.addFlashAttribute("message", "Added " + amount + " points");
         return "redirect:/profile";
+    }
+
+    // The "Scheduled donations" section: the user's schedules and the form for a new one
+    private void addScheduleModel(User me, String schedule, Model model) {
+        List<ScheduleTargetOption> targets = scheduledDonationService.targetOptions(me.getId());
+        model.addAttribute("schedules", scheduledDonationService.summariesFor(me.getId()));
+        model.addAttribute("schedulePies", targets.stream().filter(t -> t.group().equals(ScheduleTargetOption.PIES)).toList());
+        model.addAttribute("scheduleCharities", targets.stream().filter(t -> t.group().equals(ScheduleTargetOption.CHARITIES)).toList());
+        // Only preselect something that's really in the list (and can be picked)
+        model.addAttribute("scheduleTarget", targets.stream()
+                .filter(t -> !t.disabled() && t.value().equals(schedule))
+                .map(ScheduleTargetOption::value).findFirst().orElse(null));
+        // The first payment date's picker: tomorrow by default, up to a year ahead
+        model.addAttribute("scheduleEarliestStart", scheduledDonationService.earliestStart());
+        model.addAttribute("scheduleLatestStart", scheduledDonationService.latestStart());
+        model.addAttribute("maxScheduleAmount", ScheduledDonationService.MAX_AMOUNT);
+        model.addAttribute("maxActiveSchedules", ScheduledDonationService.MAX_ACTIVE_SCHEDULES);
     }
 
     // Which "Where" list the page opens on: Global only if every saved area is a country.

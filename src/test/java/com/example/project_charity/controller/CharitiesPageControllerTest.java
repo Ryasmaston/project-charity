@@ -6,6 +6,7 @@ import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.CharityProfile;
 import com.example.project_charity.service.CharityProfileService;
+import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
