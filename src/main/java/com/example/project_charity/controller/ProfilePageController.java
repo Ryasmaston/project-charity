@@ -6,6 +6,7 @@ import com.example.project_charity.model.ScheduleTargetType;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.CategoryPreferenceService;
+import com.example.project_charity.service.Money;
 import com.example.project_charity.service.OperatingAreaCatalog;
 import com.example.project_charity.service.ScheduleTargetOption;
 import com.example.project_charity.service.ScheduledDonationService;
@@ -23,13 +24,14 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 // The logged-in user's own profile: balance and top-ups, what/who/where preferences and donation history
 @Controller
 public class ProfilePageController {
 
-    // Same cap as the top-up API (UserController.AddPointsRequest)
+    // In pence (£100): the same cap as the top-up API (UserController.TopUpRequest)
     static final int MAX_TOP_UP = 10_000;
 
     private final UserRepository userRepository;
@@ -56,7 +58,7 @@ public class ProfilePageController {
                           @RequestParam(name = "schedule", required = false) String schedule, Model model) {
         User me = currentUser(principal);
         model.addAttribute("user", me);
-        model.addAttribute("points", me.getPoints() == null ? 0 : me.getPoints());
+        model.addAttribute("balancePence", me.getBalancePence() == null ? 0 : me.getBalancePence());
         model.addAttribute("categories", CharityCategory.values());
         model.addAttribute("beneficiaries", CharityBeneficiary.values());
         model.addAttribute("regions", areaCatalog.regions());
@@ -91,15 +93,17 @@ public class ProfilePageController {
 
     @PostMapping("/profile/top-up")
     public String topUp(@AuthenticationPrincipal OidcUser principal,
-                        @RequestParam(name = "amount", required = false) Integer amount,
+                        @RequestParam(name = "amount", required = false) BigDecimal amount,
                         RedirectAttributes redirect) {
         User me = currentUser(principal);
-        if (amount == null || amount <= 0 || amount > MAX_TOP_UP) {
-            redirect.addFlashAttribute("error", "Enter a whole number of points from 1 to " + MAX_TOP_UP);
+        // The form takes pounds; the balance is kept in pence
+        Integer pence = Money.toPence(amount);
+        if (pence == null || pence <= 0 || pence > MAX_TOP_UP) {
+            redirect.addFlashAttribute("error", "Enter an amount from £0.01 to " + Money.format(MAX_TOP_UP));
             return "redirect:/profile";
         }
-        userService.addPoints(me.getId(), amount);
-        redirect.addFlashAttribute("message", "Added " + amount + " points");
+        userService.topUp(me.getId(), pence);
+        redirect.addFlashAttribute("message", "Added " + Money.format(pence) + " to your balance");
         return "redirect:/profile";
     }
 

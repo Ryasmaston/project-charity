@@ -15,12 +15,12 @@ public class UserService {
     @Transactional
     //This method is temporarily here until types are added to transactions
     //It will be moved to TransactionService after that change, post MVP
-    public User addPoints(Long userId, int amount) {
+    public User topUp(Long userId, int amountPence) {
 
-        if (amount <= 0) throw new IllegalArgumentException("Amount must be positive");
+        if (amountPence <= 0) throw new IllegalArgumentException("Amount must be positive");
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
-        user.setPoints(user.getPoints() + amount);
+        user.setBalancePence(user.getBalancePence() + amountPence);
         return user;
     }
 }

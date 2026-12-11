@@ -4,7 +4,8 @@ import com.example.project_charity.model.ScheduleFrequency;
 import com.example.project_charity.model.ScheduledDonation;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
-import com.example.project_charity.service.InsufficientPointsException;
+import com.example.project_charity.service.InsufficientFundsException;
+import com.example.project_charity.service.Money;
 import com.example.project_charity.service.InvalidScheduleException;
 import com.example.project_charity.service.ScheduleNotFoundException;
 import com.example.project_charity.service.ScheduleTargetOption;
@@ -22,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -40,12 +42,12 @@ public class ScheduledDonationsController {
     private final ScheduledDonationService scheduledDonationService;
     private final UserRepository userRepository;
 
-    // target is e.g. "pie:5" or "charity:3"; startOn is the first payment date, as the date picker sends it
+    // target is e.g. "pie:5" or "charity:3"; amount is in pounds (e.g. "12.50"); startOn is the first payment date, as the date picker sends it
     // (e.g. "2026-12-14"). On an error the form opens again with the same target picked.
     @PostMapping
     public String create(@AuthenticationPrincipal OidcUser principal,
                          @RequestParam(required = false) String target,
-                         @RequestParam(required = false) Integer amount,
+                         @RequestParam(required = false) BigDecimal amount,
                          @RequestParam(required = false) String frequency,
                          @RequestParam(required = false) String startOn,
                          RedirectAttributes redirect) {
@@ -56,7 +58,7 @@ public class ScheduledDonationsController {
                 throw new InvalidScheduleException("Choose a charity or one of your pies");
             }
             ScheduledDonation created = scheduledDonationService.create(me.getId(), parsedTarget.get().type(),
-                    parsedTarget.get().id(), amount, parseFrequency(frequency), parseDate(startOn));
+                    parsedTarget.get().id(), Money.toPence(amount), parseFrequency(frequency), parseDate(startOn));
             redirect.addFlashAttribute("scheduleMessage", "Scheduled. The first payment is on "
                     + date(created.getNextRunOn()) + ".");
             return BACK;
@@ -117,8 +119,8 @@ public class ScheduledDonationsController {
             redirect.addFlashAttribute("scheduleMessage", action.run());
         } catch (InvalidScheduleException e) {
             redirect.addFlashAttribute("scheduleError", e.getMessage());
-        } catch (InsufficientPointsException e) {
-            redirect.addFlashAttribute("scheduleError", "You don't have enough points for this payment. Top up first.");
+        } catch (InsufficientFundsException e) {
+            redirect.addFlashAttribute("scheduleError", "You don't have enough funds for this payment. Top up first.");
         } catch (ScheduleNotFoundException e) {
             redirect.addFlashAttribute("scheduleError", "That schedule no longer exists.");
         }

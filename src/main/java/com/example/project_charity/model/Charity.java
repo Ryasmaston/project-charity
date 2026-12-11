@@ -29,16 +29,18 @@ public class Charity {
     @Column(name = "latest_income")
     private Long latestIncome;
 
-    private Integer points;
+    // Total raised in pence (GBP). The column is still called points from before the site used money.
+    @Column(name = "points")
+    private Integer raisedPence;
 
-    public Charity(String auth0Id, String name, Integer points) {
+    public Charity(String auth0Id, String name, Integer raisedPence) {
         this.auth0Id = auth0Id;
         this.name = name;
-        this.points = points;
+        this.raisedPence = raisedPence;
     }
 
-    public Charity(String auth0Id, String name, Long charityNumber, Integer points) {
-        this(auth0Id, name, points);
+    public Charity(String auth0Id, String name, Long charityNumber, Integer raisedPence) {
+        this(auth0Id, name, raisedPence);
         this.charityNumber = charityNumber;
     }
 }

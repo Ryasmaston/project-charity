@@ -93,7 +93,7 @@ class AccountControllerTest {
     }
 
     @Test
-    void choosingUserCreatesUserFromNicknameWith1000Points() {
+    void choosingUserCreatesUserFromNicknameWith1000Pence() {
         when(userRepository.findByAuth0Id("auth0|new")).thenReturn(Optional.empty());
         when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
         when(userRepository.existsByUsername("newbie")).thenReturn(false);
@@ -107,7 +107,7 @@ class AccountControllerTest {
         assertThat(saved.getAuth0Id()).isEqualTo("auth0|new");
         assertThat(saved.getUsername()).isEqualTo("newbie");
         assertThat(saved.getEmail()).isEqualTo("new@example.com");
-        assertThat(saved.getPoints()).isEqualTo(1000);
+        assertThat(saved.getBalancePence()).isEqualTo(1000);
     }
 
     @Test
@@ -146,7 +146,7 @@ class AccountControllerTest {
         verify(userRepository).save(legacy);
         assertThat(legacy.getAuth0Id()).isEqualTo("auth0|legacy");
         assertThat(legacy.getUsername()).isEqualTo("legacy");
-        assertThat(legacy.getPoints()).isEqualTo(250);
+        assertThat(legacy.getBalancePence()).isEqualTo(250);
         verify(userRepository, never()).existsByUsername(anyString());
     }
 
@@ -201,7 +201,7 @@ class AccountControllerTest {
     }
 
     @Test
-    void choosingCharityNotYetImportedLooksUpNameAndSavesNumberWithZeroPoints() {
+    void choosingCharityNotYetImportedLooksUpNameAndSavesNumberWithZeroPence() {
         when(charityCommission.getCharityDetails(202918L)).thenReturn(details(" OXFAM "));
         when(charityRepository.save(any(Charity.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -214,7 +214,7 @@ class AccountControllerTest {
         assertThat(saved.getValue().getAuth0Id()).isEqualTo("auth0|oxfam");
         assertThat(saved.getValue().getName()).isEqualTo("OXFAM");
         assertThat(saved.getValue().getCharityNumber()).isEqualTo(202918L);
-        assertThat(saved.getValue().getPoints()).isZero();
+        assertThat(saved.getValue().getRaisedPence()).isZero();
         verify(userRepository, never()).save(any());
     }
 
@@ -225,7 +225,7 @@ class AccountControllerTest {
     }
 
     @Test
-    void choosingCharityLinksTheImportedRowAndKeepsItsPoints() {
+    void choosingCharityLinksTheImportedRowAndKeepsItsRaisedPence() {
         Charity imported = new Charity(null, "OXFAM", 202918L, 350);
         imported.setId(7L);
         when(charityRepository.findByCharityNumber(202918L)).thenReturn(Optional.of(imported));
@@ -237,7 +237,7 @@ class AccountControllerTest {
         verify(charityRepository).save(imported);
         assertThat(imported.getAuth0Id()).isEqualTo("auth0|oxfam");
         assertThat(imported.getId()).isEqualTo(7L);
-        assertThat(imported.getPoints()).isEqualTo(350);
+        assertThat(imported.getRaisedPence()).isEqualTo(350);
         verify(charityCommission, never()).getCharityDetails(anyLong());
     }
 

@@ -35,11 +35,11 @@ public class MarketService {
         this.clock = clock;
     }
 
-    /** Most points this week; ties go to more donors, then name A to Z. */
+    /** Most money raised this week; ties go to more donors, then name A to Z. */
     public List<TrendingCharity> getPopular(int limit) {
         return rank(weekOnWeek(),
-                row -> row.pointsThisWeek() > 0,
-                Comparator.comparingLong(Row::pointsThisWeek).reversed()
+                row -> row.penceThisWeek() > 0,
+                Comparator.comparingLong(Row::penceThisWeek).reversed()
                         .thenComparing(Comparator.comparingLong(Row::donorsThisWeek).reversed())
                         .thenComparing(Row::name),
                 limit);
@@ -49,8 +49,8 @@ public class MarketService {
     public List<TrendingCharity> getRising(int limit) {
         return rank(weekOnWeek(),
                 row -> row.donationsThisWeek() >= MIN_DONATIONS_TO_RISE
-                        && row.pointsLastWeek() > 0
-                        && row.pointsThisWeek() > row.pointsLastWeek(),
+                        && row.penceLastWeek() > 0
+                        && row.penceThisWeek() > row.penceLastWeek(),
                 Comparator.comparing(Row::percentChange, Comparator.reverseOrder())
                         .thenComparing(Row::name),
                 limit);
@@ -65,9 +65,9 @@ public class MarketService {
 
         return thisWeek.stream().map(current -> {
             CharityWindowTotals previous = lastWeek.get(current.charityId());
-            long pointsLastWeek = previous == null ? 0 : previous.points();
-            return new Row(current.charityId(), current.name(), current.points(), pointsLastWeek,
-                    current.donors(), current.donations(), percentChange(current.points(), pointsLastWeek));
+            long penceLastWeek = previous == null ? 0 : previous.amountPence();
+            return new Row(current.charityId(), current.name(), current.amountPence(), penceLastWeek,
+                    current.donors(), current.donations(), percentChange(current.amountPence(), penceLastWeek));
         }).toList();
     }
 
@@ -76,23 +76,23 @@ public class MarketService {
         List<TrendingCharity> result = new ArrayList<>();
         for (int i = 0; i < ranked.size(); i++) {
             Row row = ranked.get(i);
-            result.add(new TrendingCharity(i + 1, row.charityId(), row.name(), row.pointsThisWeek(),
-                    row.pointsLastWeek(), row.donorsThisWeek(), row.percentChange()));
+            result.add(new TrendingCharity(i + 1, row.charityId(), row.name(), row.penceThisWeek(),
+                    row.penceLastWeek(), row.donorsThisWeek(), row.percentChange()));
         }
         return result;
     }
 
-    /** (this - last) / last x 100, rounded half up to 1 decimal place; null when there were no points last week. */
-    static Double percentChange(long pointsThisWeek, long pointsLastWeek) {
-        if (pointsLastWeek == 0) {
+    /** (this - last) / last x 100, rounded half up to 1 decimal place; null when there were no donations last week. */
+    static Double percentChange(long penceThisWeek, long penceLastWeek) {
+        if (penceLastWeek == 0) {
             return null;
         }
-        return BigDecimal.valueOf((pointsThisWeek - pointsLastWeek) * 100)
-                .divide(BigDecimal.valueOf(pointsLastWeek), 1, RoundingMode.HALF_UP)
+        return BigDecimal.valueOf((penceThisWeek - penceLastWeek) * 100)
+                .divide(BigDecimal.valueOf(penceLastWeek), 1, RoundingMode.HALF_UP)
                 .doubleValue();
     }
 
-    private record Row(Long charityId, String name, long pointsThisWeek, long pointsLastWeek,
+    private record Row(Long charityId, String name, long penceThisWeek, long penceLastWeek,
                        long donorsThisWeek, long donationsThisWeek, Double percentChange) {
     }
 }

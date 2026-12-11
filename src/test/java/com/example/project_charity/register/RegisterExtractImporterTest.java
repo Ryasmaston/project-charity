@@ -47,14 +47,14 @@ class RegisterExtractImporterTest {
         assertThat(store.findAll()).contains(
                 new RegisterCharity(202918, "OXFAM", 339_366_904L),
                 new RegisterCharity(1089464, "CANCER RESEARCH UK", null));
-        // New charities have no login yet and no points
+        // New charities have no login yet and nothing raised
         Map<String, Object> oxfam = jdbc.queryForMap("SELECT auth0_id, points FROM charities WHERE charity_number = 202918");
         assertThat(oxfam.get("auth0_id")).isNull();
         assertThat(oxfam.get("points")).isEqualTo(0);
     }
 
     @Test
-    void reimportUpdatesRowsInPlaceKeepingIdLoginAndPoints() throws IOException {
+    void reimportUpdatesRowsInPlaceKeepingIdLoginAndRaisedPence() throws IOException {
         Long id = jdbc.queryForObject("INSERT INTO charities (auth0_id, name, charity_number, latest_income, points) "
                 + "VALUES ('auth0|oxfam', 'Old Oxfam Name', 202918, 1, 450) RETURNING id", Long.class);
 

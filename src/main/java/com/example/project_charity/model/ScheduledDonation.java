@@ -17,7 +17,7 @@ import lombok.Setter;
 import java.time.Instant;
 import java.time.LocalDate;
 
-// A recurring donation: amount points to a charity, or through one of the user's pies, on a timetable.
+// A recurring donation: an amount of money to a charity, or through one of the user's pies, on a timetable.
 // next_run_on is a date in UK time; the hourly job pays schedules whose date has come.
 @Getter
 @Setter
@@ -48,6 +48,7 @@ public class ScheduledDonation {
     @JoinColumn(name = "pie_id")
     private Pie pie;
 
+    // In pence (GBP)
     @Column(nullable = false)
     private Integer amount;
 

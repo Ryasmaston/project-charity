@@ -50,7 +50,7 @@ class MarketTotalsRepositoryTest {
     }
 
     @Test
-    void totalsBetweenSumsPointsCountsDistinctDonorsAndDonations() {
+    void totalsBetweenSumsPenceCountsDistinctDonorsAndDonations() {
         saveAt(alice, charity, 10, NOW.minus(Duration.ofDays(1)));
         saveAt(alice, charity, 20, NOW.minus(Duration.ofDays(2)));
         saveAt(bob, charity, 5, NOW.minus(Duration.ofDays(3)));
@@ -61,12 +61,12 @@ class MarketTotalsRepositoryTest {
 
         CharityWindowTotals bees = find(totals, charity).orElseThrow();
         assertThat(bees.name()).isEqualTo("Market Test Bees");
-        assertThat(bees.points()).isEqualTo(35L);
+        assertThat(bees.amountPence()).isEqualTo(35L);
         assertThat(bees.donors()).isEqualTo(2L);
         assertThat(bees.donations()).isEqualTo(3L);
 
         CharityWindowTotals ocean = find(totals, otherCharity).orElseThrow();
-        assertThat(ocean.points()).isEqualTo(7L);
+        assertThat(ocean.amountPence()).isEqualTo(7L);
         assertThat(ocean.donors()).isEqualTo(1L);
         assertThat(ocean.donations()).isEqualTo(1L);
     }

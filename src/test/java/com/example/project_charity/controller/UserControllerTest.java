@@ -7,7 +7,7 @@ import com.example.project_charity.model.Transaction;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.CharityNotFoundException;
-import com.example.project_charity.service.InsufficientPointsException;
+import com.example.project_charity.service.InsufficientFundsException;
 import com.example.project_charity.service.TransactionService;
 import com.example.project_charity.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -86,22 +86,22 @@ class UserControllerTest {
     }
 
     @Test
-    void addPointsTopsUpTheLoggedInUser() {
+    void topUpTopsUpTheLoggedInUser() {
         User toppedUp = new User(1L, "auth0|alice", "alice", "alice@example.com", 1250);
         when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
-        when(userService.addPoints(1L, 250)).thenReturn(toppedUp);
+        when(userService.topUp(1L, 250)).thenReturn(toppedUp);
 
-        User result = controller.addPoints(ALICE_LOGIN, new UserController.AddPointsRequest(250));
+        User result = controller.topUp(ALICE_LOGIN, new UserController.TopUpRequest(250));
 
-        assertThat(result.getPoints()).isEqualTo(1250);
-        verify(userService).addPoints(1L, 250);
+        assertThat(result.getBalancePence()).isEqualTo(1250);
+        verify(userService).topUp(1L, 250);
     }
 
     @Test
-    void addPointsWithoutLocalAccountReturns404() {
+    void topUpWithoutLocalAccountReturns404() {
         when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> controller.addPoints(ALICE_LOGIN, new UserController.AddPointsRequest(250)))
+        assertThatThrownBy(() -> controller.topUp(ALICE_LOGIN, new UserController.TopUpRequest(250)))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(e -> assertThat(((ResponseStatusException) e).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         verifyNoInteractions(userService);
@@ -113,7 +113,7 @@ class UserControllerTest {
         Charity charity = new Charity();
         charity.setId(2L);
         charity.setName("Save the Owls");
-        alice.setPoints(700);
+        alice.setBalancePence(700);
         Transaction transaction = new Transaction(alice, charity, 300);
         transaction.setId(10L);
         when(transactionService.donate(1L, 2L, 300)).thenReturn(transaction);
@@ -124,8 +124,8 @@ class UserControllerTest {
         assertThat(result.transactionId()).isEqualTo(10L);
         assertThat(result.charityId()).isEqualTo(2L);
         assertThat(result.charityName()).isEqualTo("Save the Owls");
-        assertThat(result.amount()).isEqualTo(300);
-        assertThat(result.userPointsRemaining()).isEqualTo(700);
+        assertThat(result.amountPence()).isEqualTo(300);
+        assertThat(result.balancePenceRemaining()).isEqualTo(700);
         assertThat(result.createdAt()).isEqualTo(transaction.getCreatedAt());
     }
 
@@ -150,9 +150,9 @@ class UserControllerTest {
     }
 
     @Test
-    void donateWithNotEnoughPointsReturns409() {
+    void donateWithNotEnoughFundsReturns409() {
         when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
-        when(transactionService.donate(1L, 2L, 5000)).thenThrow(new InsufficientPointsException("Not enough points"));
+        when(transactionService.donate(1L, 2L, 5000)).thenThrow(new InsufficientFundsException("Not enough funds"));
 
         assertThatThrownBy(() -> controller.donate(ALICE_LOGIN, new UserController.DonateRequest(2L, 5000)))
                 .isInstanceOf(ResponseStatusException.class)

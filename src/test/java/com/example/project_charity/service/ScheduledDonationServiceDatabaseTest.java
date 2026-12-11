@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // The parts of scheduled donations that only show up against a real database: the V10 constraints,
-// the foreign keys that null out when a pie or charity goes, and points really moving.
+// the foreign keys that null out when a pie or charity goes, and money really moving.
 // Runs on the project-charity-test database; each test is rolled back.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -77,7 +77,7 @@ class ScheduledDonationServiceDatabaseTest {
     }
 
     @Test
-    void aDueScheduleReallyMovesPoints() {
+    void aDueScheduleReallyMovesMoney() {
         ScheduledDonation s = dueToday(service.create(alice.getId(), ScheduleTargetType.CHARITY, oxfam.getId(), 150,
                 ScheduleFrequency.WEEKLY, service.earliestStart()));
 
@@ -85,8 +85,8 @@ class ScheduledDonationServiceDatabaseTest {
         assertThat(service.runIfDue(s.getId())).isEqualTo(ScheduleRunOutcome.PAID);
         reload();
 
-        assertThat(entityManager.find(User.class, alice.getId()).getPoints()).isEqualTo(850);
-        assertThat(entityManager.find(Charity.class, oxfam.getId()).getPoints()).isEqualTo(150);
+        assertThat(entityManager.find(User.class, alice.getId()).getBalancePence()).isEqualTo(850);
+        assertThat(entityManager.find(Charity.class, oxfam.getId()).getRaisedPence()).isEqualTo(150);
         assertThat(transactionRepository.findByUserIdOrderByCreatedAtDesc(alice.getId())).hasSize(1);
         assertThat(scheduleRepository.findById(s.getId()).orElseThrow().getNextRunOn()).isAfter(service.today());
         assertThat(service.dueScheduleIds()).doesNotContain(s.getId());
@@ -102,8 +102,8 @@ class ScheduledDonationServiceDatabaseTest {
         service.runIfDue(s.getId());
         reload();
 
-        assertThat(entityManager.find(Charity.class, oxfam.getId()).getPoints()).isEqualTo(150);
-        assertThat(entityManager.find(Charity.class, shelter.getId()).getPoints()).isEqualTo(50);
+        assertThat(entityManager.find(Charity.class, oxfam.getId()).getRaisedPence()).isEqualTo(150);
+        assertThat(entityManager.find(Charity.class, shelter.getId()).getRaisedPence()).isEqualTo(50);
     }
 
     // The database sets pie_id to null (ON DELETE SET NULL); the schedule pauses at its next payment
@@ -125,7 +125,7 @@ class ScheduledDonationServiceDatabaseTest {
 
         ScheduledDonation paused = scheduleRepository.findById(s.getId()).orElseThrow();
         assertThat(paused.getStatus()).isEqualTo(ScheduleStatus.PAUSED);
-        assertThat(entityManager.find(User.class, alice.getId()).getPoints()).isEqualTo(1000);
+        assertThat(entityManager.find(User.class, alice.getId()).getBalancePence()).isEqualTo(1000);
     }
 
     // UNIQUE (schedule_id, due_on): the database's own guard against paying a date twice

@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * The registered charities in the charities table. Imports upsert by charity_number, so a charity keeps its
- * id, auth0_id and points; charities that leave the register are kept, as they may have donations.
+ * id, auth0_id and points (money raised, in pence); charities that leave the register are kept, as they may have donations.
  */
 @Repository
 public class RegisterCharityStore {

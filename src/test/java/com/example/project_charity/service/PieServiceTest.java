@@ -68,7 +68,7 @@ class PieServiceTest {
     }
 
     @Test
-    void splitGivesLeftoverPointsToTheLargestSlice() {
+    void splitGivesLeftoverPenceToTheLargestSlice() {
         assertThat(PieService.split(10, List.of(33, 33, 34))).containsExactly(3, 3, 4);
     }
 
@@ -249,12 +249,12 @@ class PieServiceTest {
     }
 
     @Test
-    void donateViaPieRefusesWhenTheUserHasTooFewPoints() {
+    void donateViaPieRefusesWhenTheUserHasTooFewFunds() {
         when(pieRepository.findByIdAndUserId(5L, 1L)).thenReturn(Optional.of(pieWith(slice(oxfam, 100))));
         when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
 
         assertThatThrownBy(() -> pieService.donateViaPie(1L, 5L, 1001))
-                .isInstanceOf(InsufficientPointsException.class);
+                .isInstanceOf(InsufficientFundsException.class);
         verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt());
     }
 

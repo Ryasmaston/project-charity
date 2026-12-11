@@ -21,18 +21,18 @@
     <p th:if="${error}" role="alert" th:text="${error}"
        class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Error</p>
 
-    <!-- Balance and top-up. id="top-up" is where the header's points badge links to -->
+    <!-- Balance and top-up. id="top-up" is where the header's balance badge links to. Balances are in pence, shown in pounds -->
     <section id="top-up" class="scroll-mt-6 rounded-xl bg-emerald-600 p-6 text-white shadow-sm">
-        <p class="text-sm text-emerald-100">Your points</p>
-        <p id="points" class="text-4xl font-semibold tabular-nums"
-           th:text="${#numbers.formatInteger(points, 1, 'COMMA')}">0</p>
+        <p class="text-sm text-emerald-100">Your balance</p>
+        <p id="balance" class="text-4xl font-semibold tabular-nums"
+           th:text="'£' + ${#numbers.formatDecimal(balancePence / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</p>
         <form method="post" action="/profile/top-up" class="mt-6 flex flex-wrap items-center gap-2">
-            <label for="amount" class="sr-only">Points to add</label>
-            <input id="amount" name="amount" type="number" min="1" th:max="${maxTopUp}" step="1" value="100" required
+            <label for="amount" class="sr-only">Amount to add, in pounds</label>
+            <input id="amount" name="amount" type="number" min="0.01" th:max="${maxTopUp / 100.0}" step="0.01" value="10.00" required
                    class="w-36 rounded-lg border border-emerald-400 bg-white px-3 py-2 text-stone-900">
             <button type="submit"
                     class="rounded-lg bg-white px-4 py-2 font-medium text-emerald-700 hover:bg-emerald-50">
-                Top up points
+                Top up
             </button>
         </form>
     </section>
@@ -45,8 +45,8 @@
         <h2 class="text-lg font-semibold text-stone-900">Scheduled donations</h2>
         <p class="mt-1 text-sm text-stone-500">
             Give the same amount every week, every other week or every month, to a charity or through one of
-            your pies. Payments go out early in the morning (UK time) on the day. If you don't have enough points
-            that day, the payment is skipped and the schedule carries on.
+            your pies. Payments go out early in the morning (UK time) on the day. If you don't have enough money
+            in your balance that day, the payment is skipped and the schedule carries on.
         </p>
 
         <p th:if="${scheduleMessage}" role="status" th:text="${scheduleMessage}"
@@ -59,7 +59,7 @@
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <p class="font-medium text-stone-900">
-                            <span class="tabular-nums" th:text="${#numbers.formatInteger(s.amount(), 1, 'COMMA')} + ' points'">500 points</span>
+                            <span class="tabular-nums" th:text="'£' + ${#numbers.formatDecimal(s.amountPence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£5.00</span>
                             to <span th:text="${s.targetLabel()}">Oxfam</span>
                         </p>
                         <p class="text-sm text-stone-500">
@@ -71,7 +71,7 @@
                     </div>
                     <div class="flex flex-wrap items-center gap-3 text-sm">
                         <form th:if="${s.active()}" method="post" th:action="@{/profile/schedules/{id}/pay-now(id=${s.id()})}"
-                              th:data-confirm="'Donate ' + ${#numbers.formatInteger(s.amount(), 1, 'COMMA')} + ' points now? This counts as the next payment.'">
+                              th:data-confirm="'Donate £' + ${#numbers.formatDecimal(s.amountPence() / 100.0, 1, 'COMMA', 2, 'POINT')} + ' now? This counts as the next payment.'">
                             <button class="rounded-md bg-emerald-600 px-3 py-1.5 font-medium text-white hover:bg-emerald-700">Pay now</button>
                         </form>
                         <form th:if="${s.active()}" method="post" th:action="@{/profile/schedules/{id}/pause(id=${s.id()})}">
@@ -89,8 +89,8 @@
                 <ul th:unless="${#lists.isEmpty(s.recentRuns())}" class="mt-2 space-y-0.5 text-xs text-stone-500">
                     <li th:each="run : ${s.recentRuns()}">
                         <span class="tabular-nums" th:text="${#temporals.format(run.dueOn(), 'd MMM yyyy')}">8 Dec 2026</span>:
-                        <span th:text="${run.label()}">Paid</span><span th:if="${run.pointsAmount() != null}"
-                              th:text="' ' + ${#numbers.formatInteger(run.pointsAmount(), 1, 'COMMA')} + ' points'"> 500 points</span><span
+                        <span th:text="${run.label()}">Paid</span><span th:if="${run.amountPence() != null}"
+                              th:text="' £' + ${#numbers.formatDecimal(run.amountPence() / 100.0, 1, 'COMMA', 2, 'POINT')}"> £5.00</span><span
                               th:if="${run.early()}"> early, with Pay now</span>
                     </li>
                 </ul>
@@ -120,8 +120,8 @@
                         </select>
                     </label>
                     <label class="text-sm">
-                        <span class="text-stone-600">Points each time</span>
-                        <input name="amount" type="number" min="1" th:max="${maxScheduleAmount}" step="1" value="100" required
+                        <span class="text-stone-600">Amount each time (£)</span>
+                        <input name="amount" type="number" min="0.01" th:max="${maxScheduleAmount / 100.0}" step="0.01" value="5.00" required
                                class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 tabular-nums">
                     </label>
                     <label class="text-sm">
@@ -352,14 +352,14 @@
     <section class="rounded-xl border border-stone-200 bg-white shadow-sm">
         <h2 class="px-6 pt-6 text-lg font-semibold text-stone-900">Transaction history</h2>
         <p th:if="${#lists.isEmpty(transactions)}" class="p-6 text-sm text-stone-500">
-            You haven't donated any points yet.
+            You haven't donated anything yet.
         </p>
         <table th:unless="${#lists.isEmpty(transactions)}" class="mt-4 w-full text-sm">
             <thead>
             <tr class="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
                 <th class="px-6 py-3 font-semibold">Date</th>
                 <th class="px-6 py-3 font-semibold">Charity</th>
-                <th class="px-6 py-3 text-right font-semibold">Points</th>
+                <th class="px-6 py-3 text-right font-semibold">Amount</th>
             </tr>
             </thead>
             <tbody>
@@ -368,7 +368,7 @@
                     th:text="${t.createdAt() == null} ? '-' : ${#temporals.format(t.createdAt(), 'd MMM yyyy, HH:mm', 'Europe/London')}">1 Jan 2026</td>
                 <td class="px-6 py-3 font-medium text-stone-900" th:text="${t.charityName()}">Charity name</td>
                 <td class="px-6 py-3 text-right tabular-nums"
-                    th:text="${#numbers.formatInteger(t.amount(), 1, 'COMMA')}">0</td>
+                    th:text="'£' + ${#numbers.formatDecimal(t.amountPence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</td>
             </tr>
             </tbody>
         </table>

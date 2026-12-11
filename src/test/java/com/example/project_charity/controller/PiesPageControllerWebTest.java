@@ -88,9 +88,9 @@ class PiesPageControllerWebTest {
                 .andExpect(content().string(containsString("data-percentage=\"60\"")))
                 .andExpect(content().string(containsString("href=\"/?draft=pie:5\"")))
                 .andExpect(content().string(not(containsString("alice@example.com"))))
-                // the shared header: Pies is current, and other pages than Home and Profile show the points badge
+                // the shared header: Pies is current, and other pages than Home and Profile show the balance badge
                 .andExpect(content().string(containsString("<a href=\"/pies\" class=\"font-medium text-stone-900\" aria-current=\"page\">Pies</a>")))
-                .andExpect(content().string(containsString(">1,000 pts</span>")));
+                .andExpect(content().string(containsString(">£10.00</span>")));
     }
 
     @Test

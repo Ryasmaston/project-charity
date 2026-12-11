@@ -31,7 +31,7 @@ import java.util.Random;
  * Dev-only: on every startup, finds or creates the fictional seed charities and users (never
  * deleting them, so their ids stay the same and pie slices, which cascade from charities,
  * survive), replaces the seed users' donations with fresh ones dated relative to now, and sets
- * each seed charity's points to the sum of all its donations. Then finds or creates the seed users'
+ * each seed charity's total raised to the sum of all its donations. Then finds or creates the seed users'
  * pies (see SEED_PIES). Never runs under the test profile.
  */
 @Component
@@ -76,7 +76,7 @@ public class DevDataSeeder implements ApplicationRunner {
             ANIMAL_LOVERS, WATER_AND_FOOD, LOCAL_HEROES, MY_MIX,
             // Never copied; the newest shares, so they lead the New tab
             new SeedPie(4, "Something for everyone", PieVisibility.PUBLIC, 2, null, slices(
-                    // Split evenly as the editor's "Split evenly" does: spare points spread round the ring
+                    // Split evenly as the editor's "Split evenly" does: spare percentage points spread round the ring
                     GIANT_1, 12, GIANT_2, 13, RISER, 12, FALLER, 13, QUIET_1, 12, QUIET_2, 13, DORMANT, 12, NEWCOMER, 13)),
             new SeedPie(5, "Heritage", PieVisibility.PUBLIC, 1, null, slices(DORMANT, 100)),
             // Private: never on /pies
@@ -91,7 +91,7 @@ public class DevDataSeeder implements ApplicationRunner {
             new SeedPie(9, "Local heroes, my mix", PieVisibility.PRIVATE, 0, MY_MIX, MY_MIX.slices()));
 
     private static final long RANDOM_SEED = 42L;
-    private static final int SEED_USER_POINTS = 1000;
+    private static final int SEED_USER_BALANCE_PENCE = 1000; // £10.00
     private static final int DAYS_OF_HISTORY = 60;
     private static final int SECONDS_PER_DAY = 24 * 60 * 60;
 
@@ -149,7 +149,7 @@ public class DevDataSeeder implements ApplicationRunner {
 
         transactionRepository.saveAll(transactions);
         charityRepository.flush();
-        setPointsFromAllTransactions(charities.values());
+        setRaisedFromAllTransactions(charities.values());
         findOrCreatePies(users, charities, now);
     }
 
@@ -202,8 +202,8 @@ public class DevDataSeeder implements ApplicationRunner {
         for (int i = 1; i <= SEED_USER_COUNT; i++) {
             String username = SEED_USER_PREFIX + i;
             User user = userRepository.findByUsername(username)
-                    .orElseGet(() -> new User(null, username, username + "@example.com", SEED_USER_POINTS));
-            user.setPoints(SEED_USER_POINTS);
+                    .orElseGet(() -> new User(null, username, username + "@example.com", SEED_USER_BALANCE_PENCE));
+            user.setBalancePence(SEED_USER_BALANCE_PENCE);
             users.add(user);
         }
         return userRepository.saveAll(users);
@@ -219,15 +219,15 @@ public class DevDataSeeder implements ApplicationRunner {
         return charities;
     }
 
-    /** Points are the sum of every donation to the charity, including real users' ones. */
-    private void setPointsFromAllTransactions(Collection<Charity> charities) {
+    /** A charity's total raised is the sum of every donation to the charity, including real users' ones. */
+    private void setRaisedFromAllTransactions(Collection<Charity> charities) {
         Long[] ids = charities.stream().map(Charity::getId).toArray(Long[]::new);
         Map<Long, Integer> totals = new HashMap<>();
         jdbcTemplate.query(
                 "SELECT charity_id, SUM(points_amount) FROM transactions WHERE charity_id = ANY(?) GROUP BY charity_id",
                 rs -> { totals.put(rs.getLong(1), rs.getInt(2)); },
                 (Object) ids);
-        charities.forEach(charity -> charity.setPoints(totals.getOrDefault(charity.getId(), 0)));
+        charities.forEach(charity -> charity.setRaisedPence(totals.getOrDefault(charity.getId(), 0)));
         charityRepository.flush();
     }
 
@@ -241,8 +241,8 @@ public class DevDataSeeder implements ApplicationRunner {
     }
 
     /**
-     * Modest activity every day of the previous week (so it has points last week, which the
-     * Rising view requires), then points roughly triple in the last 7 days.
+     * Modest activity every day of the previous week (so it has donations last week, which the
+     * Rising view requires), then donations roughly triple in the last 7 days.
      */
     private void riser(Donor donor, Random random) {
         for (int day = 7; day < 14; day++) {
@@ -253,7 +253,7 @@ public class DevDataSeeder implements ApplicationRunner {
         }
     }
 
-    /** Busy the previous week, then points drop by about two thirds in the last 7 days. */
+    /** Busy the previous week, then donations drop by about two thirds in the last 7 days. */
     private void faller(Donor donor, Random random) {
         for (int day = 7; day < 14; day++) {
             donateMany(FALLER, day, between(random, 6, 10), 50, 150, donor, random);

@@ -24,7 +24,7 @@ class TransactionTest {
 
         assertThat(transaction.getUser()).isSameAs(user);
         assertThat(transaction.getCharity()).isSameAs(charity);
-        assertThat(transaction.getPointsAmount()).isEqualTo(25);
+        assertThat(transaction.getAmountPence()).isEqualTo(25);
     }
 
     @Test
