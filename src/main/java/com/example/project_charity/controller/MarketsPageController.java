@@ -12,6 +12,7 @@ import com.example.project_charity.model.CharityBeneficiary;
 import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.CharityCategory;
 import com.example.project_charity.model.OperatingArea;
+import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.CategoryPreferenceService;
 import com.example.project_charity.service.OperatingAreaCatalog;
@@ -82,11 +83,12 @@ public class MarketsPageController {
     @GetMapping("/discover")
     public String discover(@AuthenticationPrincipal OidcUser principal, Model model) {
         // Personal boxes are for user accounts only: charity and pending accounts have no users row
-        Optional<UserPreferences> prefs = userPreferences(principal);
+        Optional<User> user = user(principal);
+        Optional<UserPreferences> prefs = userPreferences(user);
         List<String> ids = prefs.isPresent()
                 ? Stream.concat(PERSONAL_BOXES.stream(), PUBLIC_BOXES.stream()).toList()
                 : PUBLIC_BOXES;
-        Set<Long> savedIds = savedIds(principal);
+        Set<Long> savedIds = savedIds(user);
         model.addAttribute("boxes", ids.stream()
                 .flatMap(id -> marketIndexService.getIndex(id, BOX_LIMIT, prefs).stream())
                 .map(result -> new MarketIndexCard(result.id(), result.name(), result.description(),
@@ -108,10 +110,11 @@ public class MarketsPageController {
         if (index.isEmpty()) {
             return notFound(response);
         }
-        Optional<UserPreferences> prefs = index.get().personal() ? userPreferences(principal) : Optional.empty();
+        Optional<User> user = user(principal);
+        Optional<UserPreferences> prefs = index.get().personal() ? userPreferences(user) : Optional.empty();
         IndexResult result = marketIndexService.getIndex(listId, INDEX_LIMIT, prefs).orElseThrow();
         model.addAttribute("list", result);
-        model.addAttribute("rows", rows(result, savedIds(principal)));
+        model.addAttribute("rows", rows(result, savedIds(user)));
         model.addAttribute("rotating", ROTATING.contains(index.get().kind()));
         // Charity and pending accounts can't save preferences, so personal lists send them back to /discover
         model.addAttribute("donorAccount", prefs.isPresent());
@@ -133,13 +136,13 @@ public class MarketsPageController {
                 .map(overview -> MarketFormat.charityCount(overview.charityCount()))
                 .orElse(null));
         model.addAttribute("rows", rows(marketIndexService.getIndex(id, INDEX_LIMIT, Optional.empty()).orElseThrow(),
-                savedIds(principal)));
+                savedIds(user(principal))));
         return "discover/cause";
     }
 
     // Bad input (only possible by editing the URL) shows a message on the page rather than an error page.
     @GetMapping("/discover/search")
-    public String search(@ModelAttribute("form") ExploreForm form, @AuthenticationPrincipal OidcUser principal,
+    public String search(@ModelAttribute("form") SearchForm form, @AuthenticationPrincipal OidcUser principal,
                          Model model) {
         // the Discover causes, by short name, in the grid's order
         model.addAttribute("categories", catalog.all().stream().filter(index -> index.kind() == Kind.CAUSE).toList());
@@ -152,7 +155,7 @@ public class MarketsPageController {
             model.addAttribute("error", "Some filters weren't recognised. Please choose from the lists.");
             return "discover/search";
         }
-        Set<Long> savedIds = savedIds(principal);
+        Set<Long> savedIds = savedIds(user(principal));
         model.addAttribute("rows", marketDataService.search(filter).stream()
                 .map(charity -> MarketCharityRow.from(charity, savedIds)).toList());
         return "discover/search";
@@ -201,15 +204,24 @@ public class MarketsPageController {
     }
 
     /** Throws IllegalArgumentException for a value the form doesn't offer. */
-    private MarketFilter filter(ExploreForm form) {
+    private MarketFilter filter(SearchForm form) {
         return MarketFilter.builder()
-                .categories(blank(form.category()) ? null : Set.of(enumValue(CharityCategory.class, form.category())))
+                .categories(blank(form.category()) ? null : Set.of(cause(form.category())))
                 .beneficiaries(blank(form.beneficiary()) ? null
                         : Set.of(enumValue(CharityBeneficiary.class, form.beneficiary())))
                 .areas(blank(form.area()) ? null
                         : Set.of(marketDataService.area(form.area()).orElseThrow(IllegalArgumentException::new)))
                 .limit(INDEX_LIMIT)
                 .build();
+    }
+
+    /** A category the Cause dropdown offers; GENERAL and OTHER aren't causes. */
+    private CharityCategory cause(String value) {
+        CharityCategory category = enumValue(CharityCategory.class, value);
+        if (catalog.all().stream().noneMatch(index -> index.kind() == Kind.CAUSE && index.category() == category)) {
+            throw new IllegalArgumentException("Not a cause: " + value);
+        }
+        return category;
     }
 
     private static <E extends Enum<E>> E enumValue(Class<E> type, String value) {
@@ -228,23 +240,20 @@ public class MarketsPageController {
         return groups;
     }
 
+    /** The user account's users row, looked up once per page; empty for charity and pending accounts. */
+    private Optional<User> user(OidcUser principal) {
+        return principal == null ? Optional.empty() : userRepository.findByAuth0Id(principal.getSubject());
+    }
+
     /** The charities.id of every charity a user account has saved, looked up once per page; empty for others. */
-    private Set<Long> savedIds(OidcUser principal) {
-        if (principal == null) {
-            return Set.of();
-        }
-        return userRepository.findByAuth0Id(principal.getSubject())
-                .map(user -> savedCharityService.savedCharities(user.getId()).stream()
+    private Set<Long> savedIds(Optional<User> user) {
+        return user.map(found -> savedCharityService.savedCharities(found.getId()).stream()
                         .map(Charity::getId).collect(Collectors.toSet()))
                 .orElse(Set.of());
     }
 
     /** A user account's saved preferences; empty for charity and pending accounts (no users row). */
-    private Optional<UserPreferences> userPreferences(OidcUser principal) {
-        if (principal == null) {
-            return Optional.empty();
-        }
-        return userRepository.findByAuth0Id(principal.getSubject())
-                .map(user -> preferences.preferencesFor(user.getId()));
+    private Optional<UserPreferences> userPreferences(Optional<User> user) {
+        return user.map(found -> preferences.preferencesFor(found.getId()));
     }
 }

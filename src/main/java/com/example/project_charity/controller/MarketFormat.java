@@ -4,7 +4,7 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 
-/** How the market pages show numbers. Shared by the Markets pages (05a, 05b), so React can copy one place. */
+/** How the Discover pages show numbers. */
 public final class MarketFormat {
 
     private static final DecimalFormatSymbols UK = DecimalFormatSymbols.getInstance(Locale.UK);

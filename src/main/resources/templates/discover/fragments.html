@@ -16,7 +16,7 @@
     full: false for the compact row in the home page's boxes; true adds the trust-check dropdown (list pages).
         <th:block th:each="row : ${rows}"><li th:replace="~{discover/fragments :: charityRow(${row}, true)}"></li></th:block>
 
-    Save shows only for user accounts (navUser) and charities on our app. A page with rows needs the Save script:
+    Save shows only for user accounts (navUser) and charities with a charities row. A page with rows needs the Save script:
         <script th:if="${navUser}" src="/js/save-charity.js" defer></script>
 -->
 <li th:fragment="charityRow(row, full)" class="flex flex-wrap items-start justify-between gap-4 p-5">

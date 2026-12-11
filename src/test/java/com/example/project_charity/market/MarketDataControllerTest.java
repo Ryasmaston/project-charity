@@ -131,14 +131,13 @@ class MarketDataControllerTest {
                         .param("maxIncome", "50000")
                         .param("classicOnly", "false")
                         .param("inGoodStandingOnly", "false")
-                        .param("onAppOnly", "true")
                         .param("sort", "income_change")
                         .param("limit", "200"))
                 .andExpect(status().isOk());
 
         assertThat(searchedWith()).isEqualTo(new MarketFilter(
                 Set.of(CharityCategory.ANIMALS, CharityCategory.ENVIRONMENT), Set.of(CharityBeneficiary.CHILDREN),
-                Set.of(LEEDS, KENYA), 1000L, 50_000L, false, false, true, MarketSort.INCOME_CHANGE, 200));
+                Set.of(LEEDS, KENYA), 1000L, 50_000L, false, false, MarketSort.INCOME_CHANGE, 200));
     }
 
     @Test

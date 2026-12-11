@@ -5,12 +5,12 @@
 <!--
     The site header, shared by every page. Use it with:
         <header th:replace="~{fragments/nav :: header('markets')}"></header>
-    The argument is the current page (home, markets, pies or profile): its link is highlighted. Pages without a
+    The argument is the current page (home, markets, pies, profile or dashboard): its link is highlighted. Pages without a
     nav link of their own (such as a charity's page) pass something else, e.g. 'charities'.
 
     The search box finds charities on the register as you type (static/js/nav-search.js).
 
-    navUser and navBalancePence come from NavModelAdvice. Profile and the balance badge are only for user accounts
+    navUser, navCharity and navBalancePence come from NavModelAdvice. Dashboard is only for charity accounts. Profile and the balance badge are only for user accounts
     (charity and pending accounts have no profile page or money to spend). Balances are kept in pence and shown in pounds.
     The badge is the same on every page, so the links beside it never move. Its "+" goes to the top-up form
     on the profile page. #nav-balance holds just the amount (e.g. "£12.50"), for the pages' JS to update after a donation.
@@ -35,6 +35,9 @@
             <a th:replace="~{fragments/nav :: link('/pies', 'Pies', ${active == 'pies'})}"></a>
             <th:block th:if="${navUser}"><!--/* th:if goes on a wrapper: th:replace runs first on the same tag */-->
                 <a th:replace="~{fragments/nav :: link('/profile', 'Profile', ${active == 'profile'})}"></a>
+            </th:block>
+            <th:block th:if="${navCharity}">
+                <a th:replace="~{fragments/nav :: link('/dashboard', 'Dashboard', ${active == 'dashboard'})}"></a>
             </th:block>
             <a th:if="${navBalancePence != null}" href="/profile#top-up"
                class="flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-medium text-emerald-700 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">

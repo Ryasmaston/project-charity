@@ -164,9 +164,6 @@ public class MarketDataStore {
         if (filter.inGoodStandingOnly()) {
             sql.append(" AND m.in_good_standing");
         }
-        if (filter.onAppOnly()) {
-            sql.append(" AND EXISTS (SELECT 1 FROM charities c WHERE c.charity_number = m.registered_number)");
-        }
         if (filter.minIncome() != null) {
             sql.append(" AND m.latest_income >= :minIncome");
             params.addValue("minIncome", filter.minIncome());

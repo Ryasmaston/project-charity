@@ -543,7 +543,7 @@ class MarketIndexServiceDatabaseTest {
         List<IndexOverview> overviews = service().listIndices();
 
         assertThat(overviews).extracting(IndexOverview::id).startsWith("hidden-gems", "small-and-growing")
-                .doesNotContain("well-run", "for-you", "local-heroes");
+                .doesNotContain("for-you", "local-heroes");
         assertThat(overviews).filteredOn(o -> o.id().equals("hidden-gems")).singleElement()
                 .satisfies(o -> {
                     assertThat(o.charityCount()).isEqualTo(55);

@@ -16,7 +16,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
         CharitiesPageController.class,
         MarketsPageController.class,
         PiesPageController.class,
-        ProfilePageController.class
+        ProfilePageController.class,
+        CharityDashboardController.class
 })
 @RequiredArgsConstructor
 public class NavModelAdvice {
@@ -29,6 +30,12 @@ public class NavModelAdvice {
         return isUser(principal);
     }
 
+    // Charity accounts get the Dashboard link
+    @ModelAttribute("navCharity")
+    public boolean navCharity(@AuthenticationPrincipal OidcUser principal) {
+        return hasRole(principal, AccountRoleResolver.ROLE_CHARITY);
+    }
+
     // The balance badge. Null hides it.
     @ModelAttribute("navBalancePence")
     public Integer navBalancePence(@AuthenticationPrincipal OidcUser principal) {
@@ -39,7 +46,11 @@ public class NavModelAdvice {
     }
 
     private static boolean isUser(OidcUser principal) {
+        return hasRole(principal, AccountRoleResolver.ROLE_USER);
+    }
+
+    private static boolean hasRole(OidcUser principal, String role) {
         return principal != null && principal.getAuthorities().stream()
-                .anyMatch(a -> AccountRoleResolver.ROLE_USER.equals(a.getAuthority()));
+                .anyMatch(a -> role.equals(a.getAuthority()));
     }
 }

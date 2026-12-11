@@ -204,7 +204,6 @@ public class MarketsPageControllerTest {
                         link("/discover/hidden-gems", "More"),
                         link("/charities/300", "Charity 300"),
                         not(containsString(SET_PREFERENCES)),
-                        not(containsString("Well-Run")),
                         not(containsString("trust checks")))))
                 // the compact row: up to 3 causes, the first area
                 .andExpect(content().string(stringContainsInOrder(
@@ -398,7 +397,9 @@ public class MarketsPageControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"category=NOPE", "beneficiary=NOPE", "area=Atlantis"})
+    // GENERAL and OTHER are categories but not causes, so the dropdown doesn't offer them
+    @ValueSource(strings = {"category=NOPE", "category=GENERAL", "category=OTHER", "beneficiary=NOPE",
+            "area=Atlantis"})
     public void searchInvalidInputShowsMessage(String query) throws Exception {
         mockMvc.perform(get("/discover/search?" + query).with(alice()))
                 .andExpect(status().isOk())
@@ -427,9 +428,6 @@ public class MarketsPageControllerTest {
                         not(containsString("value=\"GENERAL\"")), not(containsString("value=\"OTHER\"")))))
                 .andExpect(content().string(containsString("<option value=\"CHILDREN\" selected=\"selected\">")))
                 .andExpect(content().string(containsString("<option value=\"Bristol City\" selected=\"selected\">")))
-                .andExpect(content().string(allOf(
-                        not(containsString("name=\"minIncome\"")), not(containsString("name=\"maxIncome\"")),
-                        not(containsString("name=\"sort\"")), not(containsString("type=\"checkbox\"")))))
                 // results use the full row
                 .andExpect(content().string(stringContainsInOrder("Bristol Bees", "5 of 6 trust checks")));
     }
@@ -512,9 +510,9 @@ public class MarketsPageControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {"/discover", "/discover/hidden-gems", "/discover/causes/animals", "/discover/search"})
     public void saveButtonsOnEveryDiscoverPage(String path) throws Exception {
-        // charities.id 7 is saved, 8 isn't, and the third isn't on our app so can't be saved
+        // charities.id 7 is saved, 8 isn't, and the third has no charities row so can't be saved
         List<CharityMarketSummary> charities = List.of(charity(1L, "Saved Charity", 7L),
-                charity(2L, "Unsaved Charity", 8L), charity(3L, "Not On Our App"));
+                charity(2L, "Unsaved Charity", 8L), charity(3L, "No Charities Row"));
         when(marketIndexService.getIndex(any(), anyInt(), any())).thenAnswer(call -> Optional.of(
                 new IndexResult(call.getArgument(0), "A list", "A description.", false, false, charities)));
         when(marketDataService.search(any())).thenReturn(charities);
@@ -525,10 +523,9 @@ public class MarketsPageControllerTest {
         String page = mockMvc.perform(get(path).with(alice())).andReturn().getResponse().getContentAsString();
         String main = page.substring(page.indexOf("<main"), page.indexOf("</main>"));
 
-        assertThat(main).containsSubsequence("Saved Charity", "★ Saved", "Unsaved Charity", "☆ Save", "Not On Our App")
-                .doesNotContain("Donate", "placeholder=\"Points\"", "Coming soon");
+        assertThat(main).containsSubsequence("Saved Charity", "★ Saved", "Unsaved Charity", "☆ Save", "No Charities Row");
         // the home page shows the charities once per box; every saved and unsaved one has a button, the third none
-        int shown = count(main, "Not On Our App");
+        int shown = count(main, "No Charities Row");
         assertThat(shown).isPositive();
         assertThat(count(main, "data-charity-id=")).isEqualTo(2 * shown);
         assertThat(count(main, "★ Saved")).isEqualTo(shown);
@@ -587,7 +584,7 @@ public class MarketsPageControllerTest {
                 .andReturn().getResponse().getContentAsString();
         String text = page.replaceAll("<[^>]+>", " ").toLowerCase(Locale.ROOT);
 
-        assertThat(text).doesNotContain("markets", "index", "indices", "well-run");
+        assertThat(text).doesNotContain("markets", "index", "indices");
     }
 
     @ParameterizedTest

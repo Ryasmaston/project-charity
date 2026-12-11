@@ -58,7 +58,7 @@ class MarketDataServiceDatabaseTest {
     private TestEntityManager entityManager;
 
     /** DELTA DOGS's row in charities */
-    private Charity deltaOnOurApp;
+    private Charity deltaWithCharitiesRow;
 
     @BeforeEach
     void seed() {
@@ -83,8 +83,8 @@ class MarketDataServiceDatabaseTest {
                 new AreaRecord(BRAVO, "Throughout London"), new AreaRecord(BRAVO, "Kenya"),
                 new AreaRecord(CHURCH, "Leeds City"),
                 new AreaRecord(DELTA, "Cardiff")).iterator());
-        // DELTA DOGS has signed up to our app (no id: Postgres numbers it)
-        deltaOnOurApp = entityManager.persist(new Charity(null, "Delta Dogs (market test)", DELTA, 0));
+        // DELTA DOGS has a charities row (no id: Postgres numbers it)
+        deltaWithCharitiesRow = entityManager.persist(new Charity(null, "Delta Dogs (market test)", DELTA, 0));
         entityManager.flush();
     }
 
@@ -153,11 +153,6 @@ class MarketDataServiceDatabaseTest {
     }
 
     @Test
-    void onAppOnlyUsesCharitiesCharityNumber() {
-        assertThat(search(MarketFilter.builder().onAppOnly(true).build())).containsExactly(DELTA);
-    }
-
-    @Test
     void filtersCombine() {
         assertThat(search(MarketFilter.builder()
                 .categories(Set.of(CharityCategory.ANIMALS))
@@ -218,9 +213,9 @@ class MarketDataServiceDatabaseTest {
     }
 
     @Test
-    void summaryHasTheCharityIdOfCharitiesOnOurApp() {
+    void summaryHasTheCharityIdFromTheCharitiesRow() {
         assertThat(service.findByRegisteredNumber(DELTA).orElseThrow().charityId())
-                .isNotNull().isEqualTo(deltaOnOurApp.getId());
+                .isNotNull().isEqualTo(deltaWithCharitiesRow.getId());
     }
 
     @Test

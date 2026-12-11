@@ -10,7 +10,8 @@ import java.util.Set;
 
 /**
  * One charity in a Discover list, ready to show (templates/discover/fragments.html :: charityRow). charityId is its
- * charities.id for the Save button (null: not on our app, so no Save); saved: the user has saved it.
+ * charities.id for the Save button (null if it has no charities row yet, before the first register import, so no
+ * Save); saved: the user has saved it.
  */
 public record MarketCharityRow(String name, String profileUrl, List<String> categories, String moreCategories,
                                List<String> areas, String moreAreas, String trustSummary, List<Check> checks,
