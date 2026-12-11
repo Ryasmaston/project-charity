@@ -17,12 +17,17 @@ public class Charity {
     @Column(name = "auth0_id")
     private String auth0Id;
 
-    @Column(nullable = false, unique = true)
+    // Not unique: registered charity names repeat
+    @Column(nullable = false)
     private String name;
 
-    // Charity Commission registered number; null for charities that didn't sign up (e.g. seeded ones)
+    // Charity Commission registered number; null only for dev-seeded demo charities
     @Column(name = "charity_number", unique = true)
     private Long charityNumber;
+
+    // From the daily register extract (RegisterExtractImporter)
+    @Column(name = "latest_income")
+    private Long latestIncome;
 
     private Integer points;
 
