@@ -3,7 +3,9 @@ package com.example.project_charity.controller;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
+import com.example.project_charity.service.GiverTierThresholds;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -24,6 +26,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 public class NavModelAdvice {
 
     private final UserRepository userRepository;
+    // Optional so page tests (which load this advice but not every component) get the default thresholds
+    private final ObjectProvider<GiverTierThresholds> tierThresholds;
 
     // User accounts get the Profile link and the balance badge; charity and pending accounts get neither
     @ModelAttribute("navUser")
@@ -44,6 +48,18 @@ public class NavModelAdvice {
             return null;
         }
         return userRepository.findByAuth0Id(principal.getSubject()).map(User::getBalancePence).orElse(null);
+    }
+
+    // The giver tier ring around the balance badge, from everything the user has given. Null for no badge.
+    @ModelAttribute("navStanding")
+    public GiverTierThresholds.Standing navStanding(@AuthenticationPrincipal OidcUser principal) {
+        if (!isUser(principal)) {
+            return null;
+        }
+        return userRepository.findByAuth0Id(principal.getSubject())
+                .map(user -> tierThresholds.getIfAvailable(GiverTierThresholds::new)
+                        .standingFor(userRepository.totalGivenPence(user.getId())))
+                .orElse(null);
     }
 
     private static boolean isUser(OidcUser principal) {

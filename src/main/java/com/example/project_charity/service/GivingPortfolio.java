@@ -11,11 +11,13 @@ import java.util.List;
  * @param charitySlices         byCharity as donut slices (whole percentages adding up to 100)
  * @param causeSlices           byCause as donut slices
  * @param upcoming              the next payments of active schedules, soonest first
+ * @param standing              the user's giver tier from their lifetime total, and how far it is to the next
  */
 public record GivingPortfolio(long totalGivenPence, int donationCount, int charityCount, long monthlyScheduledPence,
                               List<CharityGiving> byCharity, List<CauseGiving> byCause,
                               List<Slice> charitySlices, List<Slice> causeSlices,
-                              DonationTimeline timeline, List<ScheduleSummary> upcoming) {
+                              DonationTimeline timeline, List<ScheduleSummary> upcoming,
+                              GiverTierThresholds.Standing standing) {
 
     /** One charity the user has given to. charityNumber is null for a charity not on the register. */
     public record CharityGiving(Long charityId, String name, Long charityNumber, long totalPence, int donations,

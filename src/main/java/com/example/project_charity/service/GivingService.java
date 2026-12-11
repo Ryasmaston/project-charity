@@ -33,13 +33,15 @@ public class GivingService {
     private final TransactionService transactionService;
     private final ScheduledDonationService scheduledDonationService;
     private final MarketDataService marketDataService;
+    private final GiverTierThresholds tierThresholds;
     private final Clock clock;
 
     public GivingService(TransactionService transactionService, ScheduledDonationService scheduledDonationService,
-                         MarketDataService marketDataService, Clock clock) {
+                         MarketDataService marketDataService, GiverTierThresholds tierThresholds, Clock clock) {
         this.transactionService = transactionService;
         this.scheduledDonationService = scheduledDonationService;
         this.marketDataService = marketDataService;
+        this.tierThresholds = tierThresholds;
         this.clock = clock;
     }
 
@@ -52,9 +54,10 @@ public class GivingService {
         List<CauseGiving> byCause = byCause(byCharity);
         List<ScheduleSummary> active = scheduledDonationService.summariesFor(userId).stream()
                 .filter(ScheduleSummary::active).toList();
+        long totalGiven = byCharity.stream().mapToLong(CharityGiving::totalPence).sum();
 
         return new GivingPortfolio(
-                byCharity.stream().mapToLong(CharityGiving::totalPence).sum(),
+                totalGiven,
                 donations.size(),
                 byCharity.size(),
                 monthlyPence(active),
@@ -69,7 +72,8 @@ public class GivingService {
                         .filter(s -> s.nextRunOn() != null)
                         .sorted(Comparator.comparing(ScheduleSummary::nextRunOn))
                         .limit(UPCOMING_SHOWN)
-                        .toList());
+                        .toList(),
+                tierThresholds.standingFor(totalGiven));
     }
 
     // Largest total first (then A-Z), with each charity's number of donations and latest one

@@ -1,0 +1,57 @@
+/*
+ * Giver tier rings (GiverTier): around the balance badge in the header and the "Total given" tile on Your giving.
+ * The tier is also written out (tooltip, screen reader text, the tile's label), so the colour is never the only cue.
+ * Bronze, silver and gold differ in lightness as well as hue. Diamond is a soft prismatic ring: pastel, not a
+ * rainbow, and it only shimmers on hover, and not at all for people who ask for reduced motion.
+ *
+ * --tier-fill is the colour inside the ring (the badge's or tile's own background): diamond paints its gradient
+ * under the border, so it has to repaint the inside itself.
+ */
+
+.tier-bronze,
+.tier-silver,
+.tier-gold,
+.tier-diamond {
+    border: 2px solid transparent;
+}
+
+.tier-bronze { border-color: #8a5a32; }
+.tier-silver { border-color: #a8b2bd; }
+.tier-gold { border-color: #e0b020; }
+
+@property --tier-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+}
+
+.tier-diamond {
+    --tier-fill: #ecfdf5; /* the badge's emerald-50 */
+    background:
+        linear-gradient(var(--tier-fill), var(--tier-fill)) padding-box,
+        conic-gradient(from var(--tier-angle), #a5d8ff, #d0bfff, #fcc2d7, #ffe8a3, #b2f2bb, #a5d8ff) border-box;
+}
+
+.tier-diamond:hover {
+    --tier-fill: #d1fae5; /* the badge's hover, emerald-100 */
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .tier-diamond:hover {
+        animation: tier-shimmer 4s linear infinite;
+    }
+}
+
+@keyframes tier-shimmer {
+    to { --tier-angle: 360deg; }
+}
+
+/* The "Total given" tile on Your giving: a thicker ring, and the tile's own green inside the diamond one */
+.tier-tile {
+    border-width: 3px;
+}
+
+.tier-tile.tier-diamond,
+.tier-tile.tier-diamond:hover {
+    --tier-fill: #059669; /* emerald-600 */
+}

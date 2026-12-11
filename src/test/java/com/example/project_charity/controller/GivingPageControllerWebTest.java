@@ -9,6 +9,8 @@ import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.DonationTimeline;
+import com.example.project_charity.service.GiverTier;
+import com.example.project_charity.service.GiverTierThresholds;
 import com.example.project_charity.service.GivingPortfolio;
 import com.example.project_charity.service.GivingPortfolio.CauseGiving;
 import com.example.project_charity.service.GivingPortfolio.CharityGiving;
@@ -89,12 +91,20 @@ class GivingPageControllerWebTest {
                 List.of(new Slice("Animals", 1750, 100, null, false)),
                 DonationTimeline.of(List.of(t), NOW),
                 List.of(new ScheduleSummary(4L, ScheduleTargetType.CHARITY, "Oxfam", 500, ScheduleFrequency.WEEKLY,
-                        1, null, LocalDate.of(2026, 12, 14), ScheduleStatus.ACTIVE, null, List.of())));
+                        1, null, LocalDate.of(2026, 12, 14), ScheduleStatus.ACTIVE, null, List.of())),
+                new GiverTierThresholds().standingFor(1750));
     }
 
     private static GivingPortfolio empty() {
         return new GivingPortfolio(0, 0, 0, 0, List.of(), List.of(), List.of(), List.of(),
-                DonationTimeline.of(List.of(), NOW), List.of());
+                DonationTimeline.of(List.of(), NOW), List.of(), new GiverTierThresholds().standingFor(0));
+    }
+
+    private static GivingPortfolio withStanding(long totalGivenPence) {
+        GivingPortfolio e = empty();
+        return new GivingPortfolio(totalGivenPence, e.donationCount(), e.charityCount(), e.monthlyScheduledPence(),
+                e.byCharity(), e.byCause(), e.charitySlices(), e.causeSlices(), e.timeline(), e.upcoming(),
+                new GiverTierThresholds().standingFor(totalGivenPence));
     }
 
     @Test
@@ -150,6 +160,61 @@ class GivingPageControllerWebTest {
                         "<a href=\"/giving\" class=\"font-medium text-stone-900\" aria-current=\"page\">Your giving</a>")))
                 .andExpect(content().string(containsString(
                         "<a href=\"/profile\" class=\"text-stone-500 hover:text-stone-900\">Profile</a>")));
+    }
+
+    // Below Bronze: no ring or tier name, just how far there is to go
+    @Test
+    void noTierShowsTheWayToBronze() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(portfolio());   // £17.50 given
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(content().string(containsString("<div id=\"total-given-tile\" class=\"rounded-xl bg-emerald-600 p-6 text-white shadow-sm\">")))
+                .andExpect(content().string(not(containsString("id=\"giver-tier\""))))
+                .andExpect(content().string(containsString("£32.50 to Bronze")));
+    }
+
+    @Test
+    void tileShowsTheTierRingNameAndProgress() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(withStanding(124_000));   // £1,240: Gold
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(content().string(containsString("class=\"rounded-xl bg-emerald-600 p-6 text-white shadow-sm tier-tile tier-gold\"")))
+                .andExpect(content().string(containsString(">Gold giver</p>")))
+                .andExpect(content().string(containsString("£3,760.00 to Diamond")));
+    }
+
+    @Test
+    void diamondIsTheTopTier() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(withStanding(500_000));
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(content().string(containsString("tier-tile tier-diamond")))
+                .andExpect(content().string(containsString(">Diamond giver</p>")))
+                .andExpect(content().string(containsString(">Top tier</p>")));
+    }
+
+    // The header's balance badge gets the ring too, named in its tooltip and for screen readers
+    @Test
+    void headerBadgeShowsTheTier() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(empty());
+        when(userRepository.totalGivenPence(7L)).thenReturn(30_000L);   // £300: Silver
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(content().string(containsString("tier-silver")))
+                .andExpect(content().string(containsString("title=\"Silver giver · £300.00 given\"")))
+                .andExpect(content().string(containsString("<span class=\"sr-only\">, Silver giver</span>")))
+                .andExpect(content().string(containsString("@import url(\"/css/tiers.css\");")));
+    }
+
+    @Test
+    void headerBadgeHasNoRingBelowBronze() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(empty());
+        when(userRepository.totalGivenPence(7L)).thenReturn(4_999L);
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(content().string(containsString("<span id=\"nav-balance\"")))
+                .andExpect(content().string(not(containsString("tier-bronze"))))
+                .andExpect(content().string(not(containsString(" giver · "))));
     }
 
     @Test

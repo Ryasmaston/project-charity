@@ -36,7 +36,7 @@ class GivingServiceTest {
     private final ScheduledDonationService scheduledDonationService = mock(ScheduledDonationService.class);
     private final MarketDataService marketDataService = mock(MarketDataService.class);
     private final GivingService service = new GivingService(transactionService, scheduledDonationService,
-            marketDataService, Clock.fixed(NOW, ZoneOffset.UTC));
+            marketDataService, new GiverTierThresholds(), Clock.fixed(NOW, ZoneOffset.UTC));
 
     private final Charity oxfam = charity(1L, "Oxfam", OXFAM_NUMBER);
     private final Charity rspca = charity(2L, "RSPCA", RSPCA_NUMBER);
@@ -85,6 +85,15 @@ class GivingServiceTest {
         assertThat(p.byCharity()).containsExactly(
                 new CharityGiving(2L, "RSPCA", RSPCA_NUMBER, 2000, 1, Instant.parse("2026-11-01T10:00:00Z")),
                 new CharityGiving(1L, "Oxfam", OXFAM_NUMBER, 1200, 2, Instant.parse("2026-12-08T10:00:00Z")));
+    }
+
+    // The tier comes from the lifetime total: £60 is Bronze (from £50), £190 short of Silver (£250)
+    @Test
+    void standingIsTheTierOfTheTotalGiven() {
+        given(donation(oxfam, 4000, "2026-12-01T10:00:00Z"), donation(rspca, 2000, "2026-11-01T10:00:00Z"));
+
+        assertThat(service.portfolioFor(7L).standing()).isEqualTo(
+                new GiverTierThresholds.Standing(GiverTier.BRONZE, 6000, GiverTier.SILVER, 19000));
     }
 
     @Test
