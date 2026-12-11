@@ -42,6 +42,8 @@ public class SecurityConfig {
                         .requestMatchers("/images/**", "/error").permitAll()
                         // The profile page belongs to user accounts (it always shows the logged-in user's own profile)
                         .requestMatchers("/profile", "/profile/**").hasAuthority(ROLE_USER)
+                        // The dashboard belongs to charity accounts (it always shows the logged-in charity's own stats)
+                        .requestMatchers("/dashboard").hasAuthority(ROLE_CHARITY)
                         // Only user accounts can change, top up or delete users (ownership is checked in UserController)
                         .requestMatchers(HttpMethod.POST, "/api/users/**").hasAuthority(ROLE_USER)
                         .requestMatchers(HttpMethod.PUT, "/api/users/**").hasAuthority(ROLE_USER)

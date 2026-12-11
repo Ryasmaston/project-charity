@@ -20,6 +20,9 @@ public interface SavedCharityRepository extends JpaRepository<SavedCharity, Long
 
     boolean existsByUserIdAndCharityId(Long userId, Long charityId);
 
+    // How many users have saved a charity (the charity dashboard)
+    long countByCharityId(Long charityId);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("DELETE FROM SavedCharity s WHERE s.user.id = :userId AND s.charity.id = :charityId")
     void deleteByUserIdAndCharityId(@Param("userId") Long userId, @Param("charityId") Long charityId);
