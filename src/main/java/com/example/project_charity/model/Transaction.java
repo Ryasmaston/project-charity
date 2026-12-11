@@ -22,15 +22,17 @@ public class Transaction {
     @JoinColumn(name = "charity_id")
     private Charity charity;
 
-    private Integer pointsAmount;
+    // In pence (GBP). The column is still called points_amount from before the site used money.
+    @Column(name = "points_amount")
+    private Integer amountPence;
     private Instant createdAt;
 
     public Transaction() {}
 
-    public Transaction(User user, Charity charity, Integer pointsAmount) {
+    public Transaction(User user, Charity charity, Integer amountPence) {
         this.user = user;
         this.charity = charity;
-        this.pointsAmount = pointsAmount;
+        this.amountPence = amountPence;
         this.createdAt = Instant.now();
     }
 }

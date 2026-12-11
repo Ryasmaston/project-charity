@@ -85,7 +85,7 @@ class PublicPieControllerWebTest {
                 .andExpect(jsonPath("$[0].slices[0].charityName").value("Oxfam"))
                 .andExpect(jsonPath("$..auth0Id").doesNotExist())
                 .andExpect(jsonPath("$..email").doesNotExist())
-                .andExpect(jsonPath("$..points").doesNotExist());
+                .andExpect(jsonPath("$..raisedPence").doesNotExist());
     }
 
     @Test

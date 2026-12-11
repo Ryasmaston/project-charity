@@ -4,7 +4,9 @@ import com.example.project_charity.model.Charity;
 import com.example.project_charity.repository.CharityRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
-import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -19,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/charities")
@@ -36,10 +37,10 @@ public class CharitiesController {
 
     // CREATE lives in AccountController: first login chooses USER or CHARITY.
 
-    // READ (all)
+    // READ (all): paged, as there's a row for every registered charity (~170k). ?page=0&size=50&sort=name
     @GetMapping
-    public List<Charity> getAllCharities() {
-        return charityRepository.findAll();
+    public PagedModel<Charity> getAllCharities(@PageableDefault(size = 50, sort = "name") Pageable pageable) {
+        return new PagedModel<>(charityRepository.findAll(pageable));
     }
 
     // READ (one)
@@ -56,33 +57,29 @@ public class CharitiesController {
     }
 
     // UPDATE: only the logged-in charity's own account; only non-null fields are changed.
-    // Points aren't editable here: they change through transactions.
+    // Balances aren't editable here: they change through transactions.
     @PatchMapping("/{id}")
     @Transactional
     public Charity updateCharity(@PathVariable Long id, @Valid @RequestBody UpdateCharityRequest request,
                                  @AuthenticationPrincipal OidcUser principal) {
         Charity charity = findOwnedOr403(id, principal);
 
-        if (request.name() != null && !request.name().equals(charity.getName())) {
-            if (charityRepository.existsByName(request.name())) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Charity name already taken");
-            }
+        // Names needn't be unique. The daily register import resets a registered charity's name.
+        if (request.name() != null) {
             charity.setName(request.name());
         }
 
         return charityRepository.save(charity);
     }
 
-    // DELETE: only the logged-in charity's own account; refused if the charity already has transactions, so donation history isn't lost
+    // DELETE: only the logged-in charity's own account. The charity is a register row, so it stays (with its
+    // points and donation history); only the link to the login is removed.
     @DeleteMapping("/{id}")
+    @Transactional
     public ResponseEntity<Void> deleteCharity(@PathVariable Long id, @AuthenticationPrincipal OidcUser principal) {
         Charity charity = findOwnedOr403(id, principal);
-        try {
-            charityRepository.delete(charity);
-        } catch (DataIntegrityViolationException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Charity has transactions and can't be deleted");
-        }
+        charity.setAuth0Id(null);
+        charityRepository.save(charity);
         return ResponseEntity.noContent().build();
     }
 

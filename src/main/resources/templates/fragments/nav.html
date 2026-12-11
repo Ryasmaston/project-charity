@@ -10,10 +10,10 @@
 
     The search box finds charities on the register as you type (static/js/nav-search.js).
 
-    navUser and navPoints come from NavModelAdvice. Profile and the points badge are only for user accounts
-    (charity and pending accounts have no profile page or points to spend).
+    navUser and navBalancePence come from NavModelAdvice. Profile and the balance badge are only for user accounts
+    (charity and pending accounts have no profile page or money to spend). Balances are kept in pence and shown in pounds.
     The badge is the same on every page, so the links beside it never move. Its "+" goes to the top-up form
-    on the profile page. #nav-points holds just the number, for the home page's JS to update after a donation.
+    on the profile page. #nav-balance holds just the amount (e.g. "£12.50"), for the pages' JS to update after a donation.
 -->
 <header th:fragment="header(active)" class="border-b border-stone-200 bg-white">
     <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
@@ -36,10 +36,10 @@
             <th:block th:if="${navUser}"><!--/* th:if goes on a wrapper: th:replace runs first on the same tag */-->
                 <a th:replace="~{fragments/nav :: link('/profile', 'Profile', ${active == 'profile'})}"></a>
             </th:block>
-            <a th:if="${navPoints != null}" href="/profile#top-up"
+            <a th:if="${navBalancePence != null}" href="/profile#top-up"
                class="flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-medium text-emerald-700 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
-                <span id="nav-points" class="tabular-nums"
-                      th:text="${#numbers.formatInteger(navPoints, 1, 'COMMA')} + ' pts'">0 pts</span>
+                <span id="nav-balance" class="tabular-nums"
+                      th:text="'£' + ${#numbers.formatDecimal(navBalancePence / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</span>
                 <span class="sr-only">, top up</span>
                 <svg aria-hidden="true" viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="none" stroke="currentColor"
                      stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>

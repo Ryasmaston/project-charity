@@ -5,7 +5,7 @@ import com.example.project_charity.model.Transaction;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.CharityNotFoundException;
-import com.example.project_charity.service.InsufficientPointsException;
+import com.example.project_charity.service.InsufficientFundsException;
 import com.example.project_charity.service.TransactionService;
 import com.example.project_charity.service.UserService;
 import jakarta.validation.Valid;
@@ -55,27 +55,27 @@ public class UserController {
             @Email @Size(max = 100) String email,
             String password) {}
 
-    public record AddPointsRequest(@NotNull @Positive @Max(10_000) Integer amount) {}
+    public record TopUpRequest(@NotNull @Positive @Max(10_000) Integer amountPence) {}
 
     public record DonateRequest(
             @NotNull @Positive Long charityId,
-            @NotNull @Positive @Max(10_000) Integer amount) {}
+            @NotNull @Positive @Max(10_000) Integer amountPence) {}
 
     // What a donation returns: no nested User/Charity, so no auth0Ids leak
     public record DonationResponse(Long transactionId, Long charityId, String charityName,
-                                   int amount, int userPointsRemaining, Instant createdAt) {
+                                   int amountPence, int balancePenceRemaining, Instant createdAt) {
         static DonationResponse from(Transaction t) {
             return new DonationResponse(t.getId(), t.getCharity().getId(), t.getCharity().getName(),
-                    t.getPointsAmount(), t.getUser().getPoints(), t.getCreatedAt());
+                    t.getAmountPence(), t.getUser().getBalancePence(), t.getCreatedAt());
         }
     }
 
     // One line of donation history: no nested User/Charity, so no auth0Ids leak
     public record DonationSummary(Long transactionId, Long charityId, String charityName,
-                                  int amount, Instant createdAt) {
+                                  int amountPence, Instant createdAt) {
         static DonationSummary from(Transaction t) {
             return new DonationSummary(t.getId(), t.getCharity().getId(), t.getCharity().getName(),
-                    t.getPointsAmount(), t.getCreatedAt());
+                    t.getAmountPence(), t.getCreatedAt());
         }
     }
 
@@ -98,13 +98,13 @@ public class UserController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
     }
 
-    // PURCHASE (for now just adds points): always the logged-in user's own account
-    @PostMapping("/me/points")
-    public User addPoints(@AuthenticationPrincipal OidcUser principal,
-                          @Valid @RequestBody AddPointsRequest request) {
+    // TOP UP (adds pence to the balance): always the logged-in user's own account
+    @PostMapping("/me/top-up")
+    public User topUp(@AuthenticationPrincipal OidcUser principal,
+                      @Valid @RequestBody TopUpRequest request) {
         User me = userRepository.findByAuth0Id(principal.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-        return userService.addPoints(me.getId(), request.amount());
+        return userService.topUp(me.getId(), request.amountPence());
     }
 
     // READ the logged-in user's donations, newest first
@@ -115,7 +115,7 @@ public class UserController {
         return transactionService.donationsBy(me.getId()).stream().map(DonationSummary::from).toList();
     }
 
-    // DONATE: the logged-in user gives some of their points to a charity
+    // DONATE: the logged-in user gives some of their balance to a charity
     @PostMapping("/me/donations")
     @ResponseStatus(HttpStatus.CREATED)
     public DonationResponse donate(@AuthenticationPrincipal OidcUser principal,
@@ -123,17 +123,17 @@ public class UserController {
         User me = userRepository.findByAuth0Id(principal.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         try {
-            Transaction transaction = transactionService.donate(me.getId(), request.charityId(), request.amount());
+            Transaction transaction = transactionService.donate(me.getId(), request.charityId(), request.amountPence());
             return DonationResponse.from(transaction);
         } catch (CharityNotFoundException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Charity not found");
-        } catch (InsufficientPointsException e) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Not enough points");
+        } catch (InsufficientFundsException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Not enough funds");
         }
     }
 
     // UPDATE: only the logged-in user's own account; only non-null fields are changed and
-    // identity fields are synced to Auth0. Points aren't editable here: they change through transactions.
+    // identity fields are synced to Auth0. Balances aren't editable here: they change through transactions.
     @PatchMapping("/{id}")
     @Transactional
     public User updateUser(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest request,

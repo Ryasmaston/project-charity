@@ -8,7 +8,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const totalOf = (slices) => slices.reduce((sum, s) => sum + s.percentage, 0);
 
-// Same rule as PieService.split: round each share down, leftover points go to the largest slice
+// Same rule as PieService.split: round each share down, leftover pence go to the largest slice (amounts are in pence)
 function splitAmount(amount, percentages) {
     const shares = percentages.map(p => Math.floor(amount * p / 100));
     const largest = percentages.indexOf(Math.max(...percentages));

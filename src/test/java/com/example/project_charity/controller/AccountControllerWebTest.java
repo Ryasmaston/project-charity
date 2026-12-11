@@ -95,7 +95,7 @@ class AccountControllerWebTest {
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/api/users/me"))
                 .andExpect(jsonPath("$.username").value("newbie"))
-                .andExpect(jsonPath("$.points").value(1000));
+                .andExpect(jsonPath("$.balancePence").value(1000));
 
         SecurityContext saved = (SecurityContext) session.getAttribute(
                 HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
@@ -123,7 +123,7 @@ class AccountControllerWebTest {
                 .andExpect(header().string("Location", "/api/charities/me"))
                 .andExpect(jsonPath("$.name").value("OXFAM"))
                 .andExpect(jsonPath("$.charityNumber").value(202918))
-                .andExpect(jsonPath("$.points").value(0));
+                .andExpect(jsonPath("$.raisedPence").value(0));
 
         SecurityContext saved = (SecurityContext) session.getAttribute(
                 HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);

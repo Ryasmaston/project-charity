@@ -23,19 +23,19 @@ public class NavModelAdvice {
 
     private final UserRepository userRepository;
 
-    // User accounts get the Profile link and the points badge; charity and pending accounts get neither
+    // User accounts get the Profile link and the balance badge; charity and pending accounts get neither
     @ModelAttribute("navUser")
     public boolean navUser(@AuthenticationPrincipal OidcUser principal) {
         return isUser(principal);
     }
 
-    // The points badge. Null hides it.
-    @ModelAttribute("navPoints")
-    public Integer navPoints(@AuthenticationPrincipal OidcUser principal) {
+    // The balance badge. Null hides it.
+    @ModelAttribute("navBalancePence")
+    public Integer navBalancePence(@AuthenticationPrincipal OidcUser principal) {
         if (!isUser(principal)) {
             return null;
         }
-        return userRepository.findByAuth0Id(principal.getSubject()).map(User::getPoints).orElse(null);
+        return userRepository.findByAuth0Id(principal.getSubject()).map(User::getBalancePence).orElse(null);
     }
 
     private static boolean isUser(OidcUser principal) {

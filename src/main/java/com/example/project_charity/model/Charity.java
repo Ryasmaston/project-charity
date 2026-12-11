@@ -17,23 +17,30 @@ public class Charity {
     @Column(name = "auth0_id")
     private String auth0Id;
 
-    @Column(nullable = false, unique = true)
+    // Not unique: registered charity names repeat
+    @Column(nullable = false)
     private String name;
 
-    // Charity Commission registered number; null for charities that didn't sign up (e.g. seeded ones)
+    // Charity Commission registered number; null only for dev-seeded demo charities
     @Column(name = "charity_number", unique = true)
     private Long charityNumber;
 
-    private Integer points;
+    // From the daily register extract (RegisterExtractImporter)
+    @Column(name = "latest_income")
+    private Long latestIncome;
 
-    public Charity(String auth0Id, String name, Integer points) {
+    // Total raised in pence (GBP). The column is still called points from before the site used money.
+    @Column(name = "points")
+    private Integer raisedPence;
+
+    public Charity(String auth0Id, String name, Integer raisedPence) {
         this.auth0Id = auth0Id;
         this.name = name;
-        this.points = points;
+        this.raisedPence = raisedPence;
     }
 
-    public Charity(String auth0Id, String name, Long charityNumber, Integer points) {
-        this(auth0Id, name, points);
+    public Charity(String auth0Id, String name, Long charityNumber, Integer raisedPence) {
+        this(auth0Id, name, raisedPence);
         this.charityNumber = charityNumber;
     }
 }

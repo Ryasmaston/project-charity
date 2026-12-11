@@ -8,7 +8,7 @@ import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.CharityNotFoundException;
-import com.example.project_charity.service.InsufficientPointsException;
+import com.example.project_charity.service.InsufficientFundsException;
 import com.example.project_charity.service.TransactionService;
 import com.example.project_charity.service.UserService;
 import org.junit.jupiter.api.Test;
@@ -126,7 +126,7 @@ class UserControllerWebTest {
                 .andExpect(jsonPath("$[0].id").value(1))
                 .andExpect(jsonPath("$[0].username").value("alice"))
                 .andExpect(jsonPath("$[0].email").value("alice@example.com"))
-                .andExpect(jsonPath("$[0].points").value(1000));
+                .andExpect(jsonPath("$[0].balancePence").value(1000));
     }
 
     @Test
@@ -147,50 +147,50 @@ class UserControllerWebTest {
     }
 
     @Test
-    void addPointsTopsUpOwnBalance() throws Exception {
+    void topUpTopsUpOwnBalance() throws Exception {
         when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
-        when(userService.addPoints(1L, 250))
+        when(userService.topUp(1L, 250))
                 .thenReturn(new User(1L, "auth0|alice", "alice", "alice@example.com", 1250));
 
-        mvc.perform(post("/api/users/me/points").with(asAlice())
+        mvc.perform(post("/api/users/me/top-up").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"amount\": 250}"))
+                        .content("{\"amountPence\": 250}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.points").value(1250));
+                .andExpect(jsonPath("$.balancePence").value(1250));
     }
 
     @Test
-    void addPointsWithInvalidAmountReturns400() throws Exception {
-        for (String body : List.of("{\"amount\": 0}", "{\"amount\": -5}", "{}", "{\"amount\": 10001}")) {
-            mvc.perform(post("/api/users/me/points").with(asAlice())
+    void topUpWithInvalidAmountReturns400() throws Exception {
+        for (String body : List.of("{\"amountPence\": 0}", "{\"amountPence\": -5}", "{}", "{\"amountPence\": 10001}")) {
+            mvc.perform(post("/api/users/me/top-up").with(asAlice())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body))
                     .andExpect(status().isBadRequest());
         }
 
-        verify(userService, never()).addPoints(any(), anyInt());
+        verify(userService, never()).topUp(any(), anyInt());
     }
 
     @Test
-    void addPointsWithoutUserRoleReturns403() throws Exception {
-        mvc.perform(post("/api/users/me/points")
+    void topUpWithoutUserRoleReturns403() throws Exception {
+        mvc.perform(post("/api/users/me/top-up")
                         .with(oidcLogin()
                                 .idToken(t -> t.subject("auth0|alice"))
                                 .authorities(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_PENDING)))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"amount\": 250}"))
+                        .content("{\"amountPence\": 250}"))
                 .andExpect(status().isForbidden());
 
-        verify(userService, never()).addPoints(any(), anyInt());
+        verify(userService, never()).topUp(any(), anyInt());
     }
 
     @Test
-    void addPointsWithoutLocalAccountReturns404() throws Exception {
+    void topUpWithoutLocalAccountReturns404() throws Exception {
         when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.empty());
 
-        mvc.perform(post("/api/users/me/points").with(asAlice())
+        mvc.perform(post("/api/users/me/top-up").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"amount\": 250}"))
+                        .content("{\"amountPence\": 250}"))
                 .andExpect(status().isNotFound());
     }
 
@@ -208,7 +208,7 @@ class UserControllerWebTest {
                 .andExpect(jsonPath("$[0].transactionId").value(10))
                 .andExpect(jsonPath("$[0].charityId").value(2))
                 .andExpect(jsonPath("$[0].charityName").value("Save the Owls"))
-                .andExpect(jsonPath("$[0].amount").value(300))
+                .andExpect(jsonPath("$[0].amountPence").value(300))
                 .andExpect(jsonPath("$[0].createdAt").exists())
                 .andExpect(jsonPath("$..auth0Id").doesNotExist());
     }
@@ -221,7 +221,7 @@ class UserControllerWebTest {
                 .andExpect(status().isNotFound());
     }
 
-    private static final String DONATE_BODY = "{\"charityId\": 2, \"amount\": 300}";
+    private static final String DONATE_BODY = "{\"charityId\": 2, \"amountPence\": 300}";
 
     @Test
     void donateReturns201WithDonationSummary() throws Exception {
@@ -230,7 +230,7 @@ class UserControllerWebTest {
         charity.setId(2L);
         charity.setAuth0Id("auth0|charity");
         charity.setName("Save the Owls");
-        charity.setPoints(300);
+        charity.setRaisedPence(300);
         User aliceAfter = new User(1L, "auth0|alice", "alice", "alice@example.com", 700);
         Transaction transaction = new Transaction(aliceAfter, charity, 300);
         transaction.setId(10L);
@@ -243,8 +243,8 @@ class UserControllerWebTest {
                 .andExpect(jsonPath("$.transactionId").value(10))
                 .andExpect(jsonPath("$.charityId").value(2))
                 .andExpect(jsonPath("$.charityName").value("Save the Owls"))
-                .andExpect(jsonPath("$.amount").value(300))
-                .andExpect(jsonPath("$.userPointsRemaining").value(700))
+                .andExpect(jsonPath("$.amountPence").value(300))
+                .andExpect(jsonPath("$.balancePenceRemaining").value(700))
                 .andExpect(jsonPath("$.createdAt").exists())
                 .andExpect(jsonPath("$..auth0Id").doesNotExist());
     }
@@ -252,11 +252,11 @@ class UserControllerWebTest {
     @Test
     void donateWithInvalidBodyReturns400() throws Exception {
         for (String body : List.of(
-                "{\"charityId\": 2, \"amount\": 0}",
-                "{\"charityId\": 2, \"amount\": -5}",
-                "{\"charityId\": 2, \"amount\": 10001}",
+                "{\"charityId\": 2, \"amountPence\": 0}",
+                "{\"charityId\": 2, \"amountPence\": -5}",
+                "{\"charityId\": 2, \"amountPence\": 10001}",
                 "{\"charityId\": 2}",
-                "{\"amount\": 300}",
+                "{\"amountPence\": 300}",
                 "{}")) {
             mvc.perform(post("/api/users/me/donations").with(asAlice())
                             .contentType(MediaType.APPLICATION_JSON)
@@ -304,9 +304,9 @@ class UserControllerWebTest {
     }
 
     @Test
-    void donateWithNotEnoughPointsReturns409() throws Exception {
+    void donateWithNotEnoughFundsReturns409() throws Exception {
         when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
-        when(transactionService.donate(1L, 2L, 300)).thenThrow(new InsufficientPointsException("Not enough points"));
+        when(transactionService.donate(1L, 2L, 300)).thenThrow(new InsufficientFundsException("Not enough funds"));
 
         mvc.perform(post("/api/users/me/donations").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -327,15 +327,15 @@ class UserControllerWebTest {
     }
 
     @Test
-    void patchIgnoresPoints() throws Exception {
+    void patchIgnoresBalance() throws Exception {
         when(userRepository.findById(1L)).thenReturn(Optional.of(alice));
         when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
 
         mvc.perform(patch("/api/users/1").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"points\": 999999}"))
+                        .content("{\"balancePence\": 999999}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.points").value(1000));
+                .andExpect(jsonPath("$.balancePence").value(1000));
     }
 
     @Test

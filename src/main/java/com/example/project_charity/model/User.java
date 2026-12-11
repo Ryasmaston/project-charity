@@ -30,12 +30,14 @@ public class User {
     @Column(nullable = false, unique = true, length = 100)
     private String email;
 
-    private Integer points;
+    // Balance in pence (GBP). The column is still called points from before the site used money.
+    @Column(name = "points")
+    private Integer balancePence;
 
-    public User(String auth0Id, String username, String email, Integer points) {
+    public User(String auth0Id, String username, String email, Integer balancePence) {
         this.auth0Id = auth0Id;
         this.username = username;
         this.email = email;
-        this.points = points;
+        this.balancePence = balancePence;
     }
 }

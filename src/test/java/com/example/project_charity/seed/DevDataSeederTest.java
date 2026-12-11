@@ -76,7 +76,7 @@ class DevDataSeederTest {
     }
 
     @Test
-    void seedUsersHaveExpectedUsernameEmailPointsAndNoAuth0Id() {
+    void seedUsersHaveExpectedUsernameEmailBalanceAndNoAuth0Id() {
         seeder.seed(NOW);
 
         for (int i = 1; i <= 10; i++) {
@@ -89,14 +89,14 @@ class DevDataSeederTest {
     }
 
     @Test
-    void charityPointsEqualSumOfTheirTransactions() {
+    void charityRaisedPenceEqualsSumOfTheirTransactions() {
         seeder.seed(NOW);
 
         for (String name : SEED_CHARITY_NAMES) {
-            Integer points = jdbcTemplate.queryForObject(
+            Integer raisedPence = jdbcTemplate.queryForObject(
                     "SELECT points FROM charities WHERE name = ?", Integer.class, name);
             int total = donations(name).stream().mapToInt(Donation::amount).sum();
-            assertThat(points).as(name).isEqualTo(total).isPositive();
+            assertThat(raisedPence).as(name).isEqualTo(total).isPositive();
         }
     }
 
@@ -197,9 +197,9 @@ class DevDataSeederTest {
     }
 
     @Test
-    void realUserDonationToSeedCharitySurvivesReseedingAndCountsInPoints() {
+    void realUserDonationToSeedCharitySurvivesReseedingAndCountsInRaisedPence() {
         seeder.seed(NOW);
-        int seededPoints = charityPoints(QUIET_1);
+        int seededPence = charityRaisedPence(QUIET_1);
         Long aliceId = insertAlice();
         Long donationId = jdbcTemplate.queryForObject(
                 "INSERT INTO transactions (user_id, charity_id, points_amount, created_at) " +
@@ -211,11 +211,11 @@ class DevDataSeederTest {
 
         assertThat(count("SELECT count(*) FROM transactions WHERE id = ?", donationId)).isEqualTo(1);
         int total = donations(QUIET_1).stream().mapToInt(Donation::amount).sum();
-        assertThat(charityPoints(QUIET_1)).isEqualTo(seededPoints + 500).isEqualTo(total);
+        assertThat(charityRaisedPence(QUIET_1)).isEqualTo(seededPence + 500).isEqualTo(total);
     }
 
     @Test
-    void reseedingResetsSeedUserPointsTo1000() {
+    void reseedingResetsSeedUserBalanceTo1000() {
         seeder.seed(NOW);
         jdbcTemplate.update("UPDATE users SET points = 5 WHERE username = 'seed_user_1'");
         clearPersistenceContext();
@@ -358,7 +358,7 @@ class DevDataSeederTest {
                 Long.class);
     }
 
-    private int charityPoints(String name) {
+    private int charityRaisedPence(String name) {
         return count("SELECT points FROM charities WHERE name = ?", name);
     }
 

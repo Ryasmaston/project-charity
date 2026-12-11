@@ -1,8 +1,15 @@
 package com.example.project_charity.controller;
 
 import com.example.project_charity.charitycommission.CharityCommissionUnavailableException;
+import com.example.project_charity.model.Charity;
+import com.example.project_charity.model.User;
+import com.example.project_charity.repository.CharityRepository;
+import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.CharityProfileService;
+import com.example.project_charity.service.SavedCharityService;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -17,11 +24,21 @@ import java.util.OptionalLong;
 @Controller
 public class CharitiesPageController {
 
+    private final CharityRepository charityRepository;
     private final CharityProfileService charityProfileService;
+    private final UserRepository userRepository;
+    private final SavedCharityService savedCharityService;
 
-    public CharitiesPageController(CharityProfileService charityProfileService) {
+    public CharitiesPageController(CharityProfileService charityProfileService, CharityRepository charityRepository,
+                                   UserRepository userRepository, SavedCharityService savedCharityService) {
         this.charityProfileService = charityProfileService;
+        this.charityRepository = charityRepository;
+        this.userRepository = userRepository;
+        this.savedCharityService = savedCharityService;
     }
+
+    // The account a charity on the register has with us, if it signed up: just what the donate form needs (no auth0Id)
+    public record RegisteredCharity(Long id, String name) {}
 
     static final String NO_RANDOM_CHARITY = "We couldn't pick a random charity just now. Please try again shortly.";
 
@@ -37,9 +54,24 @@ public class CharitiesPageController {
     }
 
     @GetMapping("/charities/{registeredNumber:\\d+}")
-    public String showCharity(@PathVariable long registeredNumber, Model model) {
+    public String showCharity(@AuthenticationPrincipal OidcUser principal, @PathVariable long registeredNumber,
+                              Model model) {
         model.addAttribute("charity", charityProfileService.findClassicCharity(registeredNumber)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+        // Set when the charity is in our charities table, so users can save it and schedule donations to it
+        Long platformCharityId = charityRepository.findByCharityNumber(registeredNumber)
+                .map(Charity::getId).orElse(null);
+        model.addAttribute("platformCharityId", platformCharityId);
+        // Whether the Save button starts as "Saved" (only user accounts have saved charities)
+        model.addAttribute("saved", platformCharityId != null && principal != null
+                && userRepository.findByAuth0Id(principal.getSubject())
+                        .map(User::getId)
+                        .map(userId -> savedCharityService.isSaved(userId, platformCharityId))
+                        .orElse(false));
+        // Only charities that have registered with us can receive donations; null shows the "not registered" box
+        model.addAttribute("registeredCharity", charityRepository.findByCharityNumber(registeredNumber)
+                .map(c -> new RegisteredCharity(c.getId(), c.getName()))
+                .orElse(null));
         return "charities/show";
     }
 

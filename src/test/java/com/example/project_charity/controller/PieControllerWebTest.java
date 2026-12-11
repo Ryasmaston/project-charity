@@ -10,7 +10,7 @@ import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.DuplicatePieNameException;
-import com.example.project_charity.service.InsufficientPointsException;
+import com.example.project_charity.service.InsufficientFundsException;
 import com.example.project_charity.service.InvalidPieException;
 import com.example.project_charity.service.PieNotFoundException;
 import com.example.project_charity.service.PieService;
@@ -236,29 +236,29 @@ class PieControllerWebTest {
                 new Transaction(aliceAfter, oxfam, 60), new Transaction(aliceAfter, shelter, 40)));
 
         mvc.perform(post("/api/users/me/pies/5/donations").with(asAlice())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 100}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"amountPence\": 100}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.amount").value(100))
-                .andExpect(jsonPath("$.userPointsRemaining").value(900))
+                .andExpect(jsonPath("$.amountPence").value(100))
+                .andExpect(jsonPath("$.balancePenceRemaining").value(900))
                 .andExpect(jsonPath("$.donations[0].charityName").value("Oxfam"))
-                .andExpect(jsonPath("$.donations[0].amount").value(60))
-                .andExpect(jsonPath("$.donations[1].amount").value(40))
+                .andExpect(jsonPath("$.donations[0].amountPence").value(60))
+                .andExpect(jsonPath("$.donations[1].amountPence").value(40))
                 .andExpect(jsonPath("$..auth0Id").doesNotExist());
     }
 
     @Test
-    void donateViaPieWithTooFewPointsReturns409() throws Exception {
-        when(pieService.donateViaPie(1L, 5L, 5000)).thenThrow(new InsufficientPointsException("Not enough points"));
+    void donateViaPieWithTooFewFundsReturns409() throws Exception {
+        when(pieService.donateViaPie(1L, 5L, 5000)).thenThrow(new InsufficientFundsException("Not enough funds"));
 
         mvc.perform(post("/api/users/me/pies/5/donations").with(asAlice())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 5000}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"amountPence\": 5000}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("Not enough points"));
+                .andExpect(jsonPath("$.message").value("Not enough funds"));
     }
 
     @Test
     void donateViaPieWithInvalidAmountReturns400() throws Exception {
-        for (String body : List.of("{\"amount\": 0}", "{\"amount\": -1}", "{\"amount\": 10001}", "{}")) {
+        for (String body : List.of("{\"amountPence\": 0}", "{\"amountPence\": -1}", "{\"amountPence\": 10001}", "{}")) {
             mvc.perform(post("/api/users/me/pies/5/donations").with(asAlice())
                             .contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest());
@@ -278,7 +278,7 @@ class PieControllerWebTest {
         mvc.perform(delete("/api/users/me/pies/5").with(asPendingAccount()))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/users/me/pies/5/donations").with(asPendingAccount())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 100}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"amountPence\": 100}"))
                 .andExpect(status().isForbidden());
 
         verify(pieService, never()).donateViaPie(anyLong(), anyLong(), anyInt());

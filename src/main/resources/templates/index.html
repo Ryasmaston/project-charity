@@ -29,7 +29,7 @@
                     class="rounded-xl border border-stone-200 bg-white p-6 text-left shadow-sm transition hover:border-emerald-500">
                 <span class="text-2xl">🙋</span>
                 <span class="mt-3 block font-semibold">I want to donate</span>
-                <span class="mt-1 block text-sm text-stone-500">Get 1,000 points to give to the charities you care about.</span>
+                <span class="mt-1 block text-sm text-stone-500">Get £10 to give to the charities you care about.</span>
             </button>
             <form id="choose-charity" class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
                 <span class="text-2xl">🏠</span>
@@ -51,20 +51,20 @@
                 <h1 id="user-name" class="text-3xl font-semibold"></h1>
             </div>
             <div class="text-right">
-                <p class="text-sm text-emerald-100">Your points</p>
-                <p id="user-points" class="text-4xl font-semibold tabular-nums"></p>
+                <p class="text-sm text-emerald-100">Your balance</p>
+                <p id="user-balance" class="text-4xl font-semibold tabular-nums"></p>
             </div>
         </div>
-        <form id="add-points" class="mt-6 flex flex-wrap gap-2">
-            <input name="amount" type="number" min="1" max="10000" required placeholder="Amount"
+        <form id="top-up" class="mt-6 flex flex-wrap gap-2">
+            <input name="amount" type="number" min="0.01" max="100" step="0.01" required placeholder="£"
                    class="w-36 rounded-md border-0 px-3 py-2 text-sm text-stone-800">
             <button class="rounded-md bg-white px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50">
-                Top up points
+                Top up
             </button>
         </form>
     </section>
 
-    <!-- Pies: saved splits of points across several charities (users only) -->
+    <!-- Pies: saved splits of money across several charities (users only) -->
     <section id="pies-section" class="hidden">
         <div class="flex items-baseline justify-between">
             <div>
@@ -103,7 +103,9 @@
 
                 <div>
                     <ul id="pie-editor-rows" class="space-y-2"></ul>
-                    <p id="pie-editor-no-charities" class="hidden text-sm text-stone-500">There are no charities to add yet.</p>
+                    <p id="pie-editor-no-charities" class="hidden text-sm text-stone-500">
+                        Save charities from their pages to add them to a pie.
+                    </p>
                     <div class="mt-3 flex flex-wrap gap-2">
                         <button type="button" id="pie-add-slice"
                                 class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:border-emerald-500 disabled:opacity-40">
@@ -140,16 +142,16 @@
                 <h1 id="charity-name" class="text-3xl font-semibold"></h1>
             </div>
             <div class="text-right">
-                <p class="text-sm text-stone-400">Points raised</p>
-                <p id="charity-points" class="text-4xl font-semibold text-emerald-400 tabular-nums"></p>
+                <p class="text-sm text-stone-400">Raised</p>
+                <p id="charity-raised" class="text-4xl font-semibold text-emerald-400 tabular-nums"></p>
             </div>
         </div>
     </section>
 
-    <!-- Charities to support -->
+    <!-- Charities to support: a user's saved charities; charity accounts see the most-supported charities -->
     <section id="charities-section" class="hidden">
         <div class="flex items-baseline justify-between">
-            <h2 class="text-xl font-semibold">Charities</h2>
+            <h2 id="charities-title" class="text-xl font-semibold">Charities</h2>
             <a href="/charities/random" class="text-sm text-emerald-700 hover:underline">Show me a random charity</a>
         </div>
         <div id="charity-grid" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
@@ -174,6 +176,10 @@
     const $ = (id) => document.getElementById(id);
     const show = (id, visible = true) => $(id).classList.toggle('hidden', !visible);
     const fmt = (n) => (n ?? 0).toLocaleString();
+    // Money is kept in pence and shown in pounds, e.g. 1250 -> "£12.50"
+    const gbp = (pence) => ((pence ?? 0) / 100).toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
+    // What the user typed in pounds, as whole pence (the inputs' step="0.01" stops fractions of a penny)
+    const toPence = (pounds) => Math.round(Number(pounds) * 100);
     let me = null; // { type: 'USER' | 'CHARITY' | 'PENDING', data }
 
     async function api(method, url, body) {
@@ -230,8 +236,12 @@
 
         if (!others.length) {
             const empty = document.createElement('p');
-            empty.className = 'text-sm text-stone-500';
-            empty.textContent = 'No charities yet.';
+            empty.className = me.type === 'USER'
+                ? 'col-span-full rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500'
+                : 'text-sm text-stone-500';
+            empty.textContent = me.type === 'USER'
+                ? "You haven't saved any charities yet. Find one with the search bar or try a random charity, then press Save on its page."
+                : 'No charities yet.';
             grid.append(empty);
             return;
         }
@@ -246,16 +256,25 @@
 
             const name = document.createElement('h3');
             name.className = 'mt-3 font-semibold';
-            name.textContent = charity.name;
+            if (charity.charityNumber) {
+                // its page, where it can be unsaved
+                const link = document.createElement('a');
+                link.href = `/charities/${charity.charityNumber}`;
+                link.className = 'hover:text-emerald-700 hover:underline';
+                link.textContent = charity.name;
+                name.append(link);
+            } else {
+                name.textContent = charity.name;
+            }
 
             const raised = document.createElement('p');
             raised.className = 'text-sm text-stone-500';
-            raised.textContent = `${fmt(charity.points)} points raised`;
+            raised.textContent = `${gbp(charity.raisedPence)} raised`;
 
             card.append(initial, name, raised);
 
             if (me.type === 'USER') {
-                card.append(donateForm(charity));
+                card.append(donateForm(charity), scheduleLink(`charity:${charity.id}`, charity.name, 'mt-2 self-start'));
             }
             grid.append(card);
         }
@@ -268,10 +287,11 @@
         const amount = document.createElement('input');
         amount.name = 'amount';
         amount.type = 'number';
-        amount.min = '1';
-        amount.max = '10000';
+        amount.min = '0.01';
+        amount.max = '100';
+        amount.step = '0.01';
         amount.required = true;
-        amount.placeholder = 'Points';
+        amount.placeholder = '£';
         amount.className = 'w-full min-w-0 rounded-md border border-stone-300 px-3 py-2 text-sm';
 
         const button = document.createElement('button');
@@ -283,11 +303,11 @@
             ev.preventDefault();
             button.disabled = true;
             try {
-                await api('POST', '/api/users/me/donations', { charityId: charity.id, amount: Number(amount.value) });
-                toast(`Donated ${fmt(Number(amount.value))} points to ${charity.name}`);
+                await api('POST', '/api/users/me/donations', { charityId: charity.id, amountPence: toPence(amount.value) });
+                toast(`Donated ${gbp(toPence(amount.value))} to ${charity.name}`);
                 await render();
             } catch (e) {
-                toast(errorText(e, 'Not enough points'), false);
+                toast(errorText(e, 'Not enough funds'), false);
                 button.disabled = false;
             }
         };
@@ -306,7 +326,7 @@
 
             const detail = document.createElement('span');
             detail.className = 'text-stone-500 tabular-nums';
-            detail.textContent = `${fmt(d.amount)} pts · ${new Date(d.createdAt).toLocaleDateString()}`;
+            detail.textContent = `${gbp(d.amountPence)} · ${new Date(d.createdAt).toLocaleDateString()}`;
 
             row.append(what, detail);
             list.append(row);
@@ -320,18 +340,31 @@
 
     // PIE_COLOURS, MAX_SLICES, SVG_NS, totalOf, splitAmount, drawDonut and linkedDonut come from /js/pie-chart.js
 
-    let allCharities = [];
+    // savedCharities: what the editor's dropdowns offer. knownCharities: those plus every charity in a pie
+    // (slices carry charityId and charityName), so names can be shown and an older pie, or a copy of someone
+    // else's, keeps its slices for charities that aren't saved.
+    let savedCharities = [];
+    let knownCharities = [];
     let myPies = [];
     // the pie being edited: { id, copiedFromPieId, slices: [{ charityId, percentage, colour }], highlight }
     let editor = null;
 
-    const charityName = (id) => allCharities.find(c => c.id === id)?.name ?? 'Unknown charity';
+    const charityName = (id) => knownCharities.find(c => c.id === id)?.name ?? 'Unknown charity';
+    // The editor drops slices whose charity it doesn't know
+    function addSliceCharities(slices) {
+        for (const s of slices) {
+            if (!knownCharities.some(c => c.id === s.charityId)) {
+                knownCharities.push({ id: s.charityId, name: s.charityName });
+            }
+        }
+    }
     const apiMessage = (e, conflict) => e.data?.message || errorText(e, conflict);
 
     // ----- Saved pies -----
 
     function renderPies(pies) {
         myPies = pies;
+        pies.forEach(p => addSliceCharities(p.slices));
         const list = $('pie-list');
         list.replaceChildren(...pies.map(pieCard));
         show('pie-empty', pies.length === 0 && !editor);
@@ -418,6 +451,7 @@
         remove.textContent = 'Delete';
         remove.onclick = () => deletePie(pie);
         actions.append(edit, remove);
+        if (!needsUpdating) actions.prepend(scheduleLink(`pie:${pie.id}`, pie.name));
         card.append(actions);
 
         return card;
@@ -430,11 +464,12 @@
         fields.className = 'flex gap-2';
         const amount = document.createElement('input');
         amount.type = 'number';
-        amount.min = '1';
-        amount.max = '10000';
+        amount.min = '0.01';
+        amount.max = '100';
+        amount.step = '0.01';
         amount.required = true;
-        amount.placeholder = 'Points';
-        amount.setAttribute('aria-label', `Points to donate through ${pie.name}`);
+        amount.placeholder = '£';
+        amount.setAttribute('aria-label', `Pounds to donate through ${pie.name}`);
         amount.className = 'w-full min-w-0 rounded-md border border-stone-300 px-3 py-2 text-sm';
         const button = document.createElement('button');
         button.className = 'shrink-0 rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700';
@@ -445,14 +480,14 @@
         const preview = document.createElement('p');
         preview.className = 'mt-2 min-h-5 text-xs text-stone-500 tabular-nums';
         amount.oninput = () => {
-            const value = Number(amount.value);
+            const value = toPence(amount.value);
             if (!Number.isInteger(value) || value < 1) {
                 preview.textContent = '';
                 return;
             }
             const shares = splitAmount(value, slices.map(s => s.percentage));
             preview.textContent = slices
-                .map((s, i) => shares[i] > 0 ? `${s.name} ${fmt(shares[i])}` : null)
+                .map((s, i) => shares[i] > 0 ? `${s.name} ${gbp(shares[i])}` : null)
                 .filter(Boolean)
                 .join(' · ');
         };
@@ -462,16 +497,26 @@
             ev.preventDefault();
             button.disabled = true;
             try {
-                const result = await api('POST', `/api/users/me/pies/${pie.id}/donations`, { amount: Number(amount.value) });
+                const result = await api('POST', `/api/users/me/pies/${pie.id}/donations`, { amountPence: toPence(amount.value) });
                 const count = result.donations.length;
-                toast(`Donated ${fmt(result.amount)} points across ${count} ${count === 1 ? 'charity' : 'charities'}`);
+                toast(`Donated ${gbp(result.amountPence)} across ${count} ${count === 1 ? 'charity' : 'charities'}`);
                 await render();
             } catch (e) {
-                toast(apiMessage(e, 'Not enough points'), false);
+                toast(apiMessage(e, 'Not enough funds'), false);
                 button.disabled = false;
             }
         };
         return form;
+    }
+
+    // Opens the profile page's new schedule form with this charity or pie already picked
+    function scheduleLink(target, name, extraClass = '') {
+        const link = document.createElement('a');
+        link.href = `/profile?schedule=${encodeURIComponent(target)}#schedules`;
+        link.className = `text-sm text-emerald-700 hover:text-emerald-900 ${extraClass}`;
+        link.textContent = 'Schedule';
+        link.setAttribute('aria-label', `Schedule regular donations to ${name}`);
+        return link;
     }
 
     async function deletePie(pie) {
@@ -495,14 +540,14 @@
             copiedFromPieId: draft?.copiedFromPieId ?? null,
             slices: start
                 ? start.slices
-                    .filter(s => allCharities.some(c => c.id === s.charityId))
+                    .filter(s => knownCharities.some(c => c.id === s.charityId))
                     .slice(0, MAX_SLICES)
                     .map((s, i) => ({ charityId: s.charityId, percentage: s.percentage, colour: PIE_COLOURS[i] }))
                 : [],
             highlight: null,
         };
-        if (!start && allCharities.length) {
-            editor.slices.push({ charityId: allCharities[0].id, percentage: 100, colour: PIE_COLOURS[0] });
+        if (!start && savedCharities.length) {
+            editor.slices.push({ charityId: savedCharities[0].id, percentage: 100, colour: PIE_COLOURS[0] });
         }
         $('pie-editor-title').textContent = pie ? `Edit "${pie.name}"` : draft?.title ?? 'New pie';
         $('pie-name').value = start?.name ?? '';
@@ -540,7 +585,11 @@
             const select = document.createElement('select');
             select.className = 'w-40 min-w-0 rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm';
             select.setAttribute('aria-label', `Charity for slice ${i + 1}`);
-            for (const charity of allCharities) {
+            // Saved charities only, plus this slice's own charity if it isn't saved (e.g. unsaved since the pie was made)
+            const options = savedCharities.some(c => c.id === slice.charityId)
+                ? savedCharities
+                : [{ id: slice.charityId, name: charityName(slice.charityId) }, ...savedCharities];
+            for (const charity of options) {
                 const option = document.createElement('option');
                 option.value = charity.id;
                 option.textContent = charity.name;
@@ -647,12 +696,12 @@
             status.classList.add('text-emerald-700');
         }
 
-        const maxSlices = Math.min(MAX_SLICES, allCharities.length);
-        $('pie-add-slice').disabled = editor.slices.length >= maxSlices;
+        const unusedSaved = savedCharities.some(c => !editor.slices.some(s => s.charityId === c.id));
+        $('pie-add-slice').disabled = editor.slices.length >= MAX_SLICES || !unusedSaved;
         $('pie-add-slice').title = editor.slices.length >= MAX_SLICES ? `A pie can have at most ${MAX_SLICES} charities` : '';
         $('pie-split-evenly').disabled = editor.slices.length === 0;
         $('pie-save').disabled = total !== 100 || !named || !editor.slices.length;
-        show('pie-editor-no-charities', allCharities.length === 0);
+        show('pie-editor-no-charities', savedCharities.length === 0);
     }
 
     $('new-pie').onclick = () => openEditor();
@@ -660,7 +709,7 @@
     $('pie-name').oninput = () => updateEditor();
 
     $('pie-add-slice').onclick = () => {
-        const unused = allCharities.find(c => !editor.slices.some(s => s.charityId === c.id));
+        const unused = savedCharities.find(c => !editor.slices.some(s => s.charityId === c.id));
         if (!unused) return;
         const remaining = 100 - totalOf(editor.slices);
         editor.slices.push({
@@ -671,7 +720,7 @@
         renderEditorRows();
     };
 
-    // Whole percentages can't split 100 evenly between e.g. 6 charities, so the spare points are spread round
+    // Whole percentages can't split 100 evenly between e.g. 6 charities, so the spare percentage points are spread round
     // the ring rather than given to the first slices: each boundary lands on the nearest whole percent below
     // where an exact split would put it (k × 100 / n). With 6 slices that's 16, 17, 17, 16, 17, 17, which still
     // splits exactly in half, top to bottom, like a real even split.
@@ -731,6 +780,7 @@
                 }
                 const owner = pie.ownerName ?? 'Project Charity';
                 const taken = myPies.some(p => p.name.toLowerCase() === pie.name.toLowerCase());
+                addSliceCharities(pie.slices);
                 openEditor(null, {
                     title: `Copy "${pie.name}"`,
                     name: taken ? `${pie.name} (${owner})`.slice(0, 50) : pie.name,
@@ -756,23 +806,29 @@
 
         if (me.type === 'USER') {
             $('user-name').textContent = me.data.username;
-            $('user-points').textContent = fmt(me.data.points);
-            // the header's points badge (fragments/nav.html), so it keeps up after a donation or top-up
-            if ($('nav-points')) $('nav-points').textContent = `${fmt(me.data.points)} pts`;
+            $('user-balance').textContent = gbp(me.data.balancePence);
+            // the header's balance badge (fragments/nav.html), so it keeps up after a donation or top-up
+            if ($('nav-balance')) $('nav-balance').textContent = gbp(me.data.balancePence);
             $('activity-title').textContent = 'Your recent donations';
             renderActivity(await api('GET', '/api/users/me/donations'));
         } else if (me.type === 'CHARITY') {
             $('charity-name').textContent = me.data.name;
-            $('charity-points').textContent = fmt(me.data.points);
+            $('charity-raised').textContent = gbp(me.data.raisedPence);
             $('activity-title').textContent = 'Recent donations received';
             show('activity-list', false);
             show('activity-empty');
             $('activity-empty').textContent = "Nothing here yet. Donations you receive will show up here soon.";
         }
 
-        if (me.type !== 'PENDING') {
-            allCharities = await api('GET', '/api/charities');
-            renderCharities(allCharities);
+        if (me.type === 'USER') {
+            $('charities-title').textContent = 'Your saved charities';
+            savedCharities = await api('GET', '/api/users/me/saved-charities');
+            knownCharities = [...savedCharities];
+            renderCharities(savedCharities);
+        } else if (me.type === 'CHARITY') {
+            // Charity accounts can't save charities, so they see the most-supported ones; GET /api/charities is paged
+            $('charities-title').textContent = 'Charities';
+            renderCharities((await api('GET', '/api/charities?sort=raisedPence,desc&size=50')).content);
         }
 
         show('pies-section', me.type === 'USER');
@@ -794,12 +850,12 @@
         chooseType({ type: 'CHARITY', charityNumber: Number(ev.target.charityNumber.value) });
     };
 
-    $('add-points').onsubmit = async (ev) => {
+    $('top-up').onsubmit = async (ev) => {
         ev.preventDefault();
         try {
-            await api('POST', '/api/users/me/points', { amount: Number(ev.target.amount.value) });
+            await api('POST', '/api/users/me/top-up', { amountPence: toPence(ev.target.amount.value) });
             ev.target.reset();
-            toast('Points added');
+            toast('Balance topped up');
             await render();
         } catch (e) { toast(errorText(e), false); }
     };
