@@ -36,6 +36,10 @@ public class ProfilePageController {
     // In pence (£100): the same cap as the top-up API (UserController.TopUpRequest)
     static final int MAX_TOP_UP = 10_000;
 
+    // The preferences form's "from" value on the welcome page, and the home page notice after saving there
+    static final String WELCOME = "welcome";
+    static final String WELCOME_SAVED = "Thanks! We'll use these to suggest charities for you.";
+
     private final UserRepository userRepository;
     private final UserService userService;
     private final TransactionService transactionService;
@@ -64,14 +68,7 @@ public class ProfilePageController {
         User me = currentUser(principal);
         model.addAttribute("user", me);
         model.addAttribute("balancePence", me.getBalancePence() == null ? 0 : me.getBalancePence());
-        model.addAttribute("categories", CharityCategory.values());
-        model.addAttribute("beneficiaries", CharityBeneficiary.values());
-        model.addAttribute("regions", areaCatalog.regions());
-        model.addAttribute("localAuthorityGroups", areaCatalog.localAuthoritiesByGroup());
-        model.addAttribute("countryGroups", areaCatalog.countriesByGroup());
-        UserPreferences preferences = preferenceService.preferencesFor(me.getId());
-        model.addAttribute("preferences", preferences);
-        model.addAttribute("whereScope", whereScope(preferences));
+        addPreferenceModel(me, model);
         model.addAttribute("transactions", transactionService.donationsBy(me.getId()).stream()
                 .map(UserController.DonationSummary::from).toList());
         model.addAttribute("maxTopUp", MAX_TOP_UP);
@@ -80,18 +77,35 @@ public class ProfilePageController {
         return "profile/index";
     }
 
+    // First login: right after choosing "I want to donate", a new user is sent here to pick causes (or skip).
+    // The same form as the profile's "Causes you care about" (fragments/preferences.html).
+    @GetMapping("/welcome")
+    public String welcome(@AuthenticationPrincipal OidcUser principal, Model model) {
+        User me = currentUser(principal);
+        model.addAttribute("user", me);
+        addPreferenceModel(me, model);
+        return "welcome";
+    }
+
+    // from: which page sent the form. Only "welcome" changes where it goes next, so this can't redirect elsewhere.
     @PostMapping("/profile/preferences")
     public String savePreferences(@AuthenticationPrincipal OidcUser principal,
                                   @RequestParam(name = "categories", required = false) List<CharityCategory> categories,
                                   @RequestParam(name = "beneficiaries", required = false) List<CharityBeneficiary> beneficiaries,
                                   @RequestParam(name = "areas", required = false) List<String> areas,
+                                  @RequestParam(name = "from", required = false) String from,
                                   RedirectAttributes redirect) {
+        boolean fromWelcome = WELCOME.equals(from);
         User me = currentUser(principal);
         try {
             preferenceService.setPreferences(me.getId(), orEmpty(categories), orEmpty(beneficiaries), orEmpty(areas));
         } catch (IllegalArgumentException e) {
             redirect.addFlashAttribute("error", "Some of those areas aren't ones we know. Nothing was saved.");
-            return "redirect:/profile";
+            return fromWelcome ? "redirect:/welcome" : "redirect:/profile";
+        }
+        if (fromWelcome) {
+            redirect.addFlashAttribute("notice", WELCOME_SAVED);
+            return "redirect:/";
         }
         redirect.addFlashAttribute("message", "Preferences saved");
         return "redirect:/profile";
@@ -141,6 +155,18 @@ public class ProfilePageController {
         model.addAttribute("scheduleLatestStart", scheduledDonationService.latestStart());
         model.addAttribute("maxScheduleAmount", ScheduledDonationService.MAX_AMOUNT);
         model.addAttribute("maxActiveSchedules", ScheduledDonationService.MAX_ACTIVE_SCHEDULES);
+    }
+
+    // What the preferences form needs (fragments/preferences.html), on the profile and welcome pages
+    private void addPreferenceModel(User me, Model model) {
+        model.addAttribute("categories", CharityCategory.values());
+        model.addAttribute("beneficiaries", CharityBeneficiary.values());
+        model.addAttribute("regions", areaCatalog.regions());
+        model.addAttribute("localAuthorityGroups", areaCatalog.localAuthoritiesByGroup());
+        model.addAttribute("countryGroups", areaCatalog.countriesByGroup());
+        UserPreferences preferences = preferenceService.preferencesFor(me.getId());
+        model.addAttribute("preferences", preferences);
+        model.addAttribute("whereScope", whereScope(preferences));
     }
 
     // Which "Where" list the page opens on: Global only if every saved area is a country.

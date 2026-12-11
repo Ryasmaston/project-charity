@@ -111,6 +111,22 @@ class HomePageControllerWebTest {
                 .andExpect(content().string(containsString("We couldn&#39;t pick a random charity just now.")));
     }
 
+    // After a new user saves their causes on the welcome page: a green notice, not the amber warning style
+    @Test
+    void homePageShowsTheWelcomeNotice() throws Exception {
+        mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER))
+                        .flashAttr("notice", ProfilePageController.WELCOME_SAVED))
+                .andExpect(content().string(containsString("Thanks! We&#39;ll use these to suggest charities for you.")))
+                .andExpect(content().string(containsString("border-emerald-200 bg-emerald-50")));
+    }
+
+    // A new user goes on to the welcome page after choosing "I want to donate"
+    @Test
+    void choosingToDonateLeadsToTheWelcomePage() throws Exception {
+        mvc.perform(get("/").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
+                .andExpect(content().string(containsString("location.assign('/welcome')")));
+    }
+
     @Test
     void homePageHasNoMessageByDefault() throws Exception {
         mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
