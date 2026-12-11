@@ -30,7 +30,6 @@ public class MarketMethodology {
             "Anything a charity hasn't told the Charity Commission.");
 
     static final List<String> THINGS_TO_KNOW = List.of(
-            "Well-Run leans towards older, larger charities, because Gift Aid and Established favour them.",
             "Charities with no returns due yet don't pass Files on time.",
             "We never rank charities by how little they spend on running costs.");
 
@@ -109,10 +108,6 @@ public class MarketMethodology {
                     "Works on " + index.category().getLabel() + " (a Charity Commission \"What\" category).",
                     focused(),
                     "Largest income first.");
-            case WELL_RUN -> List.of(
-                    "Passes every trust check we use, or all but " + thresholds.getWellRun().getMaxFailedChecks()
-                            + ".",
-                    "Most checks passed first; then a new order every day, the same for everyone.");
             case FOR_YOU -> List.of(
                     "For user accounts with saved causes.",
                     "Works on at least one of your causes, and helps at least one of the groups of people you "

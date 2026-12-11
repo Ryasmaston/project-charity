@@ -88,7 +88,7 @@ class MarketMethodologyPropertyTest {
     }
 
     @Test
-    void checksInUseChangeTheChecklistsWellRunAndTheMethodology() {
+    void checksInUseChangeTheChecklistsAndTheMethodology() {
         CharityMarketSummary charity = indices.getIndex("hidden-gems", 50, Optional.empty()).orElseThrow()
                 .charities().getFirst();
 
@@ -96,7 +96,5 @@ class MarketMethodologyPropertyTest {
                 new TrustCheckResult(TrustCheck.KEY_POLICIES, false));
         assertThat(methodology.methodology().trustChecksInUse())
                 .containsExactly(TrustCheck.FILES_ON_TIME, TrustCheck.KEY_POLICIES);
-        // one of two checks failed: still Well-Run (all but one)
-        assertThat(indices.getIndex("well-run", 50, Optional.empty()).orElseThrow().charities()).hasSize(2);
     }
 }

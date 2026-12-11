@@ -12,7 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-/** Every index, in the order the list shows them: Hidden Gems, Small & Growing, the causes, Well-Run, then personal. */
+/** Every index, in the order the list shows them: Hidden Gems, Small & Growing, the causes, then personal. */
 @Component
 public class MarketIndexCatalog {
 
@@ -64,8 +64,6 @@ public class MarketIndexCatalog {
                 .filter(c -> c != CharityCategory.GENERAL && c != CharityCategory.OTHER)
                 .map(MarketIndexCatalog::cause)
                 .forEach(all::add);
-        all.add(new MarketIndex("well-run", "Well-Run",
-                "Charities that pass all of our trust checks, or all but one.", Kind.WELL_RUN, null));
         all.add(new MarketIndex("for-you", "For You",
                 "Focused charities matching the causes, people and places you saved.", Kind.FOR_YOU, null));
         all.add(new MarketIndex("local-heroes", "Local Heroes",

@@ -59,7 +59,6 @@ class MarketMethodologyTest {
                 .anyMatch(r -> r.contains("at least £10,000"))
                 .anyMatch(r -> r.contains("at least 10%"));
         assertThat(rules(methodology, "cause-animals")).anyMatch(r -> r.contains("Animals"));
-        assertThat(rules(methodology, "well-run")).anyMatch(r -> r.contains("all but 1"));
         assertThat(rules(methodology, "for-you")).anyMatch(r -> r.contains("Most matches first"));
         assertThat(rules(methodology, "local-heroes")).anyMatch(r -> r.contains("1 to 3 local authorities"))
                 .anyMatch(r -> r.contains("£1,000 to £1,000,000"));
@@ -113,7 +112,6 @@ class MarketMethodologyTest {
     @Test
     void listsThingsToKnow() {
         assertThat(methodology().thingsToKnow()).containsExactly(
-                "Well-Run leans towards older, larger charities, because Gift Aid and Established favour them.",
                 "Charities with no returns due yet don't pass Files on time.",
                 "We never rank charities by how little they spend on running costs.");
     }

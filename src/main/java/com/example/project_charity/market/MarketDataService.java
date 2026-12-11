@@ -60,7 +60,7 @@ public class MarketDataService {
                             .flatMap(Optional::stream).toList(),
                     areas.getOrDefault(row.registeredNumber(), List.of()).stream()
                             .map(areasByName::get).filter(Objects::nonNull).toList(),
-                    row.classic(), row.inGoodStanding(), row.onOurApp(), row.importedAt(),
+                    row.classic(), row.inGoodStanding(), row.charityId(), row.importedAt(),
                     trustChecks.evaluate(row.trustFacts()));
         }).toList();
     }

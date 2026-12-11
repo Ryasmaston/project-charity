@@ -6,10 +6,15 @@ import com.example.project_charity.model.CharityCategory;
 import com.example.project_charity.model.OperatingArea;
 
 import java.util.List;
+import java.util.Set;
 
-/** One charity in a Discover list, ready to show (templates/discover/fragments.html :: charityRow). */
+/**
+ * One charity in a Discover list, ready to show (templates/discover/fragments.html :: charityRow). charityId is its
+ * charities.id for the Save button (null: not on our app, so no Save); saved: the user has saved it.
+ */
 public record MarketCharityRow(String name, String profileUrl, List<String> categories, String moreCategories,
-                               List<String> areas, String moreAreas, String trustSummary, List<Check> checks) {
+                               List<String> areas, String moreAreas, String trustSummary, List<Check> checks,
+                               Long charityId, boolean saved) {
 
     static final int CATEGORIES_SHOWN = 3;
     static final int AREAS_SHOWN = 1;
@@ -18,7 +23,8 @@ public record MarketCharityRow(String name, String profileUrl, List<String> cate
     public record Check(String name, boolean passed) {
     }
 
-    public static MarketCharityRow from(CharityMarketSummary charity) {
+    /** savedIds: the charities.id of every charity the user has saved */
+    public static MarketCharityRow from(CharityMarketSummary charity, Set<Long> savedIds) {
         List<String> categories = charity.categories().stream().map(CharityCategory::getLabel).toList();
         List<String> areas = charity.areas().stream().map(OperatingArea::name).toList();
         List<TrustCheckResult> checks = charity.trustChecks();
@@ -31,6 +37,8 @@ public record MarketCharityRow(String name, String profileUrl, List<String> cate
                 areas.stream().limit(AREAS_SHOWN).toList(),
                 MarketFormat.more(areas.size(), AREAS_SHOWN),
                 passed + " of " + checks.size() + " trust checks",
-                checks.stream().map(c -> new Check(c.check().getLabel(), c.passed())).toList());
+                checks.stream().map(c -> new Check(c.check().getLabel(), c.passed())).toList(),
+                charity.charityId(),
+                charity.charityId() != null && savedIds.contains(charity.charityId()));
     }
 }

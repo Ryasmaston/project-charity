@@ -30,12 +30,7 @@
                 Schedule donations
             </a>
             <!-- Saved charities show on the home page, the profile and in the pie editor -->
-            <button type="button" id="save-charity" th:data-charity-id="${platformCharityId}"
-                    th:attr="aria-pressed=${saved}" th:text="${saved} ? '★ Saved' : '☆ Save'"
-                    class="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:border-emerald-500 aria-pressed:border-emerald-500 aria-pressed:text-emerald-700 disabled:opacity-50">
-                ☆ Save
-            </button>
-            <span id="save-status" class="text-sm text-red-700" role="status" aria-live="polite"></span>
+            <th:block th:replace="~{fragments/save-button :: saveButton(${platformCharityId}, ${saved}, 'save-charity')}"></th:block>
         </div>
     </section>
 
@@ -305,38 +300,7 @@
     Project Charity · MVP
 </footer>
 
-<script th:if="${navUser and platformCharityId != null}">
-    (() => {
-        const button = document.getElementById('save-charity');
-        const status = document.getElementById('save-status');
-        const render = (saved) => {
-            button.setAttribute('aria-pressed', String(saved));
-            button.textContent = saved ? '★ Saved' : '☆ Save';
-        };
-
-        button.addEventListener('click', async () => {
-            const saving = button.getAttribute('aria-pressed') !== 'true';
-            button.disabled = true;
-            status.textContent = '';
-            try {
-                const res = await fetch(`/api/users/me/saved-charities/${button.dataset.charityId}`, {
-                    method: saving ? 'PUT' : 'DELETE',
-                    redirect: 'manual', // a redirect here means the session has expired
-                });
-                if (res.type === 'opaqueredirect') {
-                    location.reload();
-                    return;
-                }
-                if (!res.ok) throw new Error(String(res.status));
-                render(saving);
-            } catch (e) {
-                status.textContent = 'Something went wrong, please try again';
-            } finally {
-                button.disabled = false;
-            }
-        });
-    })();
-</script>
+<script th:if="${navUser and platformCharityId != null}" src="/js/save-charity.js" defer></script>
 
 <script th:if="${registeredCharity != null and navUser}">
     (() => {

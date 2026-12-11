@@ -47,7 +47,6 @@ public class MarketIndexThresholds {
     private final HiddenGems hiddenGems = new HiddenGems();
     private final SmallAndGrowing smallAndGrowing = new SmallAndGrowing();
     private final LocalHeroes localHeroes = new LocalHeroes();
-    private final WellRun wellRun = new WellRun();
     private final Trust trust = new Trust();
 
     @Getter
@@ -76,15 +75,8 @@ public class MarketIndexThresholds {
 
     @Getter
     @Setter
-    public static class WellRun {
-        /** Passes every trust check in use except at most this many. */
-        private int maxFailedChecks = 1;
-    }
-
-    @Getter
-    @Setter
     public static class Trust {
-        /** The trust checks Well-Run and the checklists use (all six are available in the extract). */
+        /** The trust checks the checklists use (all six are available in the extract). */
         private List<TrustCheck> checksInUse = new ArrayList<>(Arrays.asList(TrustCheck.values()));
         /** Files on time: every annual return due in this many years arrived by its due date. */
         private int filesOnTimeYears = 3;

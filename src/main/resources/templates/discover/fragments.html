@@ -16,8 +16,8 @@
     full: false for the compact row in the home page's boxes; true adds the trust-check dropdown (list pages).
         <th:block th:each="row : ${rows}"><li th:replace="~{discover/fragments :: charityRow(${row}, true)}"></li></th:block>
 
-    The Donate button is a placeholder until real donations (a later ticket): it's a plain button, not in a form,
-    with no script, so it can't send anything.
+    Save shows only for user accounts (navUser) and charities on our app. A page with rows needs the Save script:
+        <script th:if="${navUser}" src="/js/save-charity.js" defer></script>
 -->
 <li th:fragment="charityRow(row, full)" class="flex flex-wrap items-start justify-between gap-4 p-5">
     <div class="min-w-0 flex-1 space-y-2">
@@ -47,14 +47,8 @@
         </details>
     </div>
 
-    <div class="flex shrink-0 flex-col items-end gap-1">
-        <div class="flex items-center gap-2">
-            <input type="number" placeholder="Points" aria-label="Points to donate" disabled
-                   class="w-24 rounded-md border border-stone-300 bg-stone-50 px-2 py-1.5 text-sm">
-            <button type="button" disabled title="Coming soon"
-                    class="cursor-not-allowed rounded-md bg-emerald-600/50 px-3 py-1.5 text-sm font-medium text-white">Donate</button>
-        </div>
-        <span class="text-xs text-stone-400">Coming soon</span>
+    <div th:if="${navUser and row.charityId != null}" class="flex shrink-0 flex-col items-end gap-1">
+        <th:block th:replace="~{fragments/save-button :: saveButton(${row.charityId}, ${row.saved}, null)}"></th:block>
     </div>
 </li>
 

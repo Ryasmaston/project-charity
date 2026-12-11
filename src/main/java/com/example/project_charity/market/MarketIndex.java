@@ -9,7 +9,7 @@ import com.example.project_charity.service.UserPreferences;
  */
 public record MarketIndex(String id, String name, String description, Kind kind, CharityCategory category) {
 
-    public enum Kind { HIDDEN_GEMS, SMALL_AND_GROWING, CAUSE, WELL_RUN, FOR_YOU, LOCAL_HEROES }
+    public enum Kind { HIDDEN_GEMS, SMALL_AND_GROWING, CAUSE, FOR_YOU, LOCAL_HEROES }
 
     public boolean personal() {
         return kind == Kind.FOR_YOU || kind == Kind.LOCAL_HEROES;

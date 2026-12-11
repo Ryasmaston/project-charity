@@ -9,11 +9,13 @@ import com.example.project_charity.market.MarketIndexCatalog;
 import com.example.project_charity.market.MarketIndexService;
 import com.example.project_charity.market.MarketMethodology;
 import com.example.project_charity.model.CharityBeneficiary;
+import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.CharityCategory;
 import com.example.project_charity.model.OperatingArea;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.CategoryPreferenceService;
 import com.example.project_charity.service.OperatingAreaCatalog;
+import com.example.project_charity.service.SavedCharityService;
 import com.example.project_charity.service.UserPreferences;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -32,6 +34,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -47,10 +50,10 @@ public class MarketsPageController {
 
     /** The Discover home's boxes, in order. Personal lists are only shown to user accounts. */
     private static final List<String> PERSONAL_BOXES = List.of("for-you", "local-heroes");
-    private static final List<String> PUBLIC_BOXES = List.of("hidden-gems", "small-and-growing", "well-run");
+    private static final List<String> PUBLIC_BOXES = List.of("hidden-gems", "small-and-growing");
 
     /** Lists whose order is the daily rotation, so their page says the list is shuffled daily. */
-    private static final Set<Kind> ROTATING = Set.of(Kind.HIDDEN_GEMS, Kind.LOCAL_HEROES, Kind.WELL_RUN);
+    private static final Set<Kind> ROTATING = Set.of(Kind.HIDDEN_GEMS, Kind.LOCAL_HEROES);
 
     private final MarketIndexService marketIndexService;
     private final MarketIndexCatalog catalog;
@@ -58,19 +61,21 @@ public class MarketsPageController {
     private final CategoryPreferenceService preferences;
     private final MarketDataService marketDataService;
     private final MarketMethodology methodology;
+    private final SavedCharityService savedCharityService;
     /** The search page's area dropdown: option group label to areas. */
     private final Map<String, List<OperatingArea>> areaGroups;
 
     public MarketsPageController(MarketIndexService marketIndexService, MarketIndexCatalog catalog,
                                  UserRepository userRepository, CategoryPreferenceService preferences,
                                  MarketDataService marketDataService, MarketMethodology methodology,
-                                 OperatingAreaCatalog areas) {
+                                 OperatingAreaCatalog areas, SavedCharityService savedCharityService) {
         this.marketIndexService = marketIndexService;
         this.catalog = catalog;
         this.userRepository = userRepository;
         this.preferences = preferences;
         this.marketDataService = marketDataService;
         this.methodology = methodology;
+        this.savedCharityService = savedCharityService;
         this.areaGroups = areaGroups(areas);
     }
 
@@ -81,10 +86,11 @@ public class MarketsPageController {
         List<String> ids = prefs.isPresent()
                 ? Stream.concat(PERSONAL_BOXES.stream(), PUBLIC_BOXES.stream()).toList()
                 : PUBLIC_BOXES;
+        Set<Long> savedIds = savedIds(principal);
         model.addAttribute("boxes", ids.stream()
                 .flatMap(id -> marketIndexService.getIndex(id, BOX_LIMIT, prefs).stream())
                 .map(result -> new MarketIndexCard(result.id(), result.name(), result.description(),
-                        rows(result), result.needsPreferences()))
+                        rows(result, savedIds), result.needsPreferences()))
                 .toList());
         // cause slug to name, for the cause bubbles
         Map<String, String> causes = new LinkedHashMap<>();
@@ -105,7 +111,7 @@ public class MarketsPageController {
         Optional<UserPreferences> prefs = index.get().personal() ? userPreferences(principal) : Optional.empty();
         IndexResult result = marketIndexService.getIndex(listId, INDEX_LIMIT, prefs).orElseThrow();
         model.addAttribute("list", result);
-        model.addAttribute("rows", rows(result));
+        model.addAttribute("rows", rows(result, savedIds(principal)));
         model.addAttribute("rotating", ROTATING.contains(index.get().kind()));
         // Charity and pending accounts can't save preferences, so personal lists send them back to /discover
         model.addAttribute("donorAccount", prefs.isPresent());
@@ -113,7 +119,8 @@ public class MarketsPageController {
     }
 
     @GetMapping("/discover/causes/{cause}")
-    public String cause(@PathVariable String cause, Model model, HttpServletResponse response) {
+    public String cause(@PathVariable String cause, @AuthenticationPrincipal OidcUser principal, Model model,
+                        HttpServletResponse response) {
         Optional<MarketIndex> index = catalog.findCause(cause);
         if (index.isEmpty()) {
             return notFound(response);
@@ -125,13 +132,15 @@ public class MarketsPageController {
                 .findFirst()
                 .map(overview -> MarketFormat.charityCount(overview.charityCount()))
                 .orElse(null));
-        model.addAttribute("rows", rows(marketIndexService.getIndex(id, INDEX_LIMIT, Optional.empty()).orElseThrow()));
+        model.addAttribute("rows", rows(marketIndexService.getIndex(id, INDEX_LIMIT, Optional.empty()).orElseThrow(),
+                savedIds(principal)));
         return "discover/cause";
     }
 
     // Bad input (only possible by editing the URL) shows a message on the page rather than an error page.
     @GetMapping("/discover/search")
-    public String search(@ModelAttribute("form") ExploreForm form, Model model) {
+    public String search(@ModelAttribute("form") ExploreForm form, @AuthenticationPrincipal OidcUser principal,
+                         Model model) {
         model.addAttribute("categories", CharityCategory.values());
         model.addAttribute("beneficiaries", CharityBeneficiary.values());
         model.addAttribute("areaGroups", areaGroups);
@@ -142,7 +151,9 @@ public class MarketsPageController {
             model.addAttribute("error", "Some filters weren't recognised. Please choose from the lists.");
             return "discover/search";
         }
-        model.addAttribute("rows", marketDataService.search(filter).stream().map(MarketCharityRow::from).toList());
+        Set<Long> savedIds = savedIds(principal);
+        model.addAttribute("rows", marketDataService.search(filter).stream()
+                .map(charity -> MarketCharityRow.from(charity, savedIds)).toList());
         return "discover/search";
     }
 
@@ -184,8 +195,8 @@ public class MarketsPageController {
         return "discover/not-found";
     }
 
-    private static List<MarketCharityRow> rows(IndexResult result) {
-        return result.charities().stream().map(MarketCharityRow::from).toList();
+    private static List<MarketCharityRow> rows(IndexResult result, Set<Long> savedIds) {
+        return result.charities().stream().map(charity -> MarketCharityRow.from(charity, savedIds)).toList();
     }
 
     /** Throws IllegalArgumentException for a value the form doesn't offer. */
@@ -214,6 +225,17 @@ public class MarketsPageController {
         areas.localAuthoritiesByGroup().forEach((nation, list) -> groups.put("Local authorities: " + nation, list));
         areas.countriesByGroup().forEach((continent, list) -> groups.put("Countries: " + continent, list));
         return groups;
+    }
+
+    /** The charities.id of every charity a user account has saved, looked up once per page; empty for others. */
+    private Set<Long> savedIds(OidcUser principal) {
+        if (principal == null) {
+            return Set.of();
+        }
+        return userRepository.findByAuth0Id(principal.getSubject())
+                .map(user -> savedCharityService.savedCharities(user.getId()).stream()
+                        .map(Charity::getId).collect(Collectors.toSet()))
+                .orElse(Set.of());
     }
 
     /** A user account's saved preferences; empty for charity and pending accounts (no users row). */

@@ -72,7 +72,7 @@ class MarketDataControllerTest {
 
     private static final CharityMarketSummary BEES = new CharityMarketSummary(1001L, "SAVE THE BEES", "100k-250k",
             115_000L, 99_000L, new BigDecimal("15.0"), List.of(CharityCategory.ANIMALS),
-            List.of(CharityBeneficiary.CHILDREN), List.of(LEEDS), true, true, false, Instant.parse("2026-12-10T04:30:00Z"),
+            List.of(CharityBeneficiary.CHILDREN), List.of(LEEDS), true, true, 5L, Instant.parse("2026-12-10T04:30:00Z"),
             List.of(new TrustCheckResult(TrustCheck.GIFT_AID, true)));
 
     @Autowired
@@ -116,7 +116,7 @@ class MarketDataControllerTest {
                 .andExpect(jsonPath("$[0].areas[0].name").value("Leeds City"))
                 .andExpect(jsonPath("$[0].classic").value(true))
                 .andExpect(jsonPath("$[0].inGoodStanding").value(true))
-                .andExpect(jsonPath("$[0].onOurApp").value(false));
+                .andExpect(jsonPath("$[0].charityId").value(5));
 
         assertThat(searchedWith()).isEqualTo(MarketFilter.builder().build());
     }

@@ -14,6 +14,7 @@ import com.example.project_charity.market.MarketMethodology.Methodology;
 import com.example.project_charity.market.MarketMethodology.TrustCheckRule;
 import com.example.project_charity.market.TrustCheck;
 import com.example.project_charity.market.TrustCheckResult;
+import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.CharityBeneficiary;
 import com.example.project_charity.model.CharityCategory;
 import com.example.project_charity.model.OperatingArea;
@@ -22,6 +23,7 @@ import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.CategoryPreferenceService;
 import com.example.project_charity.service.OperatingAreaCatalog;
+import com.example.project_charity.service.SavedCharityService;
 import com.example.project_charity.service.UserPreferences;
 import org.hamcrest.Matcher;
 import org.junit.jupiter.api.BeforeEach;
@@ -64,6 +66,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
@@ -84,8 +87,6 @@ public class MarketsPageControllerTest {
             "Data from the Charity Commission Register of Charities, under the Open Government Licence v3.0.";
     private static final String SET_PREFERENCES = "Set your causes and areas to see this";
     private static final String ROTATION_NOTE = "This list is shuffled daily so different charities get noticed.";
-    private static final String DONATE =
-            "<button type=\"button\" disabled title=\"Coming soon\"";
 
     @Autowired
     private MockMvc mockMvc;
@@ -108,6 +109,9 @@ public class MarketsPageControllerTest {
 
     @MockitoBean
     private MarketMethodology marketMethodology;
+
+    @MockitoBean
+    private SavedCharityService savedCharityService;
 
     private static final OperatingArea BRISTOL =
             new OperatingArea("Bristol City", OperatingArea.Kind.LOCAL_AUTHORITY, "England");
@@ -141,6 +145,10 @@ public class MarketsPageControllerTest {
 
     /** 4 causes and 3 areas, so rows show "+1 more" causes and "+2 more" areas; 5 of 6 trust checks passed. */
     private static CharityMarketSummary charity(long number, String name) {
+        return charity(number, name, null);
+    }
+
+    private static CharityMarketSummary charity(long number, String name, Long charityId) {
         List<TrustCheckResult> checks = Arrays.stream(TrustCheck.values())
                 .map(check -> new TrustCheckResult(check, check != TrustCheck.KEY_POLICIES))
                 .toList();
@@ -151,7 +159,7 @@ public class MarketsPageControllerTest {
                 List.of(new OperatingArea("Bristol", OperatingArea.Kind.LOCAL_AUTHORITY, "England"),
                         new OperatingArea("Somerset", OperatingArea.Kind.LOCAL_AUTHORITY, "England"),
                         new OperatingArea("Devon", OperatingArea.Kind.LOCAL_AUTHORITY, "England")),
-                true, true, true, Instant.parse("2026-12-10T03:00:00Z"), checks);
+                true, true, charityId, Instant.parse("2026-12-10T03:00:00Z"), checks);
     }
 
     private static CharityMarketSummary bristolBees() {
@@ -168,10 +176,10 @@ public class MarketsPageControllerTest {
     // --- Discover home ---
 
     @Test
-    public void homeShowsFiveBoxesForUserWithPreferences() throws Exception {
+    public void homeShowsFourBoxesForUserWithPreferences() throws Exception {
         when(categoryPreferenceService.preferencesFor(1L)).thenReturn(
                 new UserPreferences(Set.of(CharityCategory.ANIMALS), Set.of(), Set.of("Bristol")));
-        List<String> ids = List.of("for-you", "local-heroes", "hidden-gems", "small-and-growing", "well-run");
+        List<String> ids = List.of("for-you", "local-heroes", "hidden-gems", "small-and-growing");
         for (int i = 0; i < ids.size(); i++) {
             long first = (i + 1) * 100L;
             givenList(ids.get(i), "List " + i, ids.get(i).equals("for-you") || ids.get(i).equals("local-heroes"),
@@ -182,21 +190,22 @@ public class MarketsPageControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("discover/home"))
                 .andExpect(content().string(stringContainsInOrder(
-                        "List 0", "List 0 description.", "/discover/for-you", "Charity 100", "Charity 104",
-                        "List 1", "/discover/local-heroes", "Charity 200", "Charity 204",
-                        "List 2", "/discover/hidden-gems", "Charity 300", "Charity 304",
-                        "List 3", "/discover/small-and-growing", "Charity 400", "Charity 404",
-                        "List 4", "/discover/well-run", "Charity 500", "Charity 504",
+                        // More comes after each box's charities
+                        "List 0", "List 0 description.", "Charity 100", "Charity 104", "/discover/for-you",
+                        "List 1", "Charity 200", "Charity 204", "/discover/local-heroes",
+                        "List 2", "Charity 300", "Charity 304", "/discover/hidden-gems",
+                        "List 3", "Charity 400", "Charity 404", "/discover/small-and-growing",
                         "Causes")))
                 .andExpect(content().string(allOf(
                         link("/discover/hidden-gems", "More"),
                         link("/charities/300", "Charity 300"),
                         not(containsString(SET_PREFERENCES)),
+                        not(containsString("Well-Run")),
                         not(containsString("trust checks")))))
-                // the compact row: up to 3 causes, the first area, the placeholder Donate
+                // the compact row: up to 3 causes, the first area
                 .andExpect(content().string(stringContainsInOrder(
                         "Charity 300", "Animals", "Environment / conservation / heritage", "Education / training",
-                        "+1 more", "Bristol", "+2 more", DONATE)))
+                        "+1 more", "Bristol", "+2 more")))
                 .andExpect(content().string(not(containsString("General charitable purposes"))))
                 .andExpect(content().string(not(containsString("Somerset"))));
 
@@ -209,9 +218,14 @@ public class MarketsPageControllerTest {
     static Stream<Arguments> homePersonalBoxes() {
         return Stream.of(
                 arguments("user with no preferences", alice(), allOf(
-                        stringContainsInOrder("For You", SET_PREFERENCES, "Local Heroes", SET_PREFERENCES),
-                        link("/profile", SET_PREFERENCES))),
+                        stringContainsInOrder("For You", SET_PREFERENCES, "Local Heroes", SET_PREFERENCES,
+                                "Hidden Gems", "Small and Growing"),
+                        link("/profile", SET_PREFERENCES),
+                        not(containsString("/discover/for-you")),
+                        not(containsString("/discover/local-heroes")))),
                 arguments("charity account", charityAccount(), allOf(
+                        stringContainsInOrder("Hidden Gems", "/discover/hidden-gems",
+                                "Small and Growing", "/discover/small-and-growing"),
                         not(containsString("For You")),
                         not(containsString("Local Heroes")),
                         not(containsString(SET_PREFERENCES)))));
@@ -223,6 +237,8 @@ public class MarketsPageControllerTest {
             throws Exception {
         givenList("for-you", "For You", true, true, List.of());
         givenList("local-heroes", "Local Heroes", true, true, List.of());
+        givenList("hidden-gems", "Hidden Gems", false, false, List.of());
+        givenList("small-and-growing", "Small and Growing", false, false, List.of());
 
         mockMvc.perform(get("/discover").with(login))
                 .andExpect(status().isOk())
@@ -271,7 +287,7 @@ public class MarketsPageControllerTest {
                         "Animals", "Environment / conservation / heritage", "Education / training", "+1 more",
                         "Bristol", "+2 more", "5 of 6 trust checks",
                         "✓", "Files on time", "✗", "Key policies", "✓", "Established", "✓", "Gift Aid",
-                        "✓", "Stable income", "✓", "In good standing", DONATE)))
+                        "✓", "Stable income", "✓", "In good standing")))
                 .andExpect(content().string(not(containsString("Somerset"))));
 
         verify(marketIndexService).getIndex(eq("hidden-gems"), eq(MarketsPageController.INDEX_LIMIT), any());
@@ -280,7 +296,6 @@ public class MarketsPageControllerTest {
     static Stream<Arguments> listPageMessages() {
         return Stream.of(
                 arguments("hidden-gems", "Hidden Gems", alice(), false, containsString(ROTATION_NOTE)),
-                arguments("well-run", "Well-Run", alice(), false, containsString(ROTATION_NOTE)),
                 arguments("small-and-growing", "Small & Growing", alice(), false,
                         not(containsString(ROTATION_NOTE))),
                 arguments("for-you", "For You", alice(), true, allOf(
@@ -308,7 +323,8 @@ public class MarketsPageControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/discover/no-such-list", "/discover/cause-animals", "/discover/causes/no-such-cause"})
+    @ValueSource(strings = {"/discover/no-such-list", "/discover/cause-animals", "/discover/causes/no-such-cause",
+            "/discover/well-run"})
     public void unknownListOrCauseShowsFriendlyNotFound(String path) throws Exception {
         mockMvc.perform(get(path).with(alice()))
                 .andExpect(status().isNotFound())
@@ -332,7 +348,7 @@ public class MarketsPageControllerTest {
                         "Rescue centres, sanctuaries and welfare charities that care for animals and protect them "
                                 + "from cruelty.",
                         "1,879 charities",
-                        "Bristol Bees", "5 of 6 trust checks", DONATE)));
+                        "Bristol Bees", "5 of 6 trust checks")));
 
         verify(marketIndexService).getIndex("cause-animals", MarketsPageController.INDEX_LIMIT, Optional.empty());
     }
@@ -396,7 +412,7 @@ public class MarketsPageControllerTest {
                         not(containsString("name=\"minIncome\"")), not(containsString("name=\"maxIncome\"")),
                         not(containsString("name=\"sort\"")), not(containsString("type=\"checkbox\"")))))
                 // results use the full row
-                .andExpect(content().string(stringContainsInOrder("Bristol Bees", "5 of 6 trust checks", DONATE)));
+                .andExpect(content().string(stringContainsInOrder("Bristol Bees", "5 of 6 trust checks")));
     }
 
     @Test
@@ -447,20 +463,44 @@ public class MarketsPageControllerTest {
                         "Things to know", "We never rank charities by running costs.")));
     }
 
-    // --- Placeholder Donate ---
+    // --- Save ---
 
     @ParameterizedTest
-    @ValueSource(strings = {"/discover", "/discover/hidden-gems"})
-    public void placeholderDonateMakesNoRequest(String path) throws Exception {
-        givenList("hidden-gems", "Hidden Gems", false, false, List.of(bristolBees()));
+    @ValueSource(strings = {"/discover", "/discover/hidden-gems", "/discover/causes/animals", "/discover/search"})
+    public void saveButtonsOnEveryDiscoverPage(String path) throws Exception {
+        // charities.id 7 is saved, 8 isn't, and the third isn't on our app so can't be saved
+        List<CharityMarketSummary> charities = List.of(charity(1L, "Saved Charity", 7L),
+                charity(2L, "Unsaved Charity", 8L), charity(3L, "Not On Our App"));
+        when(marketIndexService.getIndex(any(), anyInt(), any())).thenAnswer(call -> Optional.of(
+                new IndexResult(call.getArgument(0), "A list", "A description.", false, false, charities)));
+        when(marketDataService.search(any())).thenReturn(charities);
+        Charity saved = new Charity();
+        saved.setId(7L);
+        when(savedCharityService.savedCharities(1L)).thenReturn(List.of(saved));
 
-        String page = mockMvc.perform(get(path).with(alice()))
-                .andReturn().getResponse().getContentAsString();
-        // the header has its own search and log-out forms, so look only at the page's own content
+        String page = mockMvc.perform(get(path).with(alice())).andReturn().getResponse().getContentAsString();
         String main = page.substring(page.indexOf("<main"), page.indexOf("</main>"));
 
-        assertThat(main).contains(DONATE, "placeholder=\"Points\"", "Coming soon")
-                .doesNotContain("<form", "action=", "<script", "onclick", "formaction");
+        assertThat(main).containsSubsequence("Saved Charity", "★ Saved", "Unsaved Charity", "☆ Save", "Not On Our App")
+                .doesNotContain("Donate", "placeholder=\"Points\"", "Coming soon");
+        // the home page shows the charities once per box; every saved and unsaved one has a button, the third none
+        int shown = count(main, "Not On Our App");
+        assertThat(shown).isPositive();
+        assertThat(count(main, "data-charity-id=")).isEqualTo(2 * shown);
+        assertThat(count(main, "★ Saved")).isEqualTo(shown);
+        assertThat(count(main, "☆ Save")).isEqualTo(shown);
+        assertThat(page).contains("src=\"/js/save-charity.js\"");
+        // the saved charities are looked up once per page, not once per row
+        verify(savedCharityService, times(1)).savedCharities(1L);
+
+        String charityPage = mockMvc.perform(get(path).with(charityAccount()))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(charityPage).contains("Unsaved Charity")
+                .doesNotContain("data-charity-id", "☆ Save", "save-charity.js");
+    }
+
+    private static int count(String text, String part) {
+        return text.split(Pattern.quote(part), -1).length - 1;
     }
 
     // --- Old links ---
@@ -502,7 +542,7 @@ public class MarketsPageControllerTest {
                 .andReturn().getResponse().getContentAsString();
         String text = page.replaceAll("<[^>]+>", " ").toLowerCase(Locale.ROOT);
 
-        assertThat(text).doesNotContain("markets", "index", "indices");
+        assertThat(text).doesNotContain("markets", "index", "indices", "well-run");
     }
 
     @ParameterizedTest

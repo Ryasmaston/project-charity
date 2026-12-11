@@ -49,7 +49,7 @@ class MarketIndexControllerTest {
 
     private static final CharityMarketSummary BEES = new CharityMarketSummary(1001L, "SAVE THE BEES", "50k-100k",
             60_000L, 50_000L, new BigDecimal("15.0"), List.of(CharityCategory.ANIMALS), List.of(), List.of(), true,
-            true, false, Instant.parse("2026-12-10T04:30:00Z"),
+            true, null, Instant.parse("2026-12-10T04:30:00Z"),
             List.of(new TrustCheckResult(TrustCheck.FILES_ON_TIME, true),
                     new TrustCheckResult(TrustCheck.GIFT_AID, false)));
 

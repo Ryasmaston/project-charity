@@ -57,6 +57,9 @@ class MarketDataServiceDatabaseTest {
     @Autowired
     private TestEntityManager entityManager;
 
+    /** DELTA DOGS's row in charities */
+    private Charity deltaOnOurApp;
+
     @BeforeEach
     void seed() {
         store.truncateAll();
@@ -81,7 +84,7 @@ class MarketDataServiceDatabaseTest {
                 new AreaRecord(CHURCH, "Leeds City"),
                 new AreaRecord(DELTA, "Cardiff")).iterator());
         // DELTA DOGS has signed up to our app (no id: Postgres numbers it)
-        entityManager.persist(new Charity(null, "Delta Dogs (market test)", DELTA, 0));
+        deltaOnOurApp = entityManager.persist(new Charity(null, "Delta Dogs (market test)", DELTA, 0));
         entityManager.flush();
     }
 
@@ -210,13 +213,14 @@ class MarketDataServiceDatabaseTest {
         assertThat(bravo.areas()).containsExactlyInAnyOrder(LONDON, KENYA);
         assertThat(bravo.classic()).isTrue();
         assertThat(bravo.inGoodStanding()).isTrue();
-        assertThat(bravo.onOurApp()).isFalse();
+        assertThat(bravo.charityId()).isNull();
         assertThat(bravo.importedAt()).isEqualTo(IMPORTED);
     }
 
     @Test
-    void summaryShowsCharitiesOnOurApp() {
-        assertThat(service.findByRegisteredNumber(DELTA).orElseThrow().onOurApp()).isTrue();
+    void summaryHasTheCharityIdOfCharitiesOnOurApp() {
+        assertThat(service.findByRegisteredNumber(DELTA).orElseThrow().charityId())
+                .isNotNull().isEqualTo(deltaOnOurApp.getId());
     }
 
     @Test

@@ -48,7 +48,7 @@ public class MarketDataStore {
 
     /** One charity's market data as read back, without its codes and areas. */
     record MarketRow(long registeredNumber, String name, String incomeBand, Long latestIncome, Long latestExpenditure,
-                     BigDecimal incomeChangePct, boolean classic, boolean inGoodStanding, boolean onOurApp,
+                     BigDecimal incomeChangePct, boolean classic, boolean inGoodStanding, Long charityId,
                      Instant importedAt, LocalDate dateOfRegistration, boolean filesOnTime, boolean hasKeyPolicies,
                      boolean giftAid) {
 
@@ -115,14 +115,14 @@ public class MarketDataStore {
             SELECT m.registered_number, m.name, m.income_band, m.latest_income, m.latest_expenditure,
                    m.income_change_pct, m.classic, m.in_good_standing, m.imported_at, m.date_of_registration,
                    m.files_on_time, m.has_key_policies, m.gift_aid,
-                   EXISTS (SELECT 1 FROM charities c WHERE c.charity_number = m.registered_number) AS on_our_app
+                   (SELECT c.id FROM charities c WHERE c.charity_number = m.registered_number) AS charity_id
             FROM charity_market_data m""";
 
     static final RowMapper<MarketRow> MARKET_ROW = (rs, i) -> new MarketRow(
             rs.getLong("registered_number"), rs.getString("name"), rs.getString("income_band"),
             rs.getObject("latest_income", Long.class), rs.getObject("latest_expenditure", Long.class),
             rs.getBigDecimal("income_change_pct"), rs.getBoolean("classic"), rs.getBoolean("in_good_standing"),
-            rs.getBoolean("on_our_app"),
+            rs.getObject("charity_id", Long.class),
             rs.getTimestamp("imported_at").toInstant(), rs.getObject("date_of_registration", LocalDate.class),
             rs.getBoolean("files_on_time"), rs.getBoolean("has_key_policies"), rs.getBoolean("gift_aid"));
 
