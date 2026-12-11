@@ -157,7 +157,9 @@ class ProfilePageControllerWebTest {
                 .andExpect(content().string(containsString("<a href=\"/profile\" class=\"font-medium text-stone-900\" aria-current=\"page\">Profile</a>")))
                 .andExpect(content().string(containsString("<a href=\"/pies\" class=\"text-stone-500 hover:text-stone-900\">Pies</a>")))
                 .andExpect(content().string(containsString(">£15.00</span>")))
-                .andExpect(content().string(containsString("<section id=\"top-up\"")));
+                .andExpect(content().string(containsString("<section id=\"top-up\"")))
+                // Dashboard is only for charity accounts
+                .andExpect(content().string(not(containsString("href=\"/dashboard\""))));
     }
 
     @Test

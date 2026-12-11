@@ -43,6 +43,8 @@ public class SecurityConfig {
                         // The profile page belongs to user accounts (it always shows the logged-in user's own profile),
                         // as does the first-login welcome page that sets their causes
                         .requestMatchers("/profile", "/profile/**", "/welcome").hasAuthority(ROLE_USER)
+                        // The dashboard belongs to charity accounts (it always shows the logged-in charity's own stats)
+                        .requestMatchers("/dashboard").hasAuthority(ROLE_CHARITY)
                         // Only user accounts can change, top up or delete users (ownership is checked in UserController)
                         .requestMatchers(HttpMethod.POST, "/api/users/**").hasAuthority(ROLE_USER)
                         .requestMatchers(HttpMethod.PUT, "/api/users/**").hasAuthority(ROLE_USER)
