@@ -21,7 +21,6 @@ public class CharitiesPageController {
 
     private final CharityRepository charityRepository;
     private final CharityProfileService charityProfileService;
-    private final CharityRepository charityRepository;
 
     public CharitiesPageController(CharityProfileService charityProfileService, CharityRepository charityRepository) {
         this.charityProfileService = charityProfileService;
