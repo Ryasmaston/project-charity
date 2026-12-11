@@ -8,6 +8,7 @@ import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.CategoryPreferenceService;
 import com.example.project_charity.service.Money;
 import com.example.project_charity.service.OperatingAreaCatalog;
+import com.example.project_charity.service.SavedCharityService;
 import com.example.project_charity.service.ScheduleTargetOption;
 import com.example.project_charity.service.ScheduledDonationService;
 import com.example.project_charity.service.UserPreferences;
@@ -19,6 +20,7 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
@@ -27,7 +29,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.math.BigDecimal;
 import java.util.List;
 
-// The logged-in user's own profile: balance and top-ups, what/who/where preferences and donation history
+// The logged-in user's own profile: balance and top-ups, saved charities, what/who/where preferences and donation history
 @Controller
 public class ProfilePageController {
 
@@ -40,16 +42,19 @@ public class ProfilePageController {
     private final CategoryPreferenceService preferenceService;
     private final OperatingAreaCatalog areaCatalog;
     private final ScheduledDonationService scheduledDonationService;
+    private final SavedCharityService savedCharityService;
 
     public ProfilePageController(UserRepository userRepository, UserService userService,
                                  TransactionService transactionService, CategoryPreferenceService preferenceService,
-                                 OperatingAreaCatalog areaCatalog, ScheduledDonationService scheduledDonationService) {
+                                 OperatingAreaCatalog areaCatalog, ScheduledDonationService scheduledDonationService,
+                                 SavedCharityService savedCharityService) {
         this.userRepository = userRepository;
         this.userService = userService;
         this.transactionService = transactionService;
         this.preferenceService = preferenceService;
         this.areaCatalog = areaCatalog;
         this.scheduledDonationService = scheduledDonationService;
+        this.savedCharityService = savedCharityService;
     }
 
     @GetMapping("/profile")
@@ -70,6 +75,7 @@ public class ProfilePageController {
         model.addAttribute("transactions", transactionService.donationsBy(me.getId()).stream()
                 .map(UserController.DonationSummary::from).toList());
         model.addAttribute("maxTopUp", MAX_TOP_UP);
+        model.addAttribute("savedCharities", savedCharityService.savedCharities(me.getId()));
         addScheduleModel(me, schedule, model);
         return "profile/index";
     }
@@ -89,6 +95,15 @@ public class ProfilePageController {
         }
         redirect.addFlashAttribute("message", "Preferences saved");
         return "redirect:/profile";
+    }
+
+    // The Remove button in the "Saved charities" section (saving is done from a charity's own page)
+    @PostMapping("/profile/saved-charities/{charityId}/delete")
+    public String unsaveCharity(@AuthenticationPrincipal OidcUser principal, @PathVariable Long charityId,
+                                RedirectAttributes redirect) {
+        savedCharityService.unsave(currentUser(principal).getId(), charityId);
+        redirect.addFlashAttribute("message", "Removed from your saved charities");
+        return "redirect:/profile#saved";
     }
 
     @PostMapping("/profile/top-up")

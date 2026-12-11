@@ -14,6 +14,7 @@ import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.CategoryPreferenceService;
 import com.example.project_charity.service.OperatingAreaCatalog;
+import com.example.project_charity.service.SavedCharityService;
 import com.example.project_charity.service.ScheduleSummary;
 import com.example.project_charity.service.ScheduleTargetOption;
 import com.example.project_charity.service.ScheduledDonationService;
@@ -107,6 +108,8 @@ class ProfilePageControllerWebTest {
     private CategoryPreferenceService preferenceService;
     @MockitoBean
     private ScheduledDonationService scheduledDonationService;
+    @MockitoBean
+    private SavedCharityService savedCharityService;
 
     private final User alice = new User(1L, "auth0|alice", "alice", "alice@example.com", 1500);
 
@@ -394,5 +397,49 @@ class ProfilePageControllerWebTest {
                 .andExpect(status().isForbidden());
 
         verify(userService, never()).topUp(eq(1L), anyInt());
+    }
+
+    @Test
+    void showsSavedCharitiesWithLinksToTheirPages() throws Exception {
+        when(preferenceService.preferencesFor(1L)).thenReturn(new UserPreferences(Set.of(), Set.of(), Set.of()));
+        Charity oxfam = new Charity(null, "Oxfam", 202918L, 0);
+        oxfam.setId(7L);
+        Charity demo = new Charity(null, "Demo Charity", 0); // dev-seeded: no registered number, so no page
+        demo.setId(8L);
+        when(savedCharityService.savedCharities(1L)).thenReturn(List.of(oxfam, demo));
+
+        mvc.perform(get("/profile").with(asAlice()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Saved charities")))
+                .andExpect(content().string(containsString("href=\"/charities/202918\"")))
+                .andExpect(content().string(containsString("Demo Charity")))
+                .andExpect(content().string(containsString("action=\"/profile/saved-charities/7/delete\"")))
+                .andExpect(content().string(containsString("action=\"/profile/saved-charities/8/delete\"")))
+                .andExpect(content().string(not(containsString("You haven't saved any charities yet"))));
+    }
+
+    @Test
+    void showsAMessageWhenNoCharitiesAreSaved() throws Exception {
+        when(preferenceService.preferencesFor(1L)).thenReturn(new UserPreferences(Set.of(), Set.of(), Set.of()));
+        mvc.perform(get("/profile").with(asAlice()))
+                .andExpect(content().string(containsString("You haven't saved any charities yet")));
+    }
+
+    @Test
+    void removeUnsavesTheCharity() throws Exception {
+        mvc.perform(post("/profile/saved-charities/7/delete").with(asAlice()))
+                .andExpect(redirectedUrl("/profile#saved"))
+                .andExpect(flash().attribute("message", "Removed from your saved charities"));
+
+        verify(savedCharityService).unsave(1L, 7L);
+    }
+
+    @Test
+    void charityAccountsCannotRemoveSavedCharities() throws Exception {
+        mvc.perform(post("/profile/saved-charities/7/delete").with(oidcLogin()
+                        .authorities(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_CHARITY))))
+                .andExpect(status().isForbidden());
+
+        verify(savedCharityService, never()).unsave(anyLong(), anyLong());
     }
 }
