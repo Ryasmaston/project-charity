@@ -1,6 +1,7 @@
 package com.example.project_charity.controller;
 
 import com.example.project_charity.charitycommission.CharityCommissionUnavailableException;
+import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.service.CharityProfileService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -18,10 +19,15 @@ import java.util.OptionalLong;
 public class CharitiesPageController {
 
     private final CharityProfileService charityProfileService;
+    private final CharityRepository charityRepository;
 
-    public CharitiesPageController(CharityProfileService charityProfileService) {
+    public CharitiesPageController(CharityProfileService charityProfileService, CharityRepository charityRepository) {
         this.charityProfileService = charityProfileService;
+        this.charityRepository = charityRepository;
     }
+
+    // The account a charity on the register has with us, if it signed up: just what the donate form needs (no auth0Id)
+    public record RegisteredCharity(Long id, String name) {}
 
     static final String NO_RANDOM_CHARITY = "We couldn't pick a random charity just now. Please try again shortly.";
 
@@ -40,6 +46,10 @@ public class CharitiesPageController {
     public String showCharity(@PathVariable long registeredNumber, Model model) {
         model.addAttribute("charity", charityProfileService.findClassicCharity(registeredNumber)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+        // Only charities that have registered with us can receive donations; null shows the "not registered" box
+        model.addAttribute("registeredCharity", charityRepository.findByCharityNumber(registeredNumber)
+                .map(c -> new RegisteredCharity(c.getId(), c.getName()))
+                .orElse(null));
         return "charities/show";
     }
 

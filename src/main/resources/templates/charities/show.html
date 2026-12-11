@@ -25,6 +25,24 @@
         </p>
     </section>
 
+    <!-- Donate: only charities that have registered with us can receive points, and only user accounts have points to give -->
+    <section th:if="${registeredCharity}" class="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+        <h2 class="font-semibold text-emerald-900">Donate to <span th:text="${registeredCharity.name}">Charity</span></h2>
+        <form id="donate-form" class="mt-3 flex max-w-sm gap-2" th:data-charity-id="${registeredCharity.id}">
+            <label for="donate-amount" class="sr-only">Points to donate</label>
+            <input id="donate-amount" name="amount" type="number" min="1" max="10000" required placeholder="Points"
+                   th:disabled="${!navUser}"
+                   class="w-full min-w-0 rounded-md border border-stone-300 bg-white px-3 py-2 text-sm disabled:bg-stone-100">
+            <button th:disabled="${!navUser}"
+                    class="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">Donate</button>
+        </form>
+        <p th:unless="${navUser}" class="mt-2 text-sm text-emerald-900">Only user accounts can donate points.</p>
+        <p th:if="${navUser}" id="donate-status" class="mt-2 text-sm" role="status" aria-live="polite"></p>
+    </section>
+    <section th:unless="${registeredCharity}" class="rounded-xl border border-stone-200 bg-stone-100 p-4 text-sm text-stone-600">
+        <span th:text="${charity.name}">Charity</span> isn't registered with Project Charity yet, so you can't donate to it here.
+    </section>
+
     <section th:if="${!#lists.isEmpty(charity.warnings)}" class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
         <ul class="list-disc space-y-1 pl-5">
             <li th:each="warning : ${charity.warnings}" th:text="${warning}">Warning</li>
@@ -272,5 +290,54 @@
 <footer class="border-t border-stone-200 py-6 text-center text-xs text-stone-400">
     Project Charity · MVP
 </footer>
+
+<script th:if="${registeredCharity != null and navUser}">
+    (() => {
+        const form = document.getElementById('donate-form');
+        const amount = document.getElementById('donate-amount');
+        const button = form.querySelector('button');
+        const status = document.getElementById('donate-status');
+        const fmt = n => Number(n).toLocaleString('en-GB');
+
+        function say(message, ok) {
+            status.textContent = message;
+            status.className = 'mt-2 text-sm ' + (ok ? 'text-emerald-800' : 'text-red-700');
+        }
+
+        form.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            button.disabled = true;
+            try {
+                const res = await fetch('/api/users/me/donations', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ charityId: Number(form.dataset.charityId), amount: Number(amount.value) }),
+                    redirect: 'manual', // a redirect here means the session has expired
+                });
+                if (res.type === 'opaqueredirect') {
+                    location.reload();
+                    return;
+                }
+                if (!res.ok) {
+                    say(({
+                        400: 'Please check what you entered',
+                        404: 'That charity no longer exists',
+                        409: 'Not enough points',
+                    })[res.status] || 'Something went wrong, please try again', false);
+                    return;
+                }
+                const donation = await res.json();
+                say(`Donated ${fmt(donation.amount)} points to ${donation.charityName}. Thank you!`, true);
+                amount.value = '';
+                const badge = document.getElementById('nav-points');
+                if (badge) badge.textContent = `${fmt(donation.userPointsRemaining)} pts`;
+            } catch (e) {
+                say('Something went wrong, please try again', false);
+            } finally {
+                button.disabled = false;
+            }
+        });
+    })();
+</script>
 </body>
 </html>
