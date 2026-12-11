@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+    "Causes you care about": what charities do, who they help, where they work.
+    Used by the profile page and the first-login welcome page. Each page puts its own heading around it.
+    from: which page it is on ("profile" or "welcome"), so saving goes back to the right place (ProfilePageController).
+    Needs the model from ProfilePageController.addPreferenceModel.
+-->
+<th:block th:fragment="form(from, submitLabel)">
+    <form method="post" action="/profile/preferences" class="mt-4 space-y-6">
+        <input type="hidden" name="from" th:value="${from}">
+        <fieldset>
+            <legend class="text-sm font-semibold text-stone-900">What they do</legend>
+            <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                <label th:each="category : ${categories}" class="flex items-start gap-2 text-sm">
+                    <input type="checkbox" name="categories" th:value="${category.name()}"
+                           th:checked="${preferences.what().contains(category)}"
+                           class="mt-0.5 accent-emerald-600">
+                    <span th:text="${category.label}">Category</span>
+                </label>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend class="text-sm font-semibold text-stone-900">Who they help</legend>
+            <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                <label th:each="beneficiary : ${beneficiaries}" class="flex items-start gap-2 text-sm">
+                    <input type="checkbox" name="beneficiaries" th:value="${beneficiary.name()}"
+                           th:checked="${preferences.who().contains(beneficiary)}"
+                           class="mt-0.5 accent-emerald-600">
+                    <span th:text="${beneficiary.label}">Beneficiary</span>
+                </label>
+            </div>
+        </fieldset>
+
+        <fieldset>
+            <legend class="text-sm font-semibold text-stone-900">Where they work</legend>
+
+            <!-- UK / Global only switches which list is shown: ticks in both lists are saved -->
+            <div class="mt-2 flex gap-2 text-sm" role="group" aria-label="Show areas in">
+                <button type="button" data-scope="uk" th:attr="aria-pressed=${whereScope == 'uk'}"
+                        class="where-tab rounded-full border border-stone-200 px-4 py-1.5 font-medium">
+                    UK <span class="where-tab-count"></span>
+                </button>
+                <button type="button" data-scope="global" th:attr="aria-pressed=${whereScope == 'global'}"
+                        class="where-tab rounded-full border border-stone-200 px-4 py-1.5 font-medium">
+                    Global <span class="where-tab-count"></span>
+                </button>
+            </div>
+
+            <!-- UK: England and Wales regions and local authorities -->
+            <div id="where-uk" data-panel="uk" class="where-panel area-picker mt-4">
+                <div class="grid gap-2 sm:grid-cols-2">
+                    <label th:each="region : ${regions}" class="flex items-start gap-2 text-sm">
+                        <input type="checkbox" name="areas" th:value="${region.name()}"
+                               th:checked="${preferences.where().contains(region.name())}"
+                               class="mt-0.5 accent-emerald-600">
+                        <span th:text="${region.name()}">Throughout London</span>
+                    </label>
+                </div>
+
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
+                    <label for="la-filter" class="text-sm text-stone-600">Or pick local authorities</label>
+                    <span class="area-count text-xs text-stone-500" aria-live="polite"></span>
+                </div>
+                <input id="la-filter" type="search" placeholder="Filter, e.g. Leeds" autocomplete="off"
+                       class="area-filter mt-2 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm">
+                <div class="mt-2 max-h-64 overflow-y-auto rounded-lg border border-stone-200 p-3">
+                    <th:block th:each="group : ${localAuthorityGroups}">
+                        <p class="mt-2 text-xs font-semibold uppercase tracking-wide text-stone-500 first:mt-0"
+                           th:text="${group.key}">England</p>
+                        <label th:each="area : ${group.value}" class="area-option flex items-start gap-2 py-0.5 text-sm"
+                               th:data-name="${#strings.toLowerCase(area.name())}">
+                            <input type="checkbox" name="areas" th:value="${area.name()}"
+                                   th:checked="${preferences.where().contains(area.name())}"
+                                   class="mt-0.5 accent-emerald-600">
+                            <span th:text="${area.name()}">Leeds City</span>
+                        </label>
+                    </th:block>
+                </div>
+            </div>
+
+            <!-- Global: countries, by continent -->
+            <div id="where-global" data-panel="global" class="where-panel area-picker mt-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label for="country-filter" class="text-sm text-stone-600">Pick countries</label>
+                    <span class="area-count text-xs text-stone-500" aria-live="polite"></span>
+                </div>
+                <input id="country-filter" type="search" placeholder="Filter, e.g. Kenya" autocomplete="off"
+                       class="area-filter mt-2 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm">
+                <div class="mt-2 max-h-64 overflow-y-auto rounded-lg border border-stone-200 p-3">
+                    <th:block th:each="group : ${countryGroups}">
+                        <p class="mt-2 text-xs font-semibold uppercase tracking-wide text-stone-500 first:mt-0"
+                           th:text="${group.key}">Africa</p>
+                        <label th:each="area : ${group.value}" class="area-option flex items-start gap-2 py-0.5 text-sm"
+                               th:data-name="${#strings.toLowerCase(area.name())}">
+                            <input type="checkbox" name="areas" th:value="${area.name()}"
+                                   th:checked="${preferences.where().contains(area.name())}"
+                                   class="mt-0.5 accent-emerald-600">
+                            <span th:text="${area.name()}">Kenya</span>
+                        </label>
+                    </th:block>
+                </div>
+            </div>
+        </fieldset>
+
+        <button type="submit"
+                class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+            <th:block th:text="${submitLabel}">Save preferences</th:block>
+        </button>
+    </form>
+
+<script>
+    // "Where they work": switch between the UK and Global lists, filter each list, and count ticks.
+    // Hidden lists still submit their ticks. Without JS both lists simply show.
+    (() => {
+        const pickers = [...document.querySelectorAll('.area-picker')];
+        const tabs = [...document.querySelectorAll('.where-tab')];
+        const ticked = (el) => el.querySelectorAll('input[type=checkbox]:checked').length;
+
+        const updateCounts = () => {
+            pickers.forEach(p => {
+                const n = [...p.querySelectorAll('.area-option input')].filter(i => i.checked).length;
+                p.querySelector('.area-count').textContent = n === 0 ? '' : `${n} selected`;
+            });
+            tabs.forEach(t => {
+                const n = ticked(document.querySelector(`[data-panel="${t.dataset.scope}"]`));
+                t.querySelector('.where-tab-count').textContent = n === 0 ? '' : `· ${n}`;
+            });
+        };
+
+        const show = (scope) => {
+            document.querySelectorAll('.where-panel')
+                .forEach(p => p.classList.toggle('hidden', p.dataset.panel !== scope));
+            tabs.forEach(t => {
+                const active = t.dataset.scope === scope;
+                t.setAttribute('aria-pressed', active);
+                t.classList.toggle('bg-emerald-600', active);
+                t.classList.toggle('text-white', active);
+                t.classList.toggle('bg-white', !active);
+                t.classList.toggle('text-stone-600', !active);
+            });
+        };
+
+        pickers.forEach(p => {
+            const filter = p.querySelector('.area-filter');
+            const options = [...p.querySelectorAll('.area-option')];
+            filter.addEventListener('input', () => {
+                const q = filter.value.trim().toLowerCase();
+                options.forEach(o => o.classList.toggle('hidden', q !== '' && !o.dataset.name.includes(q)));
+            });
+            p.addEventListener('change', updateCounts);
+        });
+        tabs.forEach(t => t.addEventListener('click', () => show(t.dataset.scope)));
+
+        show(tabs.find(t => t.getAttribute('aria-pressed') === 'true')?.dataset.scope ?? 'uk');
+        updateCounts();
+    })();
+</script>
+</th:block>
+</body>
+</html>

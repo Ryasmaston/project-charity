@@ -17,6 +17,9 @@
     <!-- Set when the random charity button couldn't find one (see CharitiesPageController) -->
     <p th:if="${message}" role="status" th:text="${message}"
        class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">Message</p>
+    <!-- Set after a new user saves their causes on the welcome page -->
+    <p th:if="${notice}" role="status" th:text="${notice}"
+       class="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Notice</p>
 
     <!-- First login: choose an account type -->
     <section id="onboarding" class="hidden">
@@ -840,6 +843,11 @@
     async function chooseType(body) {
         try {
             await api('POST', '/api/account/type', body);
+            // A new user picks the causes they care about first (or skips): see ProfilePageController.welcome
+            if (body.type === 'USER') {
+                location.assign('/welcome');
+                return;
+            }
             await render();
         } catch (e) { toast(errorText(e), false); }
     }

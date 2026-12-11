@@ -370,6 +370,78 @@ class ProfilePageControllerWebTest {
                 .andExpect(flash().attributeCount(1));
     }
 
+    // The profile's form comes from the shared fragment, and says which page it's on
+    @Test
+    void profileFormIsMarkedAsFromTheProfile() throws Exception {
+        when(preferenceService.preferencesFor(1L)).thenReturn(UserPreferences.none());
+
+        mvc.perform(get("/profile").with(asAlice()))
+                .andExpect(content().string(containsString("<input type=\"hidden\" name=\"from\" value=\"profile\">")))
+                .andExpect(content().string(containsString("Save preferences")));
+    }
+
+    // First login: the welcome page shows the same form, with the user's saved choices ticked
+    @Test
+    void welcomePageShowsThePreferencesForm() throws Exception {
+        when(preferenceService.preferencesFor(1L)).thenReturn(
+                new UserPreferences(Set.of(CharityCategory.ANIMALS), Set.of(), Set.of("Leeds City")));
+
+        mvc.perform(get("/welcome").with(asAlice()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("welcome"))
+                .andExpect(model().attributeExists("categories", "beneficiaries", "regions",
+                        "localAuthorityGroups", "countryGroups", "preferences", "whereScope"))
+                .andExpect(content().string(containsString("Welcome, <span>alice</span>!")))
+                .andExpect(content().string(containsString("action=\"/profile/preferences\"")))
+                .andExpect(content().string(containsString("<input type=\"hidden\" name=\"from\" value=\"welcome\">")))
+                .andExpect(content().string(containsString("Save and see charities")))
+                .andExpect(content().string(containsString("<a href=\"/\" class=\"text-stone-500 underline-offset-2 hover:text-stone-900 hover:underline\">Skip for now</a>")))
+                .andExpect(content().string(matchesPattern("(?s).*value=\"ANIMALS\"\\s+class=\"[^\"]*\" checked=\"checked\".*")))
+                .andExpect(content().string(matchesPattern("(?s).*value=\"Leeds City\"\\s+class=\"[^\"]*\" checked=\"checked\".*")))
+                // the page doesn't need the profile's other sections
+                .andExpect(content().string(not(containsString("<section id=\"top-up\""))));
+
+        verify(savedCharityService, never()).savedCharities(anyLong());
+    }
+
+    @Test
+    void charityAccountsCannotSeeTheWelcomePage() throws Exception {
+        mvc.perform(get("/welcome").with(oidcLogin()
+                        .authorities(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_CHARITY))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void savingFromTheWelcomePageGoesHome() throws Exception {
+        mvc.perform(post("/profile/preferences").with(asAlice())
+                        .param("categories", "ANIMALS")
+                        .param("areas", "Leeds City")
+                        .param("from", "welcome"))
+                .andExpect(redirectedUrl("/"))
+                .andExpect(flash().attribute("notice", ProfilePageController.WELCOME_SAVED))
+                .andExpect(flash().attributeCount(1));
+
+        verify(preferenceService).setPreferences(1L, List.of(CharityCategory.ANIMALS), List.of(), List.of("Leeds City"));
+    }
+
+    @Test
+    void unknownAreaFromTheWelcomePageGoesBackToIt() throws Exception {
+        when(preferenceService.setPreferences(1L, List.of(), List.of(), List.of("Atlantis")))
+                .thenThrow(new IllegalArgumentException("Unknown area: Atlantis"));
+
+        mvc.perform(post("/profile/preferences").with(asAlice()).param("areas", "Atlantis").param("from", "welcome"))
+                .andExpect(redirectedUrl("/welcome"))
+                .andExpect(flash().attribute("error", "Some of those areas aren't ones we know. Nothing was saved."));
+    }
+
+    // Only "welcome" changes where saving goes, so the form can't be used to redirect anywhere else
+    @Test
+    void anyOtherFromGoesBackToTheProfile() throws Exception {
+        mvc.perform(post("/profile/preferences").with(asAlice()).param("from", "https://evil.example/"))
+                .andExpect(redirectedUrl("/profile"))
+                .andExpect(flash().attribute("message", "Preferences saved"));
+    }
+
     @Test
     void topUpAddsPoundsAsPence() throws Exception {
         mvc.perform(post("/profile/top-up").with(asAlice()).param("amount", "5.00"))
