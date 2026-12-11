@@ -243,4 +243,13 @@ class MarketDataServiceDatabaseTest {
         assertThat(service.area("Atlantis")).isEmpty();
         assertThat(service.area(null)).isEmpty();
     }
+
+    // Only the "What" codes (101-117) count as causes; charities without market data are left out
+    @Test
+    void causesOfKeepsWhatCodesOnly() {
+        assertThat(service.causesOf(List.of(ALPHA, ECHO, 1L))).isEqualTo(java.util.Map.of(
+                ALPHA, List.of(CharityCategory.ANIMALS),
+                ECHO, List.of(CharityCategory.ENVIRONMENT)));
+        assertThat(service.causesOf(List.of())).isEmpty();
+    }
 }

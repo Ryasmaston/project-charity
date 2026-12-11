@@ -17,7 +17,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
         MarketsPageController.class,
         PiesPageController.class,
         ProfilePageController.class,
-        CharityDashboardController.class
+        CharityDashboardController.class,
+        GivingPageController.class
 })
 @RequiredArgsConstructor
 public class NavModelAdvice {

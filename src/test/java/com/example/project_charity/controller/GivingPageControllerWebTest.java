@@ -1,0 +1,176 @@
+package com.example.project_charity.controller;
+
+import com.example.project_charity.config.SecurityConfig;
+import com.example.project_charity.model.ScheduleFrequency;
+import com.example.project_charity.model.ScheduleStatus;
+import com.example.project_charity.model.ScheduleTargetType;
+import com.example.project_charity.model.Transaction;
+import com.example.project_charity.model.User;
+import com.example.project_charity.repository.UserRepository;
+import com.example.project_charity.security.AccountRoleResolver;
+import com.example.project_charity.service.DonationTimeline;
+import com.example.project_charity.service.GivingPortfolio;
+import com.example.project_charity.service.GivingPortfolio.CauseGiving;
+import com.example.project_charity.service.GivingPortfolio.CharityGiving;
+import com.example.project_charity.service.GivingPortfolio.Slice;
+import com.example.project_charity.service.GivingService;
+import com.example.project_charity.service.ScheduleSummary;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.OidcLoginRequestPostProcessor;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+// The "Your giving" page, with security on so the shared header and the role check are real
+@WebMvcTest(GivingPageController.class)
+@Import({SecurityConfig.class, UserControllerWebTest.TestOAuthConfig.class})
+@TestPropertySource(properties = {
+        "okta.oauth2.issuer=https://test.auth0.example/",
+        "okta.oauth2.client-id=test-client-id",
+        "okta.oauth2.client-secret=test-client-secret"
+})
+class GivingPageControllerWebTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-10T12:00:00Z");
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private UserRepository userRepository;
+    @MockitoBean
+    private AccountRoleResolver roleResolver;
+    @MockitoBean
+    private GivingService givingService;
+
+    private final User alice = new User(7L, "auth0|alice", "alice", "alice@example.com", 1500);
+
+    private static OidcLoginRequestPostProcessor asAlice() {
+        return oidcLogin()
+                .idToken(t -> t.subject("auth0|alice"))
+                .authorities(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_USER));
+    }
+
+    @BeforeEach
+    void setUp() {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+    }
+
+    private static GivingPortfolio portfolio() {
+        Transaction t = new Transaction(null, null, 1250);
+        t.setCreatedAt(Instant.parse("2026-12-01T10:00:00Z"));
+        return new GivingPortfolio(1750, 3, 2, 2167,
+                List.of(new CharityGiving(1L, "Oxfam", 202918L, 1250, 2, Instant.parse("2026-12-01T10:00:00Z")),
+                        new CharityGiving(2L, "Local Friends", null, 500, 1, Instant.parse("2026-11-20T10:00:00Z"))),
+                List.of(new CauseGiving("Animals", 1750)),
+                List.of(new Slice("Oxfam", 1250, 71, "/charities/202918", false),
+                        new Slice("Local Friends", 500, 29, null, false)),
+                List.of(new Slice("Animals", 1750, 100, null, false)),
+                DonationTimeline.of(List.of(t), NOW),
+                List.of(new ScheduleSummary(4L, ScheduleTargetType.CHARITY, "Oxfam", 500, ScheduleFrequency.WEEKLY,
+                        1, null, LocalDate.of(2026, 12, 14), ScheduleStatus.ACTIVE, null, List.of())));
+    }
+
+    private static GivingPortfolio empty() {
+        return new GivingPortfolio(0, 0, 0, 0, List.of(), List.of(), List.of(), List.of(),
+                DonationTimeline.of(List.of(), NOW), List.of());
+    }
+
+    @Test
+    void showsTotalsAllocationChartsUpcomingAndCharities() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(portfolio());
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("giving/index"))
+                .andExpect(model().attributeExists("portfolio"))
+                .andExpect(content().string(containsString("<p id=\"total-given\" class=\"text-3xl font-semibold tabular-nums\">£17.50</p>")))
+                .andExpect(content().string(containsString(">£21.67</p>")))
+                // the donut's legend rows carry its data
+                .andExpect(content().string(containsString("data-label=\"Oxfam\" data-percentage=\"71\" data-muted=\"false\"")))
+                .andExpect(content().string(containsString("<a href=\"/charities/202918\" class=\"min-w-0 flex-1 truncate text-stone-900 hover:underline\">Oxfam</a>")))
+                .andExpect(content().string(containsString("<ul class=\"space-y-1 text-sm hidden\" data-view=\"cause\">")))
+                // the shared chart script's tables, starting on months (the daily one hidden)
+                .andExpect(content().string(containsString("<table class=\"mt-3 w-full hidden\" data-timeline=\"daily\">")))
+                .andExpect(content().string(containsString("<table class=\"mt-3 w-full\" data-timeline=\"monthly\">")))
+                .andExpect(content().string(containsString("data-label=\"Dec 2026\" data-raised=\"1250\"")))
+                .andExpect(content().string(containsString("<script src=\"/js/dashboard-chart.js\"></script>")))
+                .andExpect(content().string(containsString("<script src=\"/js/giving-allocation.js\"></script>")))
+                // upcoming payments
+                .andExpect(content().string(containsString("£5.00 to Oxfam")))
+                .andExpect(content().string(containsString("Every Monday")))
+                .andExpect(content().string(containsString("Mon 14 Dec 2026")))
+                // the charities table: a charity off the register has no link
+                .andExpect(content().string(containsString("<span>Local Friends</span>")))
+                .andExpect(content().string(containsString("20 Nov 2026")))
+                .andExpect(content().string(not(containsString("id=\"no-giving\""))));
+    }
+
+    @Test
+    void nothingGivenShowsTheEmptyState() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(empty());
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("You haven't given yet")))
+                .andExpect(content().string(containsString("No scheduled donations.")))
+                .andExpect(content().string(not(containsString("id=\"allocation\""))))
+                .andExpect(content().string(not(containsString("id=\"charts\""))))
+                .andExpect(content().string(not(containsString("dashboard-chart.js"))));
+    }
+
+    // The shared header: "Your giving" is current, before Profile
+    @Test
+    void headerLinksToYourGivingAsTheCurrentPage() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(empty());
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(content().string(containsString(
+                        "<a href=\"/giving\" class=\"font-medium text-stone-900\" aria-current=\"page\">Your giving</a>")))
+                .andExpect(content().string(containsString(
+                        "<a href=\"/profile\" class=\"text-stone-500 hover:text-stone-900\">Profile</a>")));
+    }
+
+    @Test
+    void charityAccountsCannotSeeIt() throws Exception {
+        mvc.perform(get("/giving").with(oidcLogin()
+                        .authorities(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_CHARITY))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void needsLogin() throws Exception {
+        mvc.perform(get("/giving"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", containsString("/oauth2/authorization/okta")));
+    }
+
+    @Test
+    void unknownLocalUserIs404() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.empty());
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(status().isNotFound());
+    }
+}

@@ -34,6 +34,7 @@
             <a th:replace="~{fragments/nav :: link('/markets', 'Markets', ${active == 'markets'})}"></a>
             <a th:replace="~{fragments/nav :: link('/pies', 'Pies', ${active == 'pies'})}"></a>
             <th:block th:if="${navUser}"><!--/* th:if goes on a wrapper: th:replace runs first on the same tag */-->
+                <a th:replace="~{fragments/nav :: link('/giving', 'Your giving', ${active == 'giving'})}"></a>
                 <a th:replace="~{fragments/nav :: link('/profile', 'Profile', ${active == 'profile'})}"></a>
             </th:block>
             <th:block th:if="${navCharity}">
