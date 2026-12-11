@@ -30,6 +30,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -207,9 +208,8 @@ public class MarketsPageControllerTest {
                         not(containsString("trust checks")))))
                 // the compact row: up to 3 causes, the first area
                 .andExpect(content().string(stringContainsInOrder(
-                        "Charity 300", "Animals", "Environment / conservation / heritage", "Education / training",
-                        "+1 more", "Bristol", "+2 more")))
-                .andExpect(content().string(not(containsString("General charitable purposes"))))
+                        "Charity 300", ">Animals</li>", ">Environment</li>", ">Education</li>", "+1 more", "Bristol", "+2 more")))
+                .andExpect(content().string(not(containsString(">General<"))))
                 .andExpect(content().string(not(containsString("Somerset"))));
 
         for (String id : ids) {
@@ -249,15 +249,19 @@ public class MarketsPageControllerTest {
     }
 
     @Test
-    public void homeCauseBubblesShowNamesAndLinkToCausePages() throws Exception {
-        mockMvc.perform(get("/discover").with(alice()))
+    public void homeCauseBubblesShowShortNamesAndLinkToCausePages() throws Exception {
+        String page = mockMvc.perform(get("/discover").with(alice()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(allOf(
-                        link("/discover/causes/animals", "Animals"),
-                        link("/discover/causes/overseas-aid", "Overseas aid / famine relief"),
-                        link("/discover/causes/recreation", "Recreation"),
+                        link("/discover/causes/faith", "Faith"),
+                        link("/discover/causes/arts-and-culture", "Arts &amp; Culture"),
+                        link("/discover/causes/forces-and-veterans", "Forces &amp; Veterans"),
+                        link("/discover/causes/overseas-aid", "Overseas Aid"),
                         not(containsString("/discover/causes/general")),
-                        not(containsString("/discover/causes/other")))));
+                        not(containsString("/discover/causes/other")))))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(count(page, "href=\"/discover/causes/")).isEqualTo(15);
 
         verify(marketIndexService, never()).listIndices();
     }
@@ -287,7 +291,7 @@ public class MarketsPageControllerTest {
                 .andExpect(content().string(stringContainsInOrder("Hidden Gems", "Hidden Gems description.")))
                 .andExpect(content().string(link("/charities/123", "Bristol Bees")))
                 .andExpect(content().string(stringContainsInOrder(
-                        "Animals", "Environment / conservation / heritage", "Education / training", "+1 more",
+                        ">Animals</li>", ">Environment</li>", ">Education</li>", "+1 more",
                         "Bristol", "+2 more", "5 of 6 trust checks",
                         "✓", "Files on time", "✗", "Key policies", "✓", "Established", "✓", "Gift Aid",
                         "✓", "Stable income", "✓", "In good standing")))
@@ -327,7 +331,7 @@ public class MarketsPageControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/discover/no-such-list", "/discover/cause-animals", "/discover/causes/no-such-cause",
-            "/discover/well-run"})
+            "/discover/well-run", "/discover/causes/religion", "/discover/causes/armed-forces"})
     public void unknownListOrCauseShowsFriendlyNotFound(String path) throws Exception {
         mockMvc.perform(get(path).with(alice()))
                 .andExpect(status().isNotFound())
@@ -337,23 +341,28 @@ public class MarketsPageControllerTest {
 
     // --- Cause page ---
 
-    @Test
-    public void causePageShowsDescriptionCountAndList() throws Exception {
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+            faith            | cause-religion | Faith              | Faith-based charities whose work also reaches
+            arts-and-culture | cause-arts     | Arts &amp; Culture | Theatres, museums, music, galleries
+            animals          | cause-animals  | Animals            | Rescue centres, sanctuaries and welfare charities
+            """)
+    public void causePageShowsShortNameDescriptionCountAndList(String slug, String id, String name,
+                                                               String description) throws Exception {
         when(marketIndexService.listIndices()).thenReturn(List.of(
-                new IndexOverview("cause-animals", "Animals", "Animal charities.", 1_879)));
-        givenList("cause-animals", "Animals", false, false, List.of(bristolBees()));
+                new IndexOverview(id, "Old name", "Old description.", 1_879)));
+        givenList(id, "Old name", false, false, List.of(bristolBees()));
 
-        mockMvc.perform(get("/discover/causes/animals").with(alice()))
+        mockMvc.perform(get("/discover/causes/" + slug).with(alice()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("discover/cause"))
                 .andExpect(content().string(stringContainsInOrder(
-                        "Animals",
-                        "Rescue centres, sanctuaries and welfare charities that care for animals and protect them "
-                                + "from cruelty.",
+                        "<title>" + name + " · Project Charity</title>",
+                        "<h1", name + "</h1>", description,
                         "1,879 charities",
                         "Bristol Bees", "5 of 6 trust checks")));
 
-        verify(marketIndexService).getIndex("cause-animals", MarketsPageController.INDEX_LIMIT, Optional.empty());
+        verify(marketIndexService).getIndex(id, MarketsPageController.INDEX_LIMIT, Optional.empty());
     }
 
     // --- Advanced search ---
@@ -409,6 +418,13 @@ public class MarketsPageControllerTest {
         mockMvc.perform(request.with(alice()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("<option value=\"ANIMALS\" selected=\"selected\">")))
+                // the 15 causes by short name, in the grid's order
+                .andExpect(content().string(stringContainsInOrder(
+                        "<option value=\"EDUCATION\">Education</option>", "<option value=\"RELIGION\">Faith</option>",
+                        "<option value=\"ARMED_FORCES\">Forces &amp; Veterans</option>",
+                        "<option value=\"RECREATION\">Leisure</option>")))
+                .andExpect(content().string(allOf(
+                        not(containsString("value=\"GENERAL\"")), not(containsString("value=\"OTHER\"")))))
                 .andExpect(content().string(containsString("<option value=\"CHILDREN\" selected=\"selected\">")))
                 .andExpect(content().string(containsString("<option value=\"Bristol City\" selected=\"selected\">")))
                 .andExpect(content().string(allOf(
@@ -537,7 +553,8 @@ public class MarketsPageControllerTest {
     @ValueSource(strings = {
             "/markets|/discover",
             "/markets/indices/hidden-gems|/discover/hidden-gems",
-            "/markets/indices/cause-overseas-aid|/discover/causes/overseas-aid",
+            "/markets/indices/cause-religion|/discover/causes/faith",
+            "/markets/indices/cause-armed-forces|/discover/causes/forces-and-veterans",
             "/markets/explore?category=ANIMALS&area=Bristol City|/discover/search?category=ANIMALS&area=Bristol%20City",
             "/markets/methodology|/discover/methodology"})
     public void oldMarketsUrlsRedirect(String fromAndTo) throws Exception {

@@ -24,8 +24,8 @@
             <span class="block font-medium text-stone-700">Cause</span>
             <select name="category" class="h-10 w-full rounded-lg border border-stone-300 px-3 py-2">
                 <option value="">Any</option>
-                <option th:each="c : ${categories}" th:value="${c.name()}" th:text="${c.label}"
-                        th:selected="${c.name() == form.category}">Cause</option>
+                <option th:each="c : ${categories}" th:value="${c.category.name()}" th:text="${c.name}"
+                        th:selected="${c.category.name() == form.category}">Cause</option>
             </select>
         </label>
 

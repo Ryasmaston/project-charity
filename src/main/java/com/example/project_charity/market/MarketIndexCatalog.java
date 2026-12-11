@@ -16,6 +16,30 @@ import java.util.Optional;
 @Component
 public class MarketIndexCatalog {
 
+    /** A category's name on Discover, e.g. Faith, and its cause URL slug, e.g. faith */
+    public record CauseName(String shortName, String slug) {
+    }
+
+    /** Every category's short name. GENERAL and OTHER aren't causes but still show on charity rows. */
+    private static final Map<CharityCategory, CauseName> SHORT_NAMES = new EnumMap<>(Map.ofEntries(
+            Map.entry(CharityCategory.GENERAL, new CauseName("General", "general")),
+            Map.entry(CharityCategory.EDUCATION, new CauseName("Education", "education")),
+            Map.entry(CharityCategory.HEALTH, new CauseName("Health", "health")),
+            Map.entry(CharityCategory.DISABILITY, new CauseName("Disability", "disability")),
+            Map.entry(CharityCategory.POVERTY, new CauseName("Poverty", "poverty")),
+            Map.entry(CharityCategory.OVERSEAS_AID, new CauseName("Overseas Aid", "overseas-aid")),
+            Map.entry(CharityCategory.HOUSING, new CauseName("Housing", "housing")),
+            Map.entry(CharityCategory.RELIGION, new CauseName("Faith", "faith")),
+            Map.entry(CharityCategory.ARTS, new CauseName("Arts & Culture", "arts-and-culture")),
+            Map.entry(CharityCategory.SPORT, new CauseName("Sport", "sport")),
+            Map.entry(CharityCategory.ANIMALS, new CauseName("Animals", "animals")),
+            Map.entry(CharityCategory.ENVIRONMENT, new CauseName("Environment", "environment")),
+            Map.entry(CharityCategory.COMMUNITY, new CauseName("Community", "community")),
+            Map.entry(CharityCategory.ARMED_FORCES, new CauseName("Forces & Veterans", "forces-and-veterans")),
+            Map.entry(CharityCategory.HUMAN_RIGHTS, new CauseName("Human Rights", "human-rights")),
+            Map.entry(CharityCategory.RECREATION, new CauseName("Leisure", "leisure")),
+            Map.entry(CharityCategory.OTHER, new CauseName("Other", "other"))));
+
     /**
      * Each cause list's description, shown on Discover, the methodology page and the JSON API. Mind the classic
      * rule (MarketMethodology): private schools and mainly religious bodies are never listed.
@@ -73,18 +97,23 @@ public class MarketIndexCatalog {
 
     private static final String CAUSE_PREFIX = "cause-";
 
-    /** e.g. cause-animals, cause-overseas-aid */
+    /** From the enum name, e.g. cause-religion, cause-overseas-aid; kept so old links and the API still work. */
     static String causeId(CharityCategory category) {
-        return CAUSE_PREFIX + causeSlug(category);
+        return CAUSE_PREFIX + category.name().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 
-    /** A cause's part of its Discover URL, e.g. animals, overseas-aid */
+    /** A cause's part of its Discover URL, e.g. faith, arts-and-culture */
     public static String causeSlug(CharityCategory category) {
-        return category.name().toLowerCase(Locale.ROOT).replace('_', '-');
+        return SHORT_NAMES.get(category).slug();
+    }
+
+    /** e.g. Faith for RELIGION */
+    public static String shortName(CharityCategory category) {
+        return SHORT_NAMES.get(category).shortName();
     }
 
     private static MarketIndex cause(CharityCategory category) {
-        return new MarketIndex(causeId(category), category.getLabel(), CAUSE_DESCRIPTIONS.get(category), Kind.CAUSE,
+        return new MarketIndex(causeId(category), shortName(category), CAUSE_DESCRIPTIONS.get(category), Kind.CAUSE,
                 category);
     }
 
@@ -100,8 +129,10 @@ public class MarketIndexCatalog {
         return indices.stream().filter(index -> index.id().equals(id)).findFirst();
     }
 
-    /** The cause list for a slug such as animals; empty if there's no such cause. */
+    /** The cause list for a slug such as faith; empty if there's no such cause. */
     public Optional<MarketIndex> findCause(String slug) {
-        return find(CAUSE_PREFIX + slug).filter(index -> index.kind() == Kind.CAUSE);
+        return indices.stream()
+                .filter(index -> index.kind() == Kind.CAUSE && causeSlug(index.category()).equals(slug))
+                .findFirst();
     }
 }

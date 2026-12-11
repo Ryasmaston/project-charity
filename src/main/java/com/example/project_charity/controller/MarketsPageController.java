@@ -141,7 +141,8 @@ public class MarketsPageController {
     @GetMapping("/discover/search")
     public String search(@ModelAttribute("form") ExploreForm form, @AuthenticationPrincipal OidcUser principal,
                          Model model) {
-        model.addAttribute("categories", CharityCategory.values());
+        // the Discover causes, by short name, in the grid's order
+        model.addAttribute("categories", catalog.all().stream().filter(index -> index.kind() == Kind.CAUSE).toList());
         model.addAttribute("beneficiaries", CharityBeneficiary.values());
         model.addAttribute("areaGroups", areaGroups);
         MarketFilter filter;

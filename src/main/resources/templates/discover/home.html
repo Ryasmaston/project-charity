@@ -44,9 +44,9 @@
 
     <section class="space-y-3">
         <h2 class="text-lg font-semibold text-stone-900">Causes</h2>
-        <ul class="flex flex-wrap gap-2">
+        <ul class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             <li th:each="cause : ${causes}"><a th:href="@{/discover/causes/{slug}(slug=${cause.key})}" th:text="${cause.value}"
-                   class="inline-block rounded-full bg-emerald-50 px-3 py-1.5 text-sm text-emerald-700 hover:bg-emerald-100">Animals</a></li>
+                   class="block rounded-full bg-emerald-50 px-3 py-2 text-center text-sm text-emerald-700 hover:bg-emerald-100">Animals</a></li>
         </ul>
     </section>
 

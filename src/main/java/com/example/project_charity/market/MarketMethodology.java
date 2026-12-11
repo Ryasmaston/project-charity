@@ -105,7 +105,8 @@ public class MarketMethodology {
                         "Fastest growth first, then by name.");
             }
             case CAUSE -> List.of(
-                    "Works on " + index.category().getLabel() + " (a Charity Commission \"What\" category).",
+                    "Works on " + index.name() + " (\"" + index.category().getLabel()
+                            + "\", a Charity Commission \"What\" category).",
                     focused(),
                     "Largest income first.");
             case FOR_YOU -> List.of(
