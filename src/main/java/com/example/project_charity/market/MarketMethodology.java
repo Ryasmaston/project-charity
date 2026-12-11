@@ -6,8 +6,8 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.text.NumberFormat;
-import java.util.ArrayList;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -29,9 +29,14 @@ public class MarketMethodology {
             "Whether a charity follows the policies it says it has.",
             "Anything a charity hasn't told the Charity Commission.");
 
+    static final List<String> THINGS_TO_KNOW = List.of(
+            "Charities with no returns due yet don't pass Files on time.",
+            "We never rank charities by how little they spend on running costs.");
+
     public record Methodology(String dataSource, Instant lastImportedAt, List<String> appliesToEveryIndex,
                               List<IndexRules> indices, List<TrustCheck> trustChecksInUse,
-                              List<TrustCheckRule> trustChecks, List<String> cantMeasure) {
+                              List<TrustCheckRule> trustChecks, List<String> cantMeasure,
+                              List<String> thingsToKnow) {
     }
 
     public record IndexRules(String id, String name, String description, List<String> rules) {
@@ -59,7 +64,7 @@ public class MarketMethodology {
                         rules(index))).toList(),
                 inUse,
                 inUse.stream().map(check -> new TrustCheckRule(check, check.getLabel(), rule(check))).toList(),
-                CANT_MEASURE);
+                CANT_MEASURE, THINGS_TO_KNOW);
     }
 
     private List<String> appliesToEveryIndex() {
@@ -71,7 +76,7 @@ public class MarketMethodology {
                         + thresholds.getActiveAccountsMonths() + " months.",
                 "Not a grant-making trust: we leave out charities that make grants to other organisations and "
                         + "whose name says Trust or Foundation.",
-                "At most " + thresholds.getMaxResults() + " charities per index."));
+                "At most " + thresholds.getMaxResults() + " charities per list."));
         if (thresholds.isExcludeOnlyOtherCharitiesBeneficiary()) {
             rules.add("Not a pass-through body: we leave out a charity that only helps other charities or voluntary "
                     + "bodies.");
@@ -100,13 +105,10 @@ public class MarketMethodology {
                         "Fastest growth first, then by name.");
             }
             case CAUSE -> List.of(
-                    "Works on " + index.category().getLabel() + " (a Charity Commission \"What\" category).",
+                    "Works on " + index.name() + " (\"" + index.category().getLabel()
+                            + "\", a Charity Commission \"What\" category).",
                     focused(),
                     "Largest income first.");
-            case WELL_RUN -> List.of(
-                    "Passes every trust check we use, or all but " + thresholds.getWellRun().getMaxFailedChecks()
-                            + ".",
-                    "Most checks passed first; then a new order every day, the same for everyone.");
             case FOR_YOU -> List.of(
                     "For user accounts with saved causes.",
                     "Works on at least one of your causes, and helps at least one of the groups of people you "

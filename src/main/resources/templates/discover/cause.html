@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${cause.name} + ' · Project Charity'">Cause · Project Charity</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
+
+<header th:replace="~{fragments/nav :: header('discover')}"></header>
+
+<main class="mx-auto w-full max-w-5xl flex-1 space-y-8 px-6 py-10">
+    <a href="/discover" class="text-sm text-stone-500 hover:text-stone-900">&larr; Discover</a>
+
+    <section>
+        <h1 class="text-3xl font-semibold text-stone-900" th:text="${cause.name}">Animals</h1>
+        <p class="mt-1 text-sm text-stone-500" th:text="${cause.description}">Description</p>
+        <p th:if="${count}" class="mt-1 text-sm tabular-nums text-stone-700" th:text="${count}">1,879 charities</p>
+        <p class="mt-2 text-sm"><a href="/discover/methodology" class="font-medium text-emerald-700 hover:underline">How this list is chosen</a></p>
+    </section>
+
+    <section class="rounded-xl border border-stone-200 bg-white shadow-sm">
+        <p th:if="${#lists.isEmpty(rows)}" class="p-6 text-sm text-stone-500">No charities match this list today.</p>
+        <ul th:unless="${#lists.isEmpty(rows)}" class="divide-y divide-stone-100">
+            <th:block th:each="row : ${rows}"><li th:replace="~{discover/fragments :: charityRow(${row}, true)}"></li></th:block>
+        </ul>
+    </section>
+
+    <p th:replace="~{discover/fragments :: attribution}"></p>
+</main>
+
+<footer class="border-t border-stone-200 py-6 text-center text-xs text-stone-400">
+    Project Charity · MVP
+</footer>
+<script th:if="${navUser}" src="/js/save-charity.js" defer></script>
+</body>
+</html>

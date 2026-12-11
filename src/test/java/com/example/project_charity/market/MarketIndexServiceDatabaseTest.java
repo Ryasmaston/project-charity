@@ -206,7 +206,6 @@ class MarketIndexServiceDatabaseTest {
         unclassic.insert();
 
         assertThat(index("hidden-gems")).containsExactly(kept);
-        assertThat(index("well-run")).containsExactly(kept);
     }
 
     @Test
@@ -227,7 +226,6 @@ class MarketIndexServiceDatabaseTest {
         long noBeneficiaries = withCodes(ANIMALS);
 
         assertThat(index("hidden-gems")).containsExactlyInAnyOrder(alsoChildren, noBeneficiaries);
-        assertThat(index("well-run")).containsExactlyInAnyOrder(alsoChildren, noBeneficiaries);
         assertThat(service().listIndices()).filteredOn(o -> o.id().equals("hidden-gems")).singleElement()
                 .extracting(IndexOverview::charityCount).isEqualTo(2);
     }
@@ -241,8 +239,8 @@ class MarketIndexServiceDatabaseTest {
         long generalAndAnimals = withCodes(GENERAL, ANIMALS);
         long animals = withCodes(ANIMALS);
 
-        // Well-Run has no focus rule, so only this rule keeps the uncategorised charity out
-        assertThat(index("well-run")).containsExactlyInAnyOrder(generalAndAnimals, animals);
+        // Small & Growing has no focus rule, so only this rule keeps the uncategorised charity out
+        assertThat(index("small-and-growing")).containsExactlyInAnyOrder(generalAndAnimals, animals);
         assertThat(index("hidden-gems")).containsExactlyInAnyOrder(generalAndAnimals, animals);
     }
 
@@ -255,7 +253,7 @@ class MarketIndexServiceDatabaseTest {
         thresholds.setExcludeOnlyOtherCharitiesBeneficiary(false);
         thresholds.setRequireSpecificCategory(false);
 
-        assertThat(index("well-run")).containsExactlyInAnyOrder(passThrough, generalOnly, uncategorised);
+        assertThat(index("small-and-growing")).containsExactlyInAnyOrder(passThrough, generalOnly, uncategorised);
     }
 
     // ---- Hidden Gems ----
@@ -373,77 +371,6 @@ class MarketIndexServiceDatabaseTest {
         withCodes(ANIMALS, HEALTH, POVERTY, DISABILITY);
 
         assertThat(index("cause-animals")).containsExactly(big, small);
-    }
-
-    // ---- Well-Run ----
-
-    @Test
-    void wellRunAllowsAtMostOneFailedCheckAndListsMorePassedFirst() {
-        Seed oneFailed = charity();
-        oneFailed.giftAid = false;
-        long oneFailedNumber = oneFailed.insert();
-        long allPassed = charity().insert();
-        Seed twoFailed = charity();
-        twoFailed.giftAid = false;
-        twoFailed.keyPolicies = false;
-        twoFailed.insert();
-
-        assertThat(index("well-run")).containsExactly(allPassed, oneFailedNumber);
-    }
-
-    @Test
-    void wellRunUsesTheChecksComputedOnTheDay() {
-        Seed young = charity();
-        young.registered = LocalDate.of(2021, 12, 11); // not established: one failure
-        long youngNumber = young.insert();
-        Seed youngAndFalling = charity();
-        youngAndFalling.registered = LocalDate.of(2021, 12, 11);
-        youngAndFalling.change = "-25.1"; // and not stable: two failures
-        youngAndFalling.insert();
-        Seed fallingNoHistory = charity();
-        fallingNoHistory.change = null; // unknown is not stable: one failure
-        long fallingNumber = fallingNoHistory.insert();
-
-        assertThat(index("well-run")).containsExactlyInAnyOrder(youngNumber, fallingNumber);
-    }
-
-    @Test
-    void wellRunOnlyUsesTheChecksInUse() {
-        Seed noGiftAidOrPolicies = charity();
-        noGiftAidOrPolicies.giftAid = false;
-        noGiftAidOrPolicies.keyPolicies = false;
-        long number = noGiftAidOrPolicies.insert();
-        assertThat(index("well-run")).isEmpty();
-
-        thresholds.getTrust().setChecksInUse(List.of(TrustCheck.FILES_ON_TIME, TrustCheck.KEY_POLICIES,
-                TrustCheck.ESTABLISHED, TrustCheck.STABLE_INCOME, TrustCheck.IN_GOOD_STANDING));
-
-        IndexResult result = service().getIndex("well-run", 50, Optional.empty()).orElseThrow();
-        assertThat(numbers(result)).containsExactly(number);
-        assertThat(result.charities().getFirst().trustChecks()).extracting(TrustCheckResult::check)
-                .doesNotContain(TrustCheck.GIFT_AID);
-    }
-
-    @Test
-    void wellRunSqlAgreesWithTheChecklist() {
-        IntStream.range(0, 30).forEach(i -> {
-            Seed seed = charity();
-            seed.giftAid = i % 2 == 0;
-            seed.keyPolicies = i % 3 == 0;
-            seed.filesOnTime = i % 5 != 0;
-            seed.change = i % 7 == 0 ? "-40.0" : "5.0";
-            seed.registered = i % 4 == 0 ? LocalDate.of(2024, 1, 1) : LocalDate.of(2001, 1, 1);
-            seed.insert();
-        });
-        TrustCheckEvaluator evaluator = new TrustCheckEvaluator(thresholds, DEC_10);
-        MarketDataService data = new MarketDataService(marketStore, catalog, evaluator);
-
-        Set<Long> wellRun = Set.copyOf(index("well-run"));
-        List<CharityMarketSummary> everyone = data.search(MarketFilter.builder().limit(200).build());
-
-        assertThat(wellRun).isNotEmpty();
-        everyone.forEach(c -> assertThat(wellRun.contains(c.registeredNumber()))
-                .as("charity %d", c.registeredNumber()).isEqualTo(evaluator.isWellRun(c.trustChecks())));
     }
 
     // ---- For You ----
@@ -616,7 +543,7 @@ class MarketIndexServiceDatabaseTest {
         List<IndexOverview> overviews = service().listIndices();
 
         assertThat(overviews).extracting(IndexOverview::id).startsWith("hidden-gems", "small-and-growing")
-                .contains("well-run").doesNotContain("for-you", "local-heroes");
+                .doesNotContain("for-you", "local-heroes");
         assertThat(overviews).filteredOn(o -> o.id().equals("hidden-gems")).singleElement()
                 .satisfies(o -> {
                     assertThat(o.charityCount()).isEqualTo(55);
@@ -644,18 +571,5 @@ class MarketIndexServiceDatabaseTest {
     @Test
     void unknownIndexIsEmpty() {
         assertThat(service().getIndex("penny-stocks", 50, Optional.empty())).isEmpty();
-    }
-
-    @Test
-    void trustChecksForASummaryAreItsChecklist() {
-        Seed noGiftAid = charity();
-        noGiftAid.giftAid = false;
-        noGiftAid.insert();
-        CharityMarketSummary summary = service().getIndex("well-run", 50, Optional.empty()).orElseThrow()
-                .charities().getFirst();
-
-        assertThat(service().trustChecks(summary))
-                .contains(new TrustCheckResult(TrustCheck.GIFT_AID, false),
-                        new TrustCheckResult(TrustCheck.FILES_ON_TIME, true));
     }
 }

@@ -1,6 +1,6 @@
 package com.example.project_charity.market;
 
-/** The trust checks Well-Run uses. Which ones are in use is MarketIndexThresholds.trust.checksInUse. */
+/** The trust checks the checklist shows. Which ones are in use is MarketIndexThresholds.trust.checksInUse. */
 public enum TrustCheck {
     FILES_ON_TIME("Files on time"),
     KEY_POLICIES("Key policies"),

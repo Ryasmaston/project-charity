@@ -15,7 +15,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** Read API over the market data, for indices, the Markets page, pies and other features. */
+/** Read API over the market data, for the Discover lists, Advanced search and the JSON API. */
 @Service
 public class MarketDataService {
 
@@ -60,7 +60,7 @@ public class MarketDataService {
                             .flatMap(Optional::stream).toList(),
                     areas.getOrDefault(row.registeredNumber(), List.of()).stream()
                             .map(areasByName::get).filter(Objects::nonNull).toList(),
-                    row.classic(), row.inGoodStanding(), row.onOurApp(), row.importedAt(),
+                    row.classic(), row.inGoodStanding(), row.charityId(), row.importedAt(),
                     trustChecks.evaluate(row.trustFacts()));
         }).toList();
     }
