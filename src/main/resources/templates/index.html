@@ -103,7 +103,9 @@
 
                 <div>
                     <ul id="pie-editor-rows" class="space-y-2"></ul>
-                    <p id="pie-editor-no-charities" class="hidden text-sm text-stone-500">There are no charities to add yet.</p>
+                    <p id="pie-editor-no-charities" class="hidden text-sm text-stone-500">
+                        Save charities from their pages to add them to a pie.
+                    </p>
                     <div class="mt-3 flex flex-wrap gap-2">
                         <button type="button" id="pie-add-slice"
                                 class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:border-emerald-500 disabled:opacity-40">
@@ -146,10 +148,10 @@
         </div>
     </section>
 
-    <!-- Charities to support -->
+    <!-- Charities to support: a user's saved charities; charity accounts see the most-supported charities -->
     <section id="charities-section" class="hidden">
         <div class="flex items-baseline justify-between">
-            <h2 class="text-xl font-semibold">Charities</h2>
+            <h2 id="charities-title" class="text-xl font-semibold">Charities</h2>
             <a href="/charities/random" class="text-sm text-emerald-700 hover:underline">Show me a random charity</a>
         </div>
         <div id="charity-grid" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
@@ -234,8 +236,12 @@
 
         if (!others.length) {
             const empty = document.createElement('p');
-            empty.className = 'text-sm text-stone-500';
-            empty.textContent = 'No charities yet.';
+            empty.className = me.type === 'USER'
+                ? 'col-span-full rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500'
+                : 'text-sm text-stone-500';
+            empty.textContent = me.type === 'USER'
+                ? "You haven't saved any charities yet. Find one with the search bar or try a random charity, then press Save on its page."
+                : 'No charities yet.';
             grid.append(empty);
             return;
         }
@@ -250,7 +256,16 @@
 
             const name = document.createElement('h3');
             name.className = 'mt-3 font-semibold';
-            name.textContent = charity.name;
+            if (charity.charityNumber) {
+                // its page, where it can be unsaved
+                const link = document.createElement('a');
+                link.href = `/charities/${charity.charityNumber}`;
+                link.className = 'hover:text-emerald-700 hover:underline';
+                link.textContent = charity.name;
+                name.append(link);
+            } else {
+                name.textContent = charity.name;
+            }
 
             const raised = document.createElement('p');
             raised.className = 'text-sm text-stone-500';
@@ -325,18 +340,21 @@
 
     // PIE_COLOURS, MAX_SLICES, SVG_NS, totalOf, splitAmount, drawDonut and linkedDonut come from /js/pie-chart.js
 
-    let allCharities = [];
+    // savedCharities: what the editor's dropdowns offer. knownCharities: those plus every charity in a pie
+    // (slices carry charityId and charityName), so names can be shown and an older pie, or a copy of someone
+    // else's, keeps its slices for charities that aren't saved.
+    let savedCharities = [];
+    let knownCharities = [];
     let myPies = [];
     // the pie being edited: { id, copiedFromPieId, slices: [{ charityId, percentage, colour }], highlight }
     let editor = null;
 
-    const charityName = (id) => allCharities.find(c => c.id === id)?.name ?? 'Unknown charity';
-    // allCharities only holds one page of the ~170k registered charities, so charities in pies (slices carry
-    // charityId and charityName) are added too: the editor drops slices whose charity it doesn't know.
+    const charityName = (id) => knownCharities.find(c => c.id === id)?.name ?? 'Unknown charity';
+    // The editor drops slices whose charity it doesn't know
     function addSliceCharities(slices) {
         for (const s of slices) {
-            if (!allCharities.some(c => c.id === s.charityId)) {
-                allCharities.push({ id: s.charityId, name: s.charityName });
+            if (!knownCharities.some(c => c.id === s.charityId)) {
+                knownCharities.push({ id: s.charityId, name: s.charityName });
             }
         }
     }
@@ -522,14 +540,14 @@
             copiedFromPieId: draft?.copiedFromPieId ?? null,
             slices: start
                 ? start.slices
-                    .filter(s => allCharities.some(c => c.id === s.charityId))
+                    .filter(s => knownCharities.some(c => c.id === s.charityId))
                     .slice(0, MAX_SLICES)
                     .map((s, i) => ({ charityId: s.charityId, percentage: s.percentage, colour: PIE_COLOURS[i] }))
                 : [],
             highlight: null,
         };
-        if (!start && allCharities.length) {
-            editor.slices.push({ charityId: allCharities[0].id, percentage: 100, colour: PIE_COLOURS[0] });
+        if (!start && savedCharities.length) {
+            editor.slices.push({ charityId: savedCharities[0].id, percentage: 100, colour: PIE_COLOURS[0] });
         }
         $('pie-editor-title').textContent = pie ? `Edit "${pie.name}"` : draft?.title ?? 'New pie';
         $('pie-name').value = start?.name ?? '';
@@ -567,7 +585,11 @@
             const select = document.createElement('select');
             select.className = 'w-40 min-w-0 rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm';
             select.setAttribute('aria-label', `Charity for slice ${i + 1}`);
-            for (const charity of allCharities) {
+            // Saved charities only, plus this slice's own charity if it isn't saved (e.g. unsaved since the pie was made)
+            const options = savedCharities.some(c => c.id === slice.charityId)
+                ? savedCharities
+                : [{ id: slice.charityId, name: charityName(slice.charityId) }, ...savedCharities];
+            for (const charity of options) {
                 const option = document.createElement('option');
                 option.value = charity.id;
                 option.textContent = charity.name;
@@ -674,12 +696,12 @@
             status.classList.add('text-emerald-700');
         }
 
-        const maxSlices = Math.min(MAX_SLICES, allCharities.length);
-        $('pie-add-slice').disabled = editor.slices.length >= maxSlices;
+        const unusedSaved = savedCharities.some(c => !editor.slices.some(s => s.charityId === c.id));
+        $('pie-add-slice').disabled = editor.slices.length >= MAX_SLICES || !unusedSaved;
         $('pie-add-slice').title = editor.slices.length >= MAX_SLICES ? `A pie can have at most ${MAX_SLICES} charities` : '';
         $('pie-split-evenly').disabled = editor.slices.length === 0;
         $('pie-save').disabled = total !== 100 || !named || !editor.slices.length;
-        show('pie-editor-no-charities', allCharities.length === 0);
+        show('pie-editor-no-charities', savedCharities.length === 0);
     }
 
     $('new-pie').onclick = () => openEditor();
@@ -687,7 +709,7 @@
     $('pie-name').oninput = () => updateEditor();
 
     $('pie-add-slice').onclick = () => {
-        const unused = allCharities.find(c => !editor.slices.some(s => s.charityId === c.id));
+        const unused = savedCharities.find(c => !editor.slices.some(s => s.charityId === c.id));
         if (!unused) return;
         const remaining = 100 - totalOf(editor.slices);
         editor.slices.push({
@@ -798,10 +820,15 @@
             $('activity-empty').textContent = "Nothing here yet. Donations you receive will show up here soon.";
         }
 
-        if (me.type !== 'PENDING') {
-            // The most-supported charities; GET /api/charities is paged
-            allCharities = (await api('GET', '/api/charities?sort=raisedPence,desc&size=50')).content;
-            renderCharities(allCharities);
+        if (me.type === 'USER') {
+            $('charities-title').textContent = 'Your saved charities';
+            savedCharities = await api('GET', '/api/users/me/saved-charities');
+            knownCharities = [...savedCharities];
+            renderCharities(savedCharities);
+        } else if (me.type === 'CHARITY') {
+            // Charity accounts can't save charities, so they see the most-supported ones; GET /api/charities is paged
+            $('charities-title').textContent = 'Charities';
+            renderCharities((await api('GET', '/api/charities?sort=raisedPence,desc&size=50')).content);
         }
 
         show('pies-section', me.type === 'USER');

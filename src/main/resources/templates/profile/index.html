@@ -37,8 +37,27 @@
         </form>
     </section>
 
+    <!-- Saved charities: saved with the Save button on a charity's page. id="saved" is where Remove lands -->
+    <section id="saved" class="scroll-mt-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-stone-900">Saved charities</h2>
+        <p th:if="${#lists.isEmpty(savedCharities)}" class="mt-2 text-sm text-stone-500">
+            You haven't saved any charities yet. Press Save on a charity's page to keep it here.
+        </p>
+        <ul th:unless="${#lists.isEmpty(savedCharities)}" class="mt-4 divide-y divide-stone-100">
+            <li th:each="c : ${savedCharities}" class="flex items-center justify-between gap-4 py-3 text-sm">
+                <a th:if="${c.charityNumber != null}" th:href="@{/charities/{n}(n=${c.charityNumber})}"
+                   th:text="${c.name}" class="font-medium text-stone-900 hover:text-emerald-700 hover:underline">Charity</a>
+                <span th:if="${c.charityNumber == null}" th:text="${c.name}" class="font-medium text-stone-900">Charity</span>
+                <form method="post" th:action="@{/profile/saved-charities/{id}/delete(id=${c.id})}">
+                    <button class="text-stone-600 hover:text-red-700"
+                            th:attr="aria-label='Remove ' + ${c.name} + ' from your saved charities'">Remove</button>
+                </form>
+            </li>
+        </ul>
+    </section>
+
     <!--
-        Scheduled donations: the user's schedules, then the form for a new one.
+        Scheduled donations:the user's schedules, then the form for a new one.
         id="schedules" is where this section's buttons, and the Schedule buttons on pies and charities, land.
     -->
     <section id="schedules" class="scroll-mt-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">

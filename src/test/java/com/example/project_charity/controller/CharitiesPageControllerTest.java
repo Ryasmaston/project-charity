@@ -6,6 +6,7 @@ import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.CharityProfile;
 import com.example.project_charity.service.CharityProfileService;
+import com.example.project_charity.service.SavedCharityService;
 import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -48,6 +49,9 @@ public class CharitiesPageControllerTest {
 
     @MockitoBean
     private CharityProfileService charityProfileService;
+
+    @MockitoBean
+    private SavedCharityService savedCharityService;
 
     // Unstubbed, so every charity counts as not registered with us unless a test says otherwise
     @MockitoBean
