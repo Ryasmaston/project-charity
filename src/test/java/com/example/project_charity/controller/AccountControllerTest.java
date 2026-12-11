@@ -34,6 +34,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -200,7 +201,7 @@ class AccountControllerTest {
     }
 
     @Test
-    void choosingCharityLooksUpNameAndSavesNumberWithZeroPence() {
+    void choosingCharityNotYetImportedLooksUpNameAndSavesNumberWithZeroPence() {
         when(charityCommission.getCharityDetails(202918L)).thenReturn(details(" OXFAM "));
         when(charityRepository.save(any(Charity.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -224,8 +225,26 @@ class AccountControllerTest {
     }
 
     @Test
-    void choosingCharityWithAlreadyRegisteredNumberReturns409() {
-        when(charityRepository.existsByCharityNumber(202918L)).thenReturn(true);
+    void choosingCharityLinksTheImportedRowAndKeepsItsRaisedPence() {
+        Charity imported = new Charity(null, "OXFAM", 202918L, 350);
+        imported.setId(7L);
+        when(charityRepository.findByCharityNumber(202918L)).thenReturn(Optional.of(imported));
+        when(charityRepository.save(any(Charity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ResponseEntity<?> response = chooseCharity(202918L);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        verify(charityRepository).save(imported);
+        assertThat(imported.getAuth0Id()).isEqualTo("auth0|oxfam");
+        assertThat(imported.getId()).isEqualTo(7L);
+        assertThat(imported.getRaisedPence()).isEqualTo(350);
+        verify(charityCommission, never()).getCharityDetails(anyLong());
+    }
+
+    @Test
+    void choosingCharityAlreadyLinkedToAnotherLoginReturns409() {
+        when(charityRepository.findByCharityNumber(202918L))
+                .thenReturn(Optional.of(new Charity("auth0|someone-else", "OXFAM", 202918L, 0)));
         assertStatus(() -> chooseCharity(202918L), HttpStatus.CONFLICT);
         verify(charityRepository, never()).save(any());
     }
@@ -242,14 +261,6 @@ class AccountControllerTest {
         when(charityCommission.getCharityDetails(202918L))
                 .thenThrow(new CharityCommissionUnavailableException("down", null));
         assertStatus(() -> chooseCharity(202918L), HttpStatus.SERVICE_UNAVAILABLE);
-        verify(charityRepository, never()).save(any());
-    }
-
-    @Test
-    void choosingCharityWithTakenNameReturns409() {
-        when(charityCommission.getCharityDetails(202918L)).thenReturn(details("OXFAM"));
-        when(charityRepository.existsByName("OXFAM")).thenReturn(true);
-        assertStatus(() -> chooseCharity(202918L), HttpStatus.CONFLICT);
         verify(charityRepository, never()).save(any());
     }
 }

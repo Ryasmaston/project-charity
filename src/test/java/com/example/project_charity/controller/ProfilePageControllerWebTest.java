@@ -243,7 +243,7 @@ class ProfilePageControllerWebTest {
     void showsSchedulesWithTheirRecentPaymentsAndButtons() throws Exception {
         when(preferenceService.preferencesFor(1L)).thenReturn(UserPreferences.none());
         when(scheduledDonationService.summariesFor(1L)).thenReturn(List.of(weeklyToOxfam(7L, ScheduleStatus.ACTIVE, null)));
-        when(scheduledDonationService.targetOptions(1L)).thenReturn(List.of(MONTHLY_PIE, OXFAM));
+        when(scheduledDonationService.targetOptions(1L, null)).thenReturn(List.of(MONTHLY_PIE, OXFAM));
         when(scheduledDonationService.earliestStart()).thenReturn(LocalDate.of(2026, 12, 11));
         when(scheduledDonationService.latestStart()).thenReturn(LocalDate.of(2027, 12, 10));
 
@@ -278,10 +278,11 @@ class ProfilePageControllerWebTest {
     @Test
     void scheduleLinkPicksTheTargetInTheNewScheduleForm() throws Exception {
         when(preferenceService.preferencesFor(1L)).thenReturn(UserPreferences.none());
-        when(scheduledDonationService.targetOptions(1L)).thenReturn(List.of(MONTHLY_PIE, BROKEN_PIE, OXFAM));
+        when(scheduledDonationService.targetOptions(eq(1L), any())).thenReturn(List.of(MONTHLY_PIE, BROKEN_PIE, OXFAM));
 
         mvc.perform(get("/profile").param("schedule", "charity:3").with(asAlice()))
                 .andExpect(model().attribute("scheduleTarget", "charity:3"))
+                // the asked-for charity is passed on so it's in the list even if the user has no link to it yet
                 .andExpect(content().string(containsString("<option value=\"charity:3\" selected=\"selected\">Oxfam</option>")))
                 .andExpect(content().string(containsString("<option value=\"pie:9\" disabled=\"disabled\">Old pie (needs updating)</option>")));
 
@@ -290,6 +291,9 @@ class ProfilePageControllerWebTest {
                 .andExpect(model().attribute("scheduleTarget", (Object) null));
         mvc.perform(get("/profile").param("schedule", "charity:999").with(asAlice()))
                 .andExpect(model().attribute("scheduleTarget", (Object) null));
+
+        verify(scheduledDonationService).targetOptions(1L, 3L);
+        verify(scheduledDonationService).targetOptions(1L, 999L);
     }
 
     @Test

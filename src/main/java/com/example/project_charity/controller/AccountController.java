@@ -108,18 +108,25 @@ public class AccountController {
         return ResponseEntity.created(URI.create("/api/users/me")).body(saved);
     }
 
-    // Looks the registered number up with the Charity Commission for the charity's name.
-    // Charities start with £0: they receive money from users' transactions
+    // Links the charity's row from the register extract to this login. A charity the extract doesn't have yet
+    // (first import still running, or newly registered) is checked with the Charity Commission and added.
+    // The row keeps any money it has already received; a new row starts with £0.
     private Charity createCharity(String auth0Id, Long charityNumber) {
         if (charityNumber == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A charity needs its registered charity number");
         }
-        if (charityRepository.existsByCharityNumber(charityNumber)) {
+        Charity charity = charityRepository.findByCharityNumber(charityNumber)
+                .orElseGet(() -> new Charity(null, registeredName(charityNumber), charityNumber, 0));
+        if (charity.getAuth0Id() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Charity number already registered");
         }
-        String name;
+        charity.setAuth0Id(auth0Id);
+        return charityRepository.save(charity);
+    }
+
+    private String registeredName(Long charityNumber) {
         try {
-            name = charityCommission.getCharityDetails(charityNumber)
+            return charityCommission.getCharityDetails(charityNumber)
                     .map(CharityDetailsResponse::name)
                     .map(String::trim)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
@@ -128,10 +135,6 @@ public class AccountController {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                     "Couldn't reach the Charity Commission, please try again later", e);
         }
-        if (charityRepository.existsByName(name)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Charity name already taken");
-        }
-        return charityRepository.save(new Charity(auth0Id, name, charityNumber, 0));
     }
 
     // Roles are worked out at login, so swap ROLE_PENDING for the new role in the current session

@@ -16,7 +16,6 @@ import com.example.project_charity.repository.ScheduledDonationRepository;
 import com.example.project_charity.repository.ScheduledDonationRunRepository;
 import com.example.project_charity.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -233,16 +232,16 @@ public class ScheduledDonationService {
     }
 
     // What a new schedule can pay into: the user's pies (ones that don't add up to 100% can't be picked),
-    // then every charity, by name
+    // then the charities in their pies, ones they have donated to, and the preselected one, by name
     @Transactional(readOnly = true)
-    public List<ScheduleTargetOption> targetOptions(Long userId) {
+    public List<ScheduleTargetOption> targetOptions(Long userId, Long preselectedCharityId) {
         List<ScheduleTargetOption> options = new ArrayList<>();
         for (Pie pie : pieService.piesFor(userId)) {
             boolean complete = addsUpTo100(pie);
             options.add(new ScheduleTargetOption(ScheduleTargetOption.value(ScheduleTargetType.PIE, pie.getId()),
                     complete ? pie.getName() : pie.getName() + " (needs updating)", ScheduleTargetOption.PIES, !complete));
         }
-        for (Charity charity : charityRepository.findAll(Sort.by("name"))) {
+        for (Charity charity : charityRepository.findScheduleTargets(userId, preselectedCharityId)) {
             options.add(new ScheduleTargetOption(ScheduleTargetOption.value(ScheduleTargetType.CHARITY, charity.getId()),
                     charity.getName(), ScheduleTargetOption.CHARITIES, false));
         }

@@ -331,12 +331,22 @@
     let editor = null;
 
     const charityName = (id) => allCharities.find(c => c.id === id)?.name ?? 'Unknown charity';
+    // allCharities only holds one page of the ~170k registered charities, so charities in pies (slices carry
+    // charityId and charityName) are added too: the editor drops slices whose charity it doesn't know.
+    function addSliceCharities(slices) {
+        for (const s of slices) {
+            if (!allCharities.some(c => c.id === s.charityId)) {
+                allCharities.push({ id: s.charityId, name: s.charityName });
+            }
+        }
+    }
     const apiMessage = (e, conflict) => e.data?.message || errorText(e, conflict);
 
     // ----- Saved pies -----
 
     function renderPies(pies) {
         myPies = pies;
+        pies.forEach(p => addSliceCharities(p.slices));
         const list = $('pie-list');
         list.replaceChildren(...pies.map(pieCard));
         show('pie-empty', pies.length === 0 && !editor);
@@ -748,6 +758,7 @@
                 }
                 const owner = pie.ownerName ?? 'Project Charity';
                 const taken = myPies.some(p => p.name.toLowerCase() === pie.name.toLowerCase());
+                addSliceCharities(pie.slices);
                 openEditor(null, {
                     title: `Copy "${pie.name}"`,
                     name: taken ? `${pie.name} (${owner})`.slice(0, 50) : pie.name,
@@ -788,7 +799,8 @@
         }
 
         if (me.type !== 'PENDING') {
-            allCharities = await api('GET', '/api/charities');
+            // The most-supported charities; GET /api/charities is paged
+            allCharities = (await api('GET', '/api/charities?sort=raisedPence,desc&size=50')).content;
             renderCharities(allCharities);
         }
 

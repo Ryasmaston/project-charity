@@ -455,9 +455,9 @@ class ScheduledDonationServiceTest {
         Pie broken = pie(6L, 40);
         broken.setName("Old pie");
         when(pieService.piesFor(1L)).thenReturn(List.of(good, broken));
-        when(charityRepository.findAll(any(org.springframework.data.domain.Sort.class))).thenReturn(List.of(oxfam));
+        when(charityRepository.findScheduleTargets(1L, 3L)).thenReturn(List.of(oxfam));
 
-        assertThat(service.targetOptions(1L)).containsExactly(
+        assertThat(service.targetOptions(1L, 3L)).containsExactly(
                 new ScheduleTargetOption("pie:5", "Monthly giving", ScheduleTargetOption.PIES, false),
                 new ScheduleTargetOption("pie:6", "Old pie (needs updating)", ScheduleTargetOption.PIES, true),
                 new ScheduleTargetOption("charity:3", "Oxfam", ScheduleTargetOption.CHARITIES, false));
