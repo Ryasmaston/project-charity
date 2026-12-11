@@ -24,7 +24,7 @@ import java.util.zip.ZipInputStream;
 
 /**
  * Loads the Charity Commission's daily full-register extract (publicextract.charity.zip, ~57 MB zipped,
- * ~500 MB of JSON) into register_charities and the in-memory {@link CharityNameIndex}.
+ * ~500 MB of JSON) into the charities table and the in-memory {@link CharityNameIndex}.
  * The file is streamed and read one record at a time: it is never held in memory or stored.
  * Only registered main charities (linked_charity_number 0, ~170k) are kept.
  */
@@ -80,7 +80,7 @@ public class RegisterExtractImporter {
 
     /**
      * Downloads the extract and replaces the table and index. A failure is logged and the existing
-     * data kept. Does nothing if a refresh is already running. Returns the number of charities imported.
+     * data kept (an import is all-or-nothing). Does nothing if a refresh is already running. Returns the number of charities imported.
      */
     public int refresh() {
         if (!running.compareAndSet(false, true)) {
@@ -116,7 +116,7 @@ public class RegisterExtractImporter {
         }
     }
 
-    /** Imports a zipped extract (its first .json entry), replacing the table, then reloads the index. */
+    /** Imports a zipped extract (its first .json entry), upserting into charities, then reloads the index. */
     public int importFrom(InputStream zipped) throws IOException {
         ZipInputStream zip = new ZipInputStream(zipped);
         ZipEntry entry;
@@ -128,7 +128,7 @@ public class RegisterExtractImporter {
         }
         int imported;
         try (MappingIterator<ExtractRow> rows = mapper.readerFor(ExtractRow.class).readValues(zip)) {
-            imported = store.replaceAll(registeredMainCharities(rows));
+            imported = store.upsertAll(registeredMainCharities(rows));
         }
         loadIndex();
         return imported;
