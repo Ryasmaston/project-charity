@@ -6,12 +6,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -34,21 +36,40 @@ class RegisterExtractImporterTest {
     @Autowired
     private CharityNameIndex index;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
+
     @Test
     void keepsOnlyRegisteredMainCharities() throws IOException {
         assertThat(importer.importFrom(fixtureZip())).isEqualTo(2);
 
-        assertThat(store.findAll()).containsExactlyInAnyOrder(
+        assertThat(store.findAll()).contains(
                 new RegisterCharity(202918, "OXFAM", 339_366_904L),
                 new RegisterCharity(1089464, "CANCER RESEARCH UK", null));
+        // New charities have no login yet and no points
+        Map<String, Object> oxfam = jdbc.queryForMap("SELECT auth0_id, points FROM charities WHERE charity_number = 202918");
+        assertThat(oxfam.get("auth0_id")).isNull();
+        assertThat(oxfam.get("points")).isEqualTo(0);
     }
 
     @Test
-    void reimportReplacesRatherThanDuplicates() throws IOException {
+    void reimportUpdatesRowsInPlaceKeepingIdLoginAndPoints() throws IOException {
+        Long id = jdbc.queryForObject("INSERT INTO charities (auth0_id, name, charity_number, latest_income, points) "
+                + "VALUES ('auth0|oxfam', 'Old Oxfam Name', 202918, 1, 450) RETURNING id", Long.class);
+
         importer.importFrom(fixtureZip());
         importer.importFrom(fixtureZip());
 
-        assertThat(store.findAll()).hasSize(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM charities WHERE charity_number IN (202918, 1089464)",
+                Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForMap("SELECT id, auth0_id, name, latest_income, points FROM charities "
+                + "WHERE charity_number = 202918"))
+                .containsEntry("id", id)
+                .containsEntry("auth0_id", "auth0|oxfam")
+                .containsEntry("name", "OXFAM")
+                .containsEntry("latest_income", 339_366_904L)
+                .containsEntry("points", 450);
     }
 
     @Test

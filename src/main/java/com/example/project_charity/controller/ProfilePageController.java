@@ -2,6 +2,7 @@ package com.example.project_charity.controller;
 
 import com.example.project_charity.model.CharityBeneficiary;
 import com.example.project_charity.model.CharityCategory;
+import com.example.project_charity.model.ScheduleTargetType;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.CategoryPreferenceService;
@@ -104,7 +105,11 @@ public class ProfilePageController {
 
     // The "Scheduled donations" section: the user's schedules and the form for a new one
     private void addScheduleModel(User me, String schedule, Model model) {
-        List<ScheduleTargetOption> targets = scheduledDonationService.targetOptions(me.getId());
+        // Charities listed: the user's usual ones plus any charity the Schedule button asked for
+        Long preselectedCharityId = ScheduleTargetOption.parse(schedule)
+                .filter(t -> t.type() == ScheduleTargetType.CHARITY)
+                .map(ScheduleTargetOption.Target::id).orElse(null);
+        List<ScheduleTargetOption> targets = scheduledDonationService.targetOptions(me.getId(), preselectedCharityId);
         model.addAttribute("schedules", scheduledDonationService.summariesFor(me.getId()));
         model.addAttribute("schedulePies", targets.stream().filter(t -> t.group().equals(ScheduleTargetOption.PIES)).toList());
         model.addAttribute("scheduleCharities", targets.stream().filter(t -> t.group().equals(ScheduleTargetOption.CHARITIES)).toList());

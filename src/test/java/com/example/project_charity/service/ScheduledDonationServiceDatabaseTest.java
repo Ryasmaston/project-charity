@@ -183,4 +183,23 @@ class ScheduledDonationServiceDatabaseTest {
                 .as("the Pay now run, for the later date, comes first")
                 .isAfter(summaries.get(0).recentRuns().get(1).dueOn());
     }
+
+    // charities holds every registered charity, so the form only lists ones the user has a link to
+    @Test
+    void targetOptionsListOnlyCharitiesTheUserDonatedToHasInAPieOrAskedFor() {
+        Charity inPie = entityManager.persist(new Charity(null, "Schedule Test In Pie", 0));
+        Charity asked = entityManager.persist(new Charity(null, "Schedule Test Asked For", 0));
+        entityManager.persist(new Charity(null, "Schedule Test Unrelated", 0));
+        pieService.createPie(alice.getId(), "Targets pie", List.of(new PieSliceRequest(inPie.getId(), 100)));
+        // a donation to Oxfam, through a schedule
+        ScheduledDonation toOxfam = dueToday(service.create(alice.getId(), ScheduleTargetType.CHARITY, oxfam.getId(), 10,
+                ScheduleFrequency.WEEKLY, service.earliestStart()));
+        service.runIfDue(toOxfam.getId());
+        reload();
+
+        assertThat(service.targetOptions(alice.getId(), asked.getId()))
+                .filteredOn(o -> o.group().equals(ScheduleTargetOption.CHARITIES))
+                .extracting(ScheduleTargetOption::label)
+                .containsExactly("Schedule Test Asked For", "Schedule Test In Pie", "Schedule Test Oxfam");
+    }
 }

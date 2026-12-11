@@ -9,15 +9,18 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-/** The register_charities table. */
+/**
+ * The registered charities in the charities table. Imports upsert by charity_number, so a charity keeps its
+ * id, auth0_id and points; charities that leave the register are kept, as they may have donations.
+ */
 @Repository
 public class RegisterCharityStore {
 
     static final int BATCH_SIZE = 1_000;
 
     private static final String INSERT =
-            "INSERT INTO register_charities (registered_number, name, latest_income) VALUES (?, ?, ?) "
-                    + "ON CONFLICT (registered_number) DO NOTHING";
+            "INSERT INTO charities (charity_number, name, latest_income, points) VALUES (?, ?, ?, 0) "
+                    + "ON CONFLICT (charity_number) DO UPDATE SET name = EXCLUDED.name, latest_income = EXCLUDED.latest_income";
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
@@ -29,22 +32,20 @@ public class RegisterCharityStore {
 
     public boolean isEmpty() {
         return !Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM register_charities)", Boolean.class));
+                "SELECT EXISTS (SELECT 1 FROM charities WHERE charity_number IS NOT NULL)", Boolean.class));
     }
 
     public List<RegisterCharity> findAll() {
-        return jdbc.query("SELECT registered_number, name, latest_income FROM register_charities",
+        return jdbc.query("SELECT charity_number, name, latest_income FROM charities WHERE charity_number IS NOT NULL",
                 (rs, i) -> new RegisterCharity(rs.getLong(1), rs.getString(2), (Long) rs.getObject(3, Long.class)));
     }
 
     /**
-     * Swaps the whole table for the given rows in one transaction. TRUNCATE (unlike DELETE) frees the
-     * old rows' space straight away, so daily refreshes don't bloat the database.
+     * Adds new charities and updates the name and latest income of known ones, in one transaction.
      * Returns the number of rows written.
      */
-    public int replaceAll(Iterator<RegisterCharity> rows) {
+    public int upsertAll(Iterator<RegisterCharity> rows) {
         Integer written = transaction.execute(status -> {
-            jdbc.execute("TRUNCATE register_charities");
             int count = 0;
             List<Object[]> batch = new ArrayList<>(BATCH_SIZE);
             while (rows.hasNext()) {
