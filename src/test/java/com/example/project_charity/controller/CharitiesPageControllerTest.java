@@ -6,6 +6,8 @@ import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.CharityProfile;
 import com.example.project_charity.service.CharityProfileService;
+import com.example.project_charity.service.CharitySocialService;
+import com.example.project_charity.service.CharitySocialService.SocialFeed;
 import com.example.project_charity.service.SavedCharityService;
 import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.repository.UserRepository;
@@ -52,6 +54,10 @@ public class CharitiesPageControllerTest {
 
     @MockitoBean
     private SavedCharityService savedCharityService;
+
+    // Unstubbed (null), so pages show no "Latest posts" unless a test says otherwise
+    @MockitoBean
+    private CharitySocialService charitySocialService;
 
     // Unstubbed, so every charity counts as not registered with us unless a test says otherwise
     @MockitoBean
@@ -249,6 +255,47 @@ public class CharitiesPageControllerTest {
     }
 
     // --- Random charity button ---
+
+    @Test
+    public void testCharityPageShowsFacebookPosts() throws Exception {
+        when(charityProfileService.findClassicCharity(202918)).thenReturn(Optional.of(OXFAM));
+        when(charitySocialService.feedFor(202918, "https://www.oxfam.org.uk")).thenReturn(new SocialFeed(
+                "https://www.facebook.com/oxfamgb",
+                "https://www.facebook.com/plugins/page.php?href=https%3A%2F%2Fwww.facebook.com%2Foxfamgb&show_posts=true",
+                null));
+
+        mockMvc.perform(get("/charities/202918"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Latest posts")))
+                .andExpect(content().string(containsString(
+                        "src=\"https://www.facebook.com/plugins/page.php?href=https%3A%2F%2Fwww.facebook.com%2Foxfamgb&amp;show_posts=true\"")))
+                .andExpect(content().string(containsString("href=\"https://www.facebook.com/oxfamgb\"")))
+                .andExpect(content().string(not(containsString("cdn.curator.io"))));
+    }
+
+    @Test
+    public void testCharityPageShowsCuratorFeed() throws Exception {
+        when(charityProfileService.findClassicCharity(202918)).thenReturn(Optional.of(OXFAM));
+        when(charitySocialService.feedFor(202918, "https://www.oxfam.org.uk"))
+                .thenReturn(new SocialFeed(null, null, "abc-123"));
+
+        mockMvc.perform(get("/charities/202918"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Latest posts")))
+                .andExpect(content().string(containsString("src=\"https://cdn.curator.io/published/abc-123.js\"")))
+                .andExpect(content().string(not(containsString("facebook.com/plugins"))));
+    }
+
+    @Test
+    public void testCharityPageHidesLatestPostsWhenThereAreNone() throws Exception {
+        when(charityProfileService.findClassicCharity(202918)).thenReturn(Optional.of(OXFAM));
+        when(charitySocialService.feedFor(202918, "https://www.oxfam.org.uk"))
+                .thenReturn(new SocialFeed(null, null, null));
+
+        mockMvc.perform(get("/charities/202918"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("Latest posts"))));
+    }
 
     @Test
     public void testRandomCharityRedirectsToItsPage() throws Exception {

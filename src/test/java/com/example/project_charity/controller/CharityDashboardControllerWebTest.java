@@ -32,13 +32,20 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -171,5 +178,78 @@ class CharityDashboardControllerWebTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("No donations yet.")))
                 .andExpect(content().string(not(containsString("View your public page"))));
+    }
+
+    @Test
+    void showsTheSocialMediaFormWithSavedSettings() throws Exception {
+        bees.setFacebookUrl("https://www.facebook.com/savethebees");
+        bees.setCuratorFeedId("abc-123");
+
+        mvc.perform(get("/dashboard").with(asCharity()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<form method=\"post\" action=\"/dashboard/social\"")))
+                .andExpect(content().string(containsString("value=\"https://www.facebook.com/savethebees\"")))
+                .andExpect(content().string(containsString("value=\"abc-123\"")))
+                .andExpect(content().string(matchesPattern("(?s).*id=\"show-facebook\"[^>]*checked.*")));
+    }
+
+    @Test
+    void savesNormalisedSocialSettings() throws Exception {
+        mvc.perform(post("/dashboard/social").with(asCharity())
+                        .param("facebookUrl", " facebook.com/SaveTheBees/ ")
+                        .param("curatorFeedId", "abc-123"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dashboard#social"))
+                .andExpect(flash().attribute("socialMessage", CharityDashboardController.SOCIAL_SAVED));
+
+        verify(charityRepository).save(bees);
+        assertThat(bees.getFacebookUrl()).isEqualTo("https://www.facebook.com/SaveTheBees");
+        assertThat(bees.getCuratorFeedId()).isEqualTo("abc-123");
+        // The checkbox wasn't ticked
+        assertThat(bees.isShowFacebook()).isFalse();
+    }
+
+    @Test
+    void blankFieldsClearTheSettings() throws Exception {
+        bees.setFacebookUrl("https://www.facebook.com/savethebees");
+        bees.setCuratorFeedId("abc-123");
+
+        mvc.perform(post("/dashboard/social").with(asCharity())
+                        .param("facebookUrl", "").param("curatorFeedId", " ").param("showFacebook", "true"))
+                .andExpect(status().is3xxRedirection());
+
+        assertThat(bees.getFacebookUrl()).isNull();
+        assertThat(bees.getCuratorFeedId()).isNull();
+        assertThat(bees.isShowFacebook()).isTrue();
+    }
+
+    @Test
+    void rejectsALinkThatIsNotAFacebookPage() throws Exception {
+        mvc.perform(post("/dashboard/social").with(asCharity())
+                        .param("facebookUrl", "https://example.com/bees").param("showFacebook", "true"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/dashboard#social"))
+                .andExpect(flash().attribute("socialError", CharityDashboardController.INVALID_FACEBOOK_URL));
+
+        verify(charityRepository, never()).save(any());
+    }
+
+    @Test
+    void rejectsAnInvalidCuratorFeedId() throws Exception {
+        mvc.perform(post("/dashboard/social").with(asCharity())
+                        .param("curatorFeedId", "<script>"))
+                .andExpect(flash().attribute("socialError", CharityDashboardController.INVALID_CURATOR_FEED_ID));
+
+        verify(charityRepository, never()).save(any());
+    }
+
+    @Test
+    void userAccountsCannotChangeSocialSettings() throws Exception {
+        mvc.perform(post("/dashboard/social").with(oidcLogin()
+                        .authorities(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_USER)))
+                        .param("facebookUrl", "https://www.facebook.com/x"))
+                .andExpect(status().isForbidden());
+
+        verify(charityRepository, never()).save(any());
     }
 }

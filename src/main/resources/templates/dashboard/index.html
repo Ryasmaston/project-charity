@@ -126,6 +126,48 @@
             </tbody>
         </table>
     </details>
+
+    <!-- What the "Latest posts" section of the public charity page shows (POST /dashboard/social) -->
+    <section id="social" class="space-y-5 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <div>
+            <h2 class="text-lg font-semibold text-stone-900">Social media</h2>
+            <p class="mt-1 text-sm text-stone-500">Show your latest posts on your public page.</p>
+        </div>
+        <p th:if="${socialMessage}" role="status" th:text="${socialMessage}"
+           class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-800">Saved</p>
+        <p th:if="${socialError}" role="alert" th:text="${socialError}"
+           class="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-800">Error</p>
+
+        <form method="post" th:action="@{/dashboard/social}" class="space-y-5">
+            <div>
+                <label for="facebook-url" class="block text-sm font-medium text-stone-700">Facebook page</label>
+                <input id="facebook-url" name="facebookUrl" type="url" th:value="${charity.facebookUrl}"
+                       placeholder="https://www.facebook.com/yourcharity"
+                       class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none">
+                <p class="mt-1 text-xs text-stone-500">Leave blank to use the Facebook link on your website.</p>
+            </div>
+            <label class="flex items-center gap-2 text-sm text-stone-700">
+                <input id="show-facebook" name="showFacebook" type="checkbox" value="true"
+                       th:checked="${charity.showFacebook}" class="h-4 w-4 rounded border-stone-300 accent-emerald-600">
+                Show Facebook posts on my page
+            </label>
+            <div>
+                <label for="curator-feed-id" class="block text-sm font-medium text-stone-700">Curator.io feed ID</label>
+                <input id="curator-feed-id" name="curatorFeedId" type="text" maxlength="64"
+                       th:value="${charity.curatorFeedId}" placeholder="e.g. 7d3b2a10-1c2e-4f5a-9b8c-0a1b2c3d4e5f"
+                       class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-sm focus:border-emerald-500 focus:outline-none">
+                <p class="mt-1 text-xs text-stone-500">
+                    To show posts from your other social networks, connect them to a feed on
+                    <a href="https://curator.io" target="_blank" rel="noopener noreferrer" class="text-emerald-700 hover:underline">curator.io</a>,
+                    then paste the feed ID from its embed code (<code>cdn.curator.io/published/<b>FEED-ID</b>.js</code>).
+                </p>
+            </div>
+            <button type="submit"
+                    class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+                Save
+            </button>
+        </form>
+    </section>
 </main>
 
 <footer class="border-t border-stone-200 py-6 text-center text-xs text-stone-400">
