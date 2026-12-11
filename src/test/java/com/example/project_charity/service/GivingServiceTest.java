@@ -1,0 +1,227 @@
+package com.example.project_charity.service;
+
+import com.example.project_charity.market.MarketDataService;
+import com.example.project_charity.model.Charity;
+import com.example.project_charity.model.CharityCategory;
+import com.example.project_charity.model.ScheduleFrequency;
+import com.example.project_charity.model.ScheduleStatus;
+import com.example.project_charity.model.ScheduleTargetType;
+import com.example.project_charity.model.Transaction;
+import com.example.project_charity.service.GivingPortfolio.CauseGiving;
+import com.example.project_charity.service.GivingPortfolio.CharityGiving;
+import com.example.project_charity.service.GivingPortfolio.Slice;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class GivingServiceTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-10T12:00:00Z");
+    private static final long OXFAM_NUMBER = 202918L;
+    private static final long RSPCA_NUMBER = 219099L;
+
+    private final TransactionService transactionService = mock(TransactionService.class);
+    private final ScheduledDonationService scheduledDonationService = mock(ScheduledDonationService.class);
+    private final MarketDataService marketDataService = mock(MarketDataService.class);
+    private final GivingService service = new GivingService(transactionService, scheduledDonationService,
+            marketDataService, new GiverTierThresholds(), Clock.fixed(NOW, ZoneOffset.UTC));
+
+    private final Charity oxfam = charity(1L, "Oxfam", OXFAM_NUMBER);
+    private final Charity rspca = charity(2L, "RSPCA", RSPCA_NUMBER);
+    private final Charity local = charity(3L, "Local Friends", null);   // not on the register
+
+    @BeforeEach
+    void setUp() {
+        when(scheduledDonationService.summariesFor(7L)).thenReturn(List.of());
+        when(marketDataService.causesOf(any())).thenReturn(Map.of());
+    }
+
+    private static Charity charity(long id, String name, Long number) {
+        Charity c = new Charity(null, name, number, 0);
+        c.setId(id);
+        return c;
+    }
+
+    private static Transaction donation(Charity charity, int pence, String at) {
+        Transaction t = new Transaction(null, charity, pence);
+        t.setCreatedAt(Instant.parse(at));
+        return t;
+    }
+
+    private static ScheduleSummary schedule(int pence, ScheduleFrequency frequency, LocalDate next, ScheduleStatus status) {
+        return new ScheduleSummary(1L, ScheduleTargetType.CHARITY, "Oxfam", pence, frequency,
+                frequency == ScheduleFrequency.MONTHLY ? null : 1, frequency == ScheduleFrequency.MONTHLY ? 1 : null,
+                next, status, null, List.of());
+    }
+
+    private void given(Transaction... donations) {
+        when(transactionService.donationsBy(7L)).thenReturn(List.of(donations));
+    }
+
+    @Test
+    void totalsAndCharitiesLargestFirstWithTheirLatestDonation() {
+        given(donation(oxfam, 500, "2026-12-01T10:00:00Z"),
+                donation(rspca, 2000, "2026-11-01T10:00:00Z"),
+                donation(oxfam, 700, "2026-12-08T10:00:00Z"));
+
+        GivingPortfolio p = service.portfolioFor(7L);
+
+        assertThat(p.totalGivenPence()).isEqualTo(3200);
+        assertThat(p.donationCount()).isEqualTo(3);
+        assertThat(p.charityCount()).isEqualTo(2);
+        assertThat(p.hasGiven()).isTrue();
+        assertThat(p.byCharity()).containsExactly(
+                new CharityGiving(2L, "RSPCA", RSPCA_NUMBER, 2000, 1, Instant.parse("2026-11-01T10:00:00Z")),
+                new CharityGiving(1L, "Oxfam", OXFAM_NUMBER, 1200, 2, Instant.parse("2026-12-08T10:00:00Z")));
+    }
+
+    // The tier comes from the lifetime total: £60 is Bronze (from £50), £190 short of Silver (£250)
+    @Test
+    void standingIsTheTierOfTheTotalGiven() {
+        given(donation(oxfam, 4000, "2026-12-01T10:00:00Z"), donation(rspca, 2000, "2026-11-01T10:00:00Z"));
+
+        assertThat(service.portfolioFor(7L).standing()).isEqualTo(
+                new GiverTierThresholds.Standing(GiverTier.BRONZE, 6000, GiverTier.SILVER, 19000));
+    }
+
+    @Test
+    void nothingGivenIsAnEmptyPortfolio() {
+        given();
+
+        GivingPortfolio p = service.portfolioFor(7L);
+
+        assertThat(p.hasGiven()).isFalse();
+        assertThat(p.totalGivenPence()).isZero();
+        assertThat(p.byCharity()).isEmpty();
+        assertThat(p.charitySlices()).isEmpty();
+        assertThat(p.causeSlices()).isEmpty();
+    }
+
+    // £10.01 to a charity with 3 causes: 333p each, and the 2p left over to its first cause, so it adds up exactly
+    @Test
+    void causesShareEachCharitysGivingEvenly() {
+        given(donation(oxfam, 1001, "2026-12-01T10:00:00Z"), donation(rspca, 500, "2026-12-02T10:00:00Z"));
+        when(marketDataService.causesOf(any())).thenReturn(Map.of(
+                OXFAM_NUMBER, List.of(CharityCategory.POVERTY, CharityCategory.OVERSEAS_AID, CharityCategory.HUMAN_RIGHTS),
+                RSPCA_NUMBER, List.of(CharityCategory.ANIMALS)));
+
+        GivingPortfolio p = service.portfolioFor(7L);
+
+        assertThat(p.byCause()).containsExactly(
+                new CauseGiving(CharityCategory.ANIMALS.getLabel(), 500),
+                new CauseGiving(CharityCategory.POVERTY.getLabel(), 335),
+                new CauseGiving(CharityCategory.HUMAN_RIGHTS.getLabel(), 333),
+                new CauseGiving(CharityCategory.OVERSEAS_AID.getLabel(), 333));
+        assertThat(p.byCause().stream().mapToLong(CauseGiving::totalPence).sum()).isEqualTo(p.totalGivenPence());
+    }
+
+    @Test
+    void charitiesWithoutCausesOrARegisteredNumberAreNotClassified() {
+        given(donation(oxfam, 300, "2026-12-01T10:00:00Z"), donation(local, 200, "2026-12-02T10:00:00Z"));
+
+        GivingPortfolio p = service.portfolioFor(7L);
+
+        assertThat(p.byCause()).containsExactly(new CauseGiving(GivingService.NOT_CLASSIFIED, 500));
+        assertThat(p.causeSlices()).containsExactly(new Slice(GivingService.NOT_CLASSIFIED, 500, 100, null, true));
+    }
+
+    @Test
+    void charitySlicesLinkToTheCharityPageWhenItHasANumber() {
+        given(donation(oxfam, 750, "2026-12-01T10:00:00Z"), donation(local, 250, "2026-12-02T10:00:00Z"));
+
+        assertThat(service.portfolioFor(7L).charitySlices()).containsExactly(
+                new Slice("Oxfam", 750, 75, "/charities/202918", false),
+                new Slice("Local Friends", 250, 25, null, false));
+    }
+
+    // 52 weeks or 26 fortnights spread over 12 months; paused schedules don't count
+    @Test
+    void monthlyScheduledGivingAveragesActiveSchedules() {
+        given();
+        when(scheduledDonationService.summariesFor(7L)).thenReturn(List.of(
+                schedule(500, ScheduleFrequency.WEEKLY, LocalDate.of(2026, 12, 14), ScheduleStatus.ACTIVE),
+                schedule(1000, ScheduleFrequency.FORTNIGHTLY, LocalDate.of(2026, 12, 18), ScheduleStatus.ACTIVE),
+                schedule(2000, ScheduleFrequency.MONTHLY, LocalDate.of(2027, 1, 1), ScheduleStatus.ACTIVE),
+                schedule(9999, ScheduleFrequency.MONTHLY, LocalDate.of(2027, 1, 1), ScheduleStatus.PAUSED)));
+
+        // 500 * 52 / 12 = 2166.67, 1000 * 26 / 12 = 2166.67, + 2000 = 6333.33
+        assertThat(service.portfolioFor(7L).monthlyScheduledPence()).isEqualTo(6333);
+    }
+
+    @Test
+    void upcomingIsTheSoonestFiveActivePayments() {
+        given();
+        List<ScheduleSummary> schedules = new ArrayList<>();
+        for (int day = 20; day >= 14; day--) {
+            schedules.add(schedule(100 + day, ScheduleFrequency.WEEKLY, LocalDate.of(2026, 12, day), ScheduleStatus.ACTIVE));
+        }
+        schedules.add(schedule(1, ScheduleFrequency.WEEKLY, LocalDate.of(2026, 12, 11), ScheduleStatus.PAUSED));
+        when(scheduledDonationService.summariesFor(7L)).thenReturn(schedules);
+
+        assertThat(service.portfolioFor(7L).upcoming()).extracting(ScheduleSummary::nextRunOn).containsExactly(
+                LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 15), LocalDate.of(2026, 12, 16),
+                LocalDate.of(2026, 12, 17), LocalDate.of(2026, 12, 18));
+    }
+
+    @Test
+    void timelineCountsTheUsersDonations() {
+        given(donation(oxfam, 500, "2026-12-01T10:00:00Z"), donation(rspca, 250, "2026-11-15T10:00:00Z"));
+
+        List<DonationTimeline.Point> months = service.portfolioFor(7L).timeline().monthly();
+
+        assertThat(months.getLast().label()).isEqualTo("Dec 2026");
+        assertThat(months.getLast().raisedPence()).isEqualTo(500);
+        assertThat(months.getLast().cumulativePence()).isEqualTo(750);
+    }
+
+    // Whole percentages that add up to exactly 100 (largest remainder), so the donut is a full ring
+    @Test
+    void allocationPercentagesAddUpToExactly100() {
+        List<Slice> slices = GivingService.allocation(List.of(
+                new Slice("A", 1, 0, null, false), new Slice("B", 1, 0, null, false), new Slice("C", 1, 0, null, false)));
+
+        assertThat(slices).extracting(Slice::percentage).containsExactly(34, 33, 33);
+    }
+
+    @Test
+    void beyondEightSlicesTheSmallestGoIntoOther() {
+        List<Slice> parts = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            parts.add(new Slice("Charity " + i, 1000 - i * 10, 0, null, false));
+        }
+
+        List<Slice> slices = GivingService.allocation(parts);
+
+        assertThat(slices).hasSize(GivingService.MAX_SLICES);
+        assertThat(slices.getLast().label()).isEqualTo(GivingService.OTHER);
+        assertThat(slices.getLast().muted()).isTrue();
+        assertThat(slices.getLast().pence()).isEqualTo(930 + 920 + 910);
+        assertThat(slices).extracting(Slice::percentage).containsExactly(11, 10, 10, 10, 10, 10, 10, 29);
+    }
+
+    // A part too small to show as 1% would be an invisible slice: it goes into "Other" instead
+    @Test
+    void partsTooSmallToSeeGoIntoOther() {
+        List<Slice> slices = GivingService.allocation(List.of(
+                new Slice("Big", 10_000, 0, null, false), new Slice("Tiny", 10, 0, null, false)));
+
+        assertThat(slices).containsExactly(new Slice("Big", 10_000, 100, null, false));
+    }
+
+    @Test
+    void allocationOfNothingIsEmpty() {
+        assertThat(GivingService.allocation(List.of())).isEmpty();
+    }
+}
