@@ -5,7 +5,9 @@ import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.repository.UserRepository;
+import com.example.project_charity.service.CharityProfile;
 import com.example.project_charity.service.CharityProfileService;
+import com.example.project_charity.service.CharitySocialService;
 import com.example.project_charity.service.SavedCharityService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -28,13 +30,16 @@ public class CharitiesPageController {
     private final CharityProfileService charityProfileService;
     private final UserRepository userRepository;
     private final SavedCharityService savedCharityService;
+    private final CharitySocialService charitySocialService;
 
     public CharitiesPageController(CharityProfileService charityProfileService, CharityRepository charityRepository,
-                                   UserRepository userRepository, SavedCharityService savedCharityService) {
+                                   UserRepository userRepository, SavedCharityService savedCharityService,
+                                   CharitySocialService charitySocialService) {
         this.charityProfileService = charityProfileService;
         this.charityRepository = charityRepository;
         this.userRepository = userRepository;
         this.savedCharityService = savedCharityService;
+        this.charitySocialService = charitySocialService;
     }
 
     // The account a charity on the register has with us, if it signed up: just what the donate form needs (no auth0Id)
@@ -56,8 +61,11 @@ public class CharitiesPageController {
     @GetMapping("/charities/{registeredNumber:\\d+}")
     public String showCharity(@AuthenticationPrincipal OidcUser principal, @PathVariable long registeredNumber,
                               Model model) {
-        model.addAttribute("charity", charityProfileService.findClassicCharity(registeredNumber)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+        CharityProfile profile = charityProfileService.findClassicCharity(registeredNumber)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        model.addAttribute("charity", profile);
+        // "Latest posts": Facebook (set on the dashboard, or found on the charity's website) and a Curator.io feed
+        model.addAttribute("social", charitySocialService.feedFor(registeredNumber, profile.website()));
         // Set when the charity is in our charities table, so users can save it and schedule donations to it
         Long platformCharityId = charityRepository.findByCharityNumber(registeredNumber)
                 .map(Charity::getId).orElse(null);
