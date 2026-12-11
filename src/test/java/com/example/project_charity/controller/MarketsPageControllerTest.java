@@ -91,6 +91,9 @@ public class MarketsPageControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private OperatingAreaCatalog areaCatalog;
+
     @MockitoBean
     private MarketIndexService marketIndexService;
 
@@ -413,6 +416,31 @@ public class MarketsPageControllerTest {
                         not(containsString("name=\"sort\"")), not(containsString("type=\"checkbox\"")))))
                 // results use the full row
                 .andExpect(content().string(stringContainsInOrder("Bristol Bees", "5 of 6 trust checks")));
+    }
+
+    @Test
+    public void searchHasLocationFilterAndEveryArea() throws Exception {
+        when(marketDataService.search(any())).thenReturn(List.of());
+
+        String page = mockMvc.perform(get("/discover/search").with(alice()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("src=\"/js/area-filter.js\"")))
+                .andReturn().getResponse().getContentAsString();
+
+        // the filter only helps pick, so it has no name and isn't submitted
+        java.util.regex.Matcher filter = Pattern.compile("<input[^>]*id=\"area-filter\"[^>]*>").matcher(page);
+        assertThat(filter.find()).isTrue();
+        assertThat(filter.group()).contains("placeholder=\"Filter, e.g. Leeds\"", "role=\"combobox\"")
+                .doesNotContain("name=");
+
+        java.util.regex.Matcher select = Pattern.compile("(?s)<select[^>]*name=\"area\".*?</select>").matcher(page);
+        assertThat(select.find()).isTrue();
+        int areas = areaCatalog.regions().size() + areaCatalog.localAuthorities().size()
+                + areaCatalog.countries().size();
+        assertThat(select.group().split("<option", -1).length - 1).isEqualTo(areas + 1);
+
+        // the suggestion list starts hidden; area-filter.js fills it as you type
+        assertThat(page).containsPattern("<ul id=\"area-suggestions\" role=\"listbox\"[^>]*class=\"[^\"]*\\bhidden\\b");
     }
 
     @Test
