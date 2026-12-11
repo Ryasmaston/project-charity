@@ -1,23 +1,14 @@
 /*
  * Giver tier rings (GiverTier): around the balance badge in the header and the "Total given" tile on Your giving.
  * The tier is also written out (tooltip, screen reader text, the tile's label), so the colour is never the only cue.
- * Bronze, silver and gold differ in lightness as well as hue. Diamond is a soft prismatic ring: pastel, not a
- * rainbow, and it only shimmers on hover, and not at all for people who ask for reduced motion.
  *
- * --tier-fill is the colour inside the ring (the badge's or tile's own background): diamond paints its gradient
- * under the border, so it has to repaint the inside itself.
+ * Bronze, silver and gold are a two-tone metal sheen, light at the top left fading to the base colour; their bases
+ * differ in lightness as well as hue. Diamond is the only multi-colour ring: a soft prismatic one, pastel rather
+ * than a rainbow. It only shimmers on hover, and not at all for people who ask for reduced motion.
+ *
+ * Each ring (--tier-ring) is painted under a transparent border, so the inside has to be repainted with
+ * --tier-fill: the badge's or tile's own background.
  */
-
-.tier-bronze,
-.tier-silver,
-.tier-gold,
-.tier-diamond {
-    border: 2px solid transparent;
-}
-
-.tier-bronze { border-color: #8a5a32; }
-.tier-silver { border-color: #a8b2bd; }
-.tier-gold { border-color: #e0b020; }
 
 @property --tier-angle {
     syntax: '<angle>';
@@ -25,15 +16,29 @@
     inherits: false;
 }
 
+.tier-bronze,
+.tier-silver,
+.tier-gold,
 .tier-diamond {
     --tier-fill: #ecfdf5; /* the badge's emerald-50 */
+    border: 2px solid transparent;
     background:
         linear-gradient(var(--tier-fill), var(--tier-fill)) padding-box,
-        conic-gradient(from var(--tier-angle), #a5d8ff, #d0bfff, #fcc2d7, #ffe8a3, #b2f2bb, #a5d8ff) border-box;
+        var(--tier-ring) border-box;
 }
 
+.tier-bronze:hover,
+.tier-silver:hover,
+.tier-gold:hover,
 .tier-diamond:hover {
     --tier-fill: #d1fae5; /* the badge's hover, emerald-100 */
+}
+
+.tier-bronze { --tier-ring: linear-gradient(135deg, #e9a86a, #b06d36); }
+.tier-silver { --tier-ring: linear-gradient(135deg, #dde3ea, #8b97a5); }
+.tier-gold { --tier-ring: linear-gradient(135deg, #ffe58a, #d9a400); }
+.tier-diamond {
+    --tier-ring: conic-gradient(from var(--tier-angle), #a5d8ff, #d0bfff, #fcc2d7, #ffe8a3, #b2f2bb, #a5d8ff);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -46,12 +51,15 @@
     to { --tier-angle: 360deg; }
 }
 
-/* The "Total given" tile on Your giving: a thicker ring, and the tile's own green inside the diamond one */
+/* The "Total given" tile on Your giving: a thicker ring, and the tile's own green inside it */
 .tier-tile {
     border-width: 3px;
 }
 
+.tier-tile.tier-bronze,
+.tier-tile.tier-silver,
+.tier-tile.tier-gold,
 .tier-tile.tier-diamond,
-.tier-tile.tier-diamond:hover {
+.tier-tile:hover {
     --tier-fill: #059669; /* emerald-600 */
 }
