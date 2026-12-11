@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // Checks the parts of PieService that only show up against a real database:
-// the unique-constraint flush on update, the cascades, and that donations really move points.
+// the unique-constraint flush on update, the cascades, and that donations really move money.
 // Runs on the project-charity-test database; each test is rolled back.
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -78,7 +78,7 @@ class PieServiceDatabaseTest {
     }
 
     @Test
-    void donateViaPieMovesPointsAndRecordsEachDonation() {
+    void donateViaPieMovesMoneyAndRecordsEachDonation() {
         Pie pie = pieService.createPie(alice.getId(), "Monthly", List.of(
                 new PieSliceRequest(oxfam.getId(), 60), new PieSliceRequest(shelter.getId(), 40)));
         reload();
@@ -86,22 +86,22 @@ class PieServiceDatabaseTest {
         pieService.donateViaPie(alice.getId(), pie.getId(), 100);
         reload();
 
-        assertThat(entityManager.find(User.class, alice.getId()).getPoints()).isEqualTo(900);
-        assertThat(entityManager.find(Charity.class, oxfam.getId()).getPoints()).isEqualTo(60);
-        assertThat(entityManager.find(Charity.class, shelter.getId()).getPoints()).isEqualTo(40);
+        assertThat(entityManager.find(User.class, alice.getId()).getBalancePence()).isEqualTo(900);
+        assertThat(entityManager.find(Charity.class, oxfam.getId()).getRaisedPence()).isEqualTo(60);
+        assertThat(entityManager.find(Charity.class, shelter.getId()).getRaisedPence()).isEqualTo(40);
         assertThat(transactionRepository.findByUserIdOrderByCreatedAtDesc(alice.getId())).hasSize(2);
     }
 
     @Test
-    void donateViaPieWithTooFewPointsChangesNothing() {
+    void donateViaPieWithTooFewFundsChangesNothing() {
         Pie pie = pieService.createPie(alice.getId(), "Monthly", List.of(new PieSliceRequest(oxfam.getId(), 100)));
         reload();
 
         assertThatThrownBy(() -> pieService.donateViaPie(alice.getId(), pie.getId(), 5000))
-                .isInstanceOf(InsufficientPointsException.class);
+                .isInstanceOf(InsufficientFundsException.class);
         reload();
 
-        assertThat(entityManager.find(User.class, alice.getId()).getPoints()).isEqualTo(1000);
+        assertThat(entityManager.find(User.class, alice.getId()).getBalancePence()).isEqualTo(1000);
         assertThat(transactionRepository.findByUserIdOrderByCreatedAtDesc(alice.getId())).isEmpty();
     }
 

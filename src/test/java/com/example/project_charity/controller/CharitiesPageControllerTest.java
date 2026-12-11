@@ -42,7 +42,7 @@ public class CharitiesPageControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    // Needed by NavModelAdvice (the shared header's points badge), which every @WebMvcTest loads
+    // Needed by NavModelAdvice (the shared header's balance badge), which every @WebMvcTest loads
     @MockitoBean
     private UserRepository userRepository;
 
@@ -217,7 +217,7 @@ public class CharitiesPageControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"donate-form\"")))
                 .andExpect(content().string(containsString("disabled=\"disabled\"")))
-                .andExpect(content().string(containsString("Only user accounts can donate points.")))
+                .andExpect(content().string(containsString("Only user accounts can donate.")))
                 .andExpect(content().string(not(containsString("/api/users/me/donations"))));
     }
 

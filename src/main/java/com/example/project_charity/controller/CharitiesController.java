@@ -56,7 +56,7 @@ public class CharitiesController {
     }
 
     // UPDATE: only the logged-in charity's own account; only non-null fields are changed.
-    // Points aren't editable here: they change through transactions.
+    // Balances aren't editable here: they change through transactions.
     @PatchMapping("/{id}")
     @Transactional
     public Charity updateCharity(@PathVariable Long id, @Valid @RequestBody UpdateCharityRequest request,

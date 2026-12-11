@@ -65,27 +65,27 @@ class HomePageControllerWebTest {
 
     // The badge links to the top-up form, and shows on every page (Home included) so the links beside it never move
     @Test
-    void headerGivesAUserTheProfileLinkAndAPointsBadgeThatLinksToTopUp() throws Exception {
+    void headerGivesAUserTheProfileLinkAndABalanceBadgeInPoundsThatLinksToTopUp() throws Exception {
         when(userRepository.findByAuth0Id("auth0|alice"))
                 .thenReturn(Optional.of(new User(1L, "auth0|alice", "alice", "alice@example.com", 12500)));
 
         mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
                 .andExpect(model().attribute("navUser", true))
-                .andExpect(model().attribute("navPoints", 12500))
+                .andExpect(model().attribute("navBalancePence", 12500))
                 .andExpect(content().string(containsString(PROFILE_LINK)))
                 .andExpect(content().string(containsString("href=\"/profile#top-up\"")))
-                .andExpect(content().string(containsString(">12,500 pts</span>")))
+                .andExpect(content().string(containsString(">£125.00</span>")))
                 .andExpect(content().string(containsString("<span class=\"sr-only\">, top up</span>")));
     }
 
-    // Charity and pending accounts have no profile page or points to spend
+    // Charity and pending accounts have no profile page or money to spend
     @Test
     void headerHasNoProfileLinkForCharityAccountsAndDoesNotLookThemUp() throws Exception {
         mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
                 .andExpect(model().attribute("navUser", false))
-                .andExpect(model().attribute("navPoints", (Object) null))
+                .andExpect(model().attribute("navBalancePence", (Object) null))
                 .andExpect(content().string(not(containsString(PROFILE_LINK))))
-                .andExpect(content().string(not(containsString("id=\"nav-points\""))));
+                .andExpect(content().string(not(containsString("id=\"nav-balance\""))));
         verify(userRepository, never()).findByAuth0Id(any());
     }
 

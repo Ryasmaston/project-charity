@@ -31,21 +31,21 @@ class UserServiceTest {
     void setUp() {
         user = new User();
         user.setId(1L);
-        user.setPoints(100);
+        user.setBalancePence(100);
     }
 
     @Test
-    void addPointsIncreasesBalance() {
+    void topUpIncreasesBalance() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
 
-        User result = userService.addPoints(1L, 25);
+        User result = userService.topUp(1L, 25);
 
-        assertThat(result.getPoints()).isEqualTo(125);
+        assertThat(result.getBalancePence()).isEqualTo(125);
     }
 
     @Test
-    void addZeroPointsThrows() {
-        assertThatThrownBy(() -> userService.addPoints(1L, 0))
+    void addZeroPenceThrows() {
+        assertThatThrownBy(() -> userService.topUp(1L, 0))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Amount must be positive");
 
@@ -53,8 +53,8 @@ class UserServiceTest {
     }
 
     @Test
-    void addNegativePointsThrows() {
-        assertThatThrownBy(() -> userService.addPoints(1L, -5))
+    void addNegativePenceThrows() {
+        assertThatThrownBy(() -> userService.topUp(1L, -5))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Amount must be positive");
 
@@ -62,10 +62,10 @@ class UserServiceTest {
     }
 
     @Test
-    void addPointsToUnknownUserThrows() {
+    void topUpToUnknownUserThrows() {
         when(userRepository.findById(99L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> userService.addPoints(99L, 10))
+        assertThatThrownBy(() -> userService.topUp(99L, 10))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("User not found: 99");
     }

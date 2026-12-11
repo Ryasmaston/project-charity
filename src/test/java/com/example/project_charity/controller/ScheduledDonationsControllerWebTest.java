@@ -7,7 +7,7 @@ import com.example.project_charity.model.ScheduledDonation;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
-import com.example.project_charity.service.InsufficientPointsException;
+import com.example.project_charity.service.InsufficientFundsException;
 import com.example.project_charity.service.InvalidScheduleException;
 import com.example.project_charity.service.ScheduleNotFoundException;
 import com.example.project_charity.service.ScheduledDonationService;
@@ -81,7 +81,7 @@ class ScheduledDonationsControllerWebTest {
                 .thenReturn(created);
 
         mvc.perform(post("/profile/schedules").with(asAlice())
-                        .param("target", "charity:3").param("amount", "250").param("frequency", "WEEKLY")
+                        .param("target", "charity:3").param("amount", "2.50").param("frequency", "WEEKLY")
                         .param("startOn", "2026-12-14"))
                 .andExpect(redirectedUrl("/profile#schedules"))
                 .andExpect(flash().attribute("scheduleMessage", "Scheduled. The first payment is on Monday 14 December."));
@@ -91,18 +91,18 @@ class ScheduledDonationsControllerWebTest {
     @Test
     void anInvalidScheduleReturnsToTheFormWithTheTargetStillPicked() throws Exception {
         when(scheduledDonationService.create(1L, ScheduleTargetType.PIE, 5L, 0, ScheduleFrequency.MONTHLY, MON_14_DEC))
-                .thenThrow(new InvalidScheduleException("Enter a whole number of points from 1 to 10000"));
+                .thenThrow(new InvalidScheduleException("Enter an amount from £0.01 to £100.00"));
 
         mvc.perform(post("/profile/schedules").with(asAlice())
                         .param("target", "pie:5").param("amount", "0").param("frequency", "MONTHLY").param("startOn", "2026-12-14"))
                 .andExpect(redirectedUrl("/profile?schedule=pie:5#schedules"))
-                .andExpect(flash().attribute("scheduleError", "Enter a whole number of points from 1 to 10000"));
+                .andExpect(flash().attribute("scheduleError", "Enter an amount from £0.01 to £100.00"));
     }
 
     @Test
     void anUnknownTargetOrFrequencyIsRejected() throws Exception {
         mvc.perform(post("/profile/schedules").with(asAlice())
-                        .param("target", "user:2").param("amount", "100").param("frequency", "WEEKLY").param("startOn", "2026-12-14"))
+                        .param("target", "user:2").param("amount", "1.00").param("frequency", "WEEKLY").param("startOn", "2026-12-14"))
                 .andExpect(redirectedUrl("/profile#schedules"))
                 .andExpect(flash().attribute("scheduleError", "Choose a charity or one of your pies"));
         verify(scheduledDonationService, never()).create(any(), any(), any(), any(), any(), any());
@@ -111,7 +111,7 @@ class ScheduledDonationsControllerWebTest {
         when(scheduledDonationService.create(1L, ScheduleTargetType.CHARITY, 3L, 100, null, MON_14_DEC))
                 .thenThrow(new InvalidScheduleException("Choose how often to donate"));
         mvc.perform(post("/profile/schedules").with(asAlice())
-                        .param("target", "charity:3").param("amount", "100").param("frequency", "HOURLY").param("startOn", "2026-12-14"))
+                        .param("target", "charity:3").param("amount", "1.00").param("frequency", "HOURLY").param("startOn", "2026-12-14"))
                 .andExpect(flash().attribute("scheduleError", "Choose how often to donate"));
     }
 
@@ -123,7 +123,7 @@ class ScheduledDonationsControllerWebTest {
 
         for (String startOn : new String[]{"14/12/2026", "2026-02-30", ""}) {
             mvc.perform(post("/profile/schedules").with(asAlice())
-                            .param("target", "charity:3").param("amount", "100").param("frequency", "WEEKLY").param("startOn", startOn))
+                            .param("target", "charity:3").param("amount", "1.00").param("frequency", "WEEKLY").param("startOn", startOn))
                     .andExpect(flash().attribute("scheduleError", "Choose a first payment date from tomorrow to 12 months ahead"));
         }
     }
@@ -139,12 +139,12 @@ class ScheduledDonationsControllerWebTest {
 
     @Test
     void payNowExplainsWhyItCouldNotPay() throws Exception {
-        when(scheduledDonationService.payNow(1L, 7L)).thenThrow(new InsufficientPointsException("Not enough points"));
+        when(scheduledDonationService.payNow(1L, 7L)).thenThrow(new InsufficientFundsException("Not enough funds"));
         when(scheduledDonationService.payNow(1L, 8L)).thenThrow(new ScheduleNotFoundException("Schedule not found"));
         when(scheduledDonationService.payNow(1L, 9L)).thenThrow(new InvalidScheduleException("Resume this schedule before paying it"));
 
         mvc.perform(post("/profile/schedules/7/pay-now").with(asAlice()))
-                .andExpect(flash().attribute("scheduleError", "You don't have enough points for this payment. Top up first."));
+                .andExpect(flash().attribute("scheduleError", "You don't have enough funds for this payment. Top up first."));
         mvc.perform(post("/profile/schedules/8/pay-now").with(asAlice()))
                 .andExpect(flash().attribute("scheduleError", "That schedule no longer exists."));
         mvc.perform(post("/profile/schedules/9/pay-now").with(asAlice()))

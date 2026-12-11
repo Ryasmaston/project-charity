@@ -8,7 +8,7 @@ import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.CharityNotFoundException;
 import com.example.project_charity.service.DuplicatePieNameException;
-import com.example.project_charity.service.InsufficientPointsException;
+import com.example.project_charity.service.InsufficientFundsException;
 import com.example.project_charity.service.InvalidPieException;
 import com.example.project_charity.service.PieNotFoundException;
 import com.example.project_charity.service.PieService;
@@ -41,7 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-// The logged-in user's pies: saved splits of points across several charities
+// The logged-in user's pies: saved splits of money across several charities
 @RestController
 @RequestMapping("/api/users/me/pies")
 @RequiredArgsConstructor
@@ -60,7 +60,7 @@ public class PieController {
                              PieVisibility visibility,
                              @Positive Long copiedFromPieId) {}
 
-    public record PieDonationRequest(@NotNull @Positive @Max(10_000) Integer amount) {}
+    public record PieDonationRequest(@NotNull @Positive @Max(10_000) Integer amountPence) {}
 
     // Responses are records, not entities: Pie -> slices -> pie would loop, and User holds the auth0Id
     public record SliceResponse(Long charityId, String charityName, int percentage) {}
@@ -74,9 +74,9 @@ public class PieController {
         }
     }
 
-    public record DonationPart(Long charityId, String charityName, int amount) {}
+    public record DonationPart(Long charityId, String charityName, int amountPence) {}
 
-    public record PieDonationResponse(Long pieId, int amount, int userPointsRemaining, List<DonationPart> donations) {}
+    public record PieDonationResponse(Long pieId, int amountPence, int balancePenceRemaining, List<DonationPart> donations) {}
 
     @GetMapping
     public List<PieResponse> getMyPies(@AuthenticationPrincipal OidcUser principal) {
@@ -116,12 +116,12 @@ public class PieController {
     public PieDonationResponse donate(@AuthenticationPrincipal OidcUser principal, @PathVariable Long pieId,
                                       @Valid @RequestBody PieDonationRequest request) {
         User me = me(principal);
-        List<Transaction> donations = pieService.donateViaPie(me.getId(), pieId, request.amount());
+        List<Transaction> donations = pieService.donateViaPie(me.getId(), pieId, request.amountPence());
         List<DonationPart> parts = donations.stream()
-                .map(t -> new DonationPart(t.getCharity().getId(), t.getCharity().getName(), t.getPointsAmount()))
+                .map(t -> new DonationPart(t.getCharity().getId(), t.getCharity().getName(), t.getAmountPence()))
                 .toList();
-        int remaining = donations.getLast().getUser().getPoints();
-        return new PieDonationResponse(pieId, request.amount(), remaining, parts);
+        int remaining = donations.getLast().getUser().getBalancePence();
+        return new PieDonationResponse(pieId, request.amountPence(), remaining, parts);
     }
 
     // The service's exceptions, as HTTP statuses. Same codes as the single-donation route.
@@ -131,7 +131,7 @@ public class PieController {
         return Map.of("message", e.getMessage());
     }
 
-    @ExceptionHandler({DuplicatePieNameException.class, InsufficientPointsException.class})
+    @ExceptionHandler({DuplicatePieNameException.class, InsufficientFundsException.class})
     @ResponseStatus(HttpStatus.CONFLICT)
     public Map<String, String> conflict(IllegalArgumentException e) {
         return Map.of("message", e.getMessage());

@@ -52,7 +52,7 @@ class TransactionRepositoryTest {
 
         assertThat(found.getUser().getId()).isEqualTo(alice.getId());
         assertThat(found.getCharity().getId()).isEqualTo(charity.getId());
-        assertThat(found.getPointsAmount()).isEqualTo(30);
+        assertThat(found.getAmountPence()).isEqualTo(30);
         assertThat(found.getCreatedAt()).isNotNull();
     }
 

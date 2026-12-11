@@ -31,7 +31,7 @@ public class MarketsPageControllerTest {
     @MockitoBean
     private MarketService marketService;
 
-    // Needed by NavModelAdvice (the shared header's points badge), which every @WebMvcTest loads
+    // Needed by NavModelAdvice (the shared header's balance badge), which every @WebMvcTest loads
     @MockitoBean
     private UserRepository userRepository;
 

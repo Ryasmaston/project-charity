@@ -76,7 +76,7 @@ class DevDataSeederTest {
     }
 
     @Test
-    void seedUsersHaveExpectedUsernameEmailPointsAndNoAuth0Id() {
+    void seedUsersHaveExpectedUsernameEmailBalanceAndNoAuth0Id() {
         seeder.seed(NOW);
 
         for (int i = 1; i <= 10; i++) {
@@ -89,14 +89,14 @@ class DevDataSeederTest {
     }
 
     @Test
-    void charityPointsEqualSumOfTheirTransactions() {
+    void charityRaisedPenceEqualsSumOfTheirTransactions() {
         seeder.seed(NOW);
 
         for (String name : SEED_CHARITY_NAMES) {
-            Integer points = jdbcTemplate.queryForObject(
+            Integer raisedPence = jdbcTemplate.queryForObject(
                     "SELECT points FROM charities WHERE name = ?", Integer.class, name);
             int total = donations(name).stream().mapToInt(Donation::amount).sum();
-            assertThat(points).as(name).isEqualTo(total).isPositive();
+            assertThat(raisedPence).as(name).isEqualTo(total).isPositive();
         }
     }
 
@@ -139,10 +139,10 @@ class DevDataSeederTest {
     }
 
     @Test
-    void riserHasPointsInPrevious7DaysAndAtLeast3DonationsInLast7Days() {
+    void riserHasDonationsInPrevious7DaysAndAtLeast3DonationsInLast7Days() {
         seeder.seed(NOW);
 
-        assertThat(pointsBetween(RISER, 14, 7)).isPositive();
+        assertThat(penceBetween(RISER, 14, 7)).isPositive();
         assertThat(countBetween(RISER, 7, 0)).isGreaterThanOrEqualTo(3);
     }
 
@@ -168,7 +168,7 @@ class DevDataSeederTest {
 
         double riserGrowth = growth(RISER);
         for (String name : SEED_CHARITY_NAMES) {
-            if (name.equals(RISER) || pointsBetween(name, 14, 7) == 0) {
+            if (name.equals(RISER) || penceBetween(name, 14, 7) == 0) {
                 continue;
             }
             assertThat(growth(name)).as(name).isLessThan(riserGrowth);
@@ -180,7 +180,7 @@ class DevDataSeederTest {
         seeder.seed(NOW);
 
         assertThat(countBetween(FALLER, 7, 0)).isLessThan(countBetween(FALLER, 14, 7));
-        assertThat(pointsBetween(FALLER, 7, 0)).isLessThan(pointsBetween(FALLER, 14, 7));
+        assertThat(penceBetween(FALLER, 7, 0)).isLessThan(penceBetween(FALLER, 14, 7));
     }
 
     @Test
@@ -282,9 +282,9 @@ class DevDataSeederTest {
     }
 
     @Test
-    void realUserDonationToSeedCharitySurvivesReseedingAndCountsInPoints() {
+    void realUserDonationToSeedCharitySurvivesReseedingAndCountsInRaisedPence() {
         seeder.seed(NOW);
-        int seededPoints = charityPoints(QUIET_1);
+        int seededPence = charityRaisedPence(QUIET_1);
         Long aliceId = insertAlice();
         Long donationId = jdbcTemplate.queryForObject(
                 "INSERT INTO transactions (user_id, charity_id, points_amount, created_at) " +
@@ -296,11 +296,11 @@ class DevDataSeederTest {
 
         assertThat(count("SELECT count(*) FROM transactions WHERE id = ?", donationId)).isEqualTo(1);
         int total = donations(QUIET_1).stream().mapToInt(Donation::amount).sum();
-        assertThat(charityPoints(QUIET_1)).isEqualTo(seededPoints + 500).isEqualTo(total);
+        assertThat(charityRaisedPence(QUIET_1)).isEqualTo(seededPence + 500).isEqualTo(total);
     }
 
     @Test
-    void reseedingResetsSeedUserPointsTo1000() {
+    void reseedingResetsSeedUserBalanceTo1000() {
         seeder.seed(NOW);
         jdbcTemplate.update("UPDATE users SET points = 5 WHERE username = 'seed_user_1'");
         clearPersistenceContext();
@@ -443,7 +443,7 @@ class DevDataSeederTest {
                 Long.class);
     }
 
-    private int charityPoints(String name) {
+    private int charityRaisedPence(String name) {
         return count("SELECT points FROM charities WHERE name = ?", name);
     }
 
@@ -484,12 +484,12 @@ class DevDataSeederTest {
         return between(charityName, fromDaysAgo, toDaysAgo).size();
     }
 
-    private int pointsBetween(String charityName, int fromDaysAgo, int toDaysAgo) {
+    private int penceBetween(String charityName, int fromDaysAgo, int toDaysAgo) {
         return between(charityName, fromDaysAgo, toDaysAgo).stream().mapToInt(Donation::amount).sum();
     }
 
     private double growth(String charityName) {
-        return (double) pointsBetween(charityName, 7, 0) / pointsBetween(charityName, 14, 7);
+        return (double) penceBetween(charityName, 7, 0) / penceBetween(charityName, 14, 7);
     }
 
     private Instant daysAgo(int days) {

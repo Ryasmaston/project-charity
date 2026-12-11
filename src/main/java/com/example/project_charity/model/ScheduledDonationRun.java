@@ -46,14 +46,16 @@ public class ScheduledDonationRun {
     private ScheduleRunOutcome outcome;
 
     // What was donated; null unless the outcome is PAID
-    private Integer pointsAmount;
+    // In pence (GBP). The column is still called points_amount from before the site used money.
+    @Column(name = "points_amount")
+    private Integer amountPence;
 
     public ScheduledDonationRun(ScheduledDonation schedule, LocalDate dueOn, Instant ranAt,
-                                ScheduleRunOutcome outcome, Integer pointsAmount) {
+                                ScheduleRunOutcome outcome, Integer amountPence) {
         this.schedule = schedule;
         this.dueOn = dueOn;
         this.ranAt = ranAt;
         this.outcome = outcome;
-        this.pointsAmount = pointsAmount;
+        this.amountPence = amountPence;
     }
 }

@@ -169,7 +169,7 @@ class ScheduledDonationServiceTest {
             assertThatThrownBy(() -> service.create(1L, ScheduleTargetType.CHARITY, 3L, amount,
                     ScheduleFrequency.WEEKLY, MON_14_DEC))
                     .isInstanceOf(InvalidScheduleException.class)
-                    .hasMessage("Enter a whole number of points from 1 to 10000");
+                    .hasMessage("Enter an amount from £0.01 to £100.00");
         }
         verify(scheduleRepository, never()).save(any());
     }
@@ -241,7 +241,7 @@ class ScheduledDonationServiceTest {
         ScheduledDonationRun run = savedRun();
         assertThat(run.getOutcome()).isEqualTo(ScheduleRunOutcome.PAID);
         assertThat(run.getDueOn()).isEqualTo(TODAY);
-        assertThat(run.getPointsAmount()).isEqualTo(100);
+        assertThat(run.getAmountPence()).isEqualTo(100);
         assertThat(run.getRanAt()).isEqualTo(NOW);
         assertThat(s.getNextRunOn()).isEqualTo(LocalDate.of(2026, 12, 16));
     }
@@ -261,15 +261,15 @@ class ScheduledDonationServiceTest {
     }
 
     @Test
-    void skipsWhenThereAreNotEnoughPointsAndCarriesOn() {
-        alice.setPoints(99);
+    void skipsWhenThereAreNotEnoughFundsAndCarriesOn() {
+        alice.setBalancePence(99);
         ScheduledDonation s = schedule(7L, TODAY);
         when(scheduleRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(s));
 
         assertThat(service.runIfDue(7L)).isEqualTo(ScheduleRunOutcome.SKIPPED_NOT_ENOUGH_POINTS);
 
         verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt());
-        assertThat(savedRun().getPointsAmount()).isNull();
+        assertThat(savedRun().getAmountPence()).isNull();
         assertThat(s.getStatus()).isEqualTo(ScheduleStatus.ACTIVE);
         assertThat(s.getNextRunOn()).isEqualTo(LocalDate.of(2026, 12, 16));
     }
@@ -369,12 +369,12 @@ class ScheduledDonationServiceTest {
     }
 
     @Test
-    void payNowChangesNothingWithoutEnoughPoints() {
-        alice.setPoints(50);
+    void payNowChangesNothingWithoutEnoughFunds() {
+        alice.setBalancePence(50);
         ScheduledDonation s = schedule(7L, MON_14_DEC);
         when(scheduleRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(s));
 
-        assertThatThrownBy(() -> service.payNow(1L, 7L)).isInstanceOf(InsufficientPointsException.class);
+        assertThatThrownBy(() -> service.payNow(1L, 7L)).isInstanceOf(InsufficientFundsException.class);
 
         verify(runRepository, never()).save(any());
         assertThat(s.getNextRunOn()).isEqualTo(MON_14_DEC);

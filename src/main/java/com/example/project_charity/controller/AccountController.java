@@ -97,7 +97,7 @@ public class AccountController {
 
         // Link a pre-existing local row with the same email, otherwise create a new one
         User user = userRepository.findByEmail(principal.getEmail())
-                .orElseGet(() -> new User(null, uniqueUsername(principal), principal.getEmail(), 1000));
+                .orElseGet(() -> new User(null, uniqueUsername(principal), principal.getEmail(), 1000)); // £10.00, in pence
         if (user.getAuth0Id() != null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already registered");
         }
@@ -109,7 +109,7 @@ public class AccountController {
     }
 
     // Looks the registered number up with the Charity Commission for the charity's name.
-    // Charities start with 0 points: they receive points from users' transactions
+    // Charities start with £0: they receive money from users' transactions
     private Charity createCharity(String auth0Id, Long charityNumber) {
         if (charityNumber == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A charity needs its registered charity number");

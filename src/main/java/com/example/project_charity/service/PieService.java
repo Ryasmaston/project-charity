@@ -144,7 +144,7 @@ public class PieService {
     // ----- Donating -----
 
     // Splits the amount across the pie's charities and donates to each. All or nothing: if any
-    // donation fails, the whole method rolls back, so no points move.
+    // donation fails, the whole method rolls back, so no money moves.
     @Transactional
     public List<Transaction> donateViaPie(Long userId, Long pieId, int amount) {
         if (amount <= 0) {
@@ -159,9 +159,9 @@ public class PieService {
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
-        int balance = user.getPoints() == null ? 0 : user.getPoints();
+        int balance = user.getBalancePence() == null ? 0 : user.getBalancePence();
         if (amount > balance) {
-            throw new InsufficientPointsException("Not enough points");
+            throw new InsufficientFundsException("Not enough funds");
         }
 
         List<PieSlice> slices = pie.getSlices();
@@ -176,9 +176,9 @@ public class PieService {
         return donations;
     }
 
-    // Splits an amount by percentages in whole points. Each share is rounded down, and the points
+    // Splits an amount by percentages in whole pence. Each share is rounded down, and the pence
     // left over go to the largest slice so the shares always add up to the amount.
-    // e.g. 10 points at 33/33/34 -> 3, 3, 4
+    // e.g. 10p at 33/33/34 -> 3, 3, 4
     static int[] split(int amount, List<Integer> percentages) {
         int[] shares = new int[percentages.size()];
         int allocated = 0;

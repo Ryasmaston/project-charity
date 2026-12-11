@@ -144,16 +144,16 @@ class ProfilePageControllerWebTest {
                 .andExpect(status().isForbidden());
     }
 
-    // The shared header: Profile is current, and the points badge links to this page's top-up form
+    // The shared header: Profile is current, and the balance badge links to this page's top-up form
     @Test
-    void usesTheSharedHeaderWithThePointsBadge() throws Exception {
+    void usesTheSharedHeaderWithTheBalanceBadge() throws Exception {
         when(preferenceService.preferencesFor(1L)).thenReturn(new UserPreferences(Set.of(), Set.of(), Set.of()));
 
         mvc.perform(get("/profile").with(asAlice()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("<a href=\"/profile\" class=\"font-medium text-stone-900\" aria-current=\"page\">Profile</a>")))
                 .andExpect(content().string(containsString("<a href=\"/pies\" class=\"text-stone-500 hover:text-stone-900\">Pies</a>")))
-                .andExpect(content().string(containsString(">1,500 pts</span>")))
+                .andExpect(content().string(containsString(">£15.00</span>")))
                 .andExpect(content().string(containsString("<section id=\"top-up\"")));
     }
 
@@ -168,13 +168,13 @@ class ProfilePageControllerWebTest {
         mvc.perform(get("/profile").with(asAlice()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("profile/index"))
-                .andExpect(model().attribute("points", 1500))
+                .andExpect(model().attribute("balancePence", 1500))
                 .andExpect(model().attribute("preferences", saved))
                 .andExpect(content().string(containsString("alice@example.com")))
-                .andExpect(content().string(containsString("1,500")))
+                .andExpect(content().string(containsString(">£15.00<")))
                 .andExpect(content().string(containsString("Save the Bees")))
                 .andExpect(content().string(containsString("Shelter")))
-                .andExpect(content().string(containsString("1,200")))
+                .andExpect(content().string(containsString(">£12.00<")))
                 .andExpect(content().string(containsString("1 Dec 2026, 10:15")))
                 // ticked preference is checked, others aren't
                 .andExpect(content().string(matchesPattern("(?s).*value=\"ANIMALS\"\\s+class=\"[^\"]*\" checked=\"checked\".*")))
@@ -223,7 +223,7 @@ class ProfilePageControllerWebTest {
 
         mvc.perform(get("/profile").with(asAlice()))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("You haven't donated any points yet.")));
+                .andExpect(content().string(containsString("You haven't donated anything yet.")));
     }
 
     // ----- Scheduled donations section -----
@@ -251,7 +251,7 @@ class ProfilePageControllerWebTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Every Monday")))
                 .andExpect(content().string(containsString("Mon 14 Dec 2026")))
-                .andExpect(content().string(containsString("Skipped: not enough points")))
+                .andExpect(content().string(containsString("Skipped: not enough funds")))
                 .andExpect(content().string(containsString("action=\"/profile/schedules/7/pay-now\"")))
                 .andExpect(content().string(containsString("action=\"/profile/schedules/7/pause\"")))
                 .andExpect(content().string(not(containsString("action=\"/profile/schedules/7/resume\""))))
@@ -362,25 +362,25 @@ class ProfilePageControllerWebTest {
     }
 
     @Test
-    void topUpAddsPoints() throws Exception {
-        mvc.perform(post("/profile/top-up").with(asAlice()).param("amount", "500"))
+    void topUpAddsPoundsAsPence() throws Exception {
+        mvc.perform(post("/profile/top-up").with(asAlice()).param("amount", "5.00"))
                 .andExpect(redirectedUrl("/profile"))
-                .andExpect(flash().attribute("message", "Added 500 points"));
+                .andExpect(flash().attribute("message", "Added £5.00 to your balance"));
 
-        verify(userService).addPoints(1L, 500);
+        verify(userService).topUp(1L, 500);
     }
 
     @Test
     void topUpRejectsOutOfRangeAmounts() throws Exception {
-        for (String amount : List.of("0", "-5", "10001")) {
+        for (String amount : List.of("0", "-5", "100.01", "5.001")) {
             mvc.perform(post("/profile/top-up").with(asAlice()).param("amount", amount))
                     .andExpect(redirectedUrl("/profile"))
-                    .andExpect(flash().attribute("error", "Enter a whole number of points from 1 to 10000"));
+                    .andExpect(flash().attribute("error", "Enter an amount from £0.01 to £100.00"));
         }
         mvc.perform(post("/profile/top-up").with(asAlice()))
-                .andExpect(flash().attribute("error", "Enter a whole number of points from 1 to 10000"));
+                .andExpect(flash().attribute("error", "Enter an amount from £0.01 to £100.00"));
 
-        verify(userService, never()).addPoints(anyLong(), anyInt());
+        verify(userService, never()).topUp(anyLong(), anyInt());
     }
 
     @Test
@@ -389,6 +389,6 @@ class ProfilePageControllerWebTest {
                         .authorities(new SimpleGrantedAuthority(AccountRoleResolver.ROLE_CHARITY))))
                 .andExpect(status().isForbidden());
 
-        verify(userService, never()).addPoints(eq(1L), anyInt());
+        verify(userService, never()).topUp(eq(1L), anyInt());
     }
 }

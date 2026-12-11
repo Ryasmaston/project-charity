@@ -31,18 +31,18 @@
         </a>
     </section>
 
-    <!-- Donate: only charities that have registered with us can receive points, and only user accounts have points to give -->
+    <!-- Donate: only charities that have registered with us can receive donations, and only user accounts have money to give. Amounts are typed in pounds and sent in pence -->
     <section th:if="${registeredCharity}" class="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
         <h2 class="font-semibold text-emerald-900">Donate to <span th:text="${registeredCharity.name}">Charity</span></h2>
         <form id="donate-form" class="mt-3 flex max-w-sm gap-2" th:data-charity-id="${registeredCharity.id}">
-            <label for="donate-amount" class="sr-only">Points to donate</label>
-            <input id="donate-amount" name="amount" type="number" min="1" max="10000" required placeholder="Points"
+            <label for="donate-amount" class="sr-only">Amount to donate, in pounds</label>
+            <input id="donate-amount" name="amount" type="number" min="0.01" max="100" step="0.01" required placeholder="£"
                    th:disabled="${!navUser}"
                    class="w-full min-w-0 rounded-md border border-stone-300 bg-white px-3 py-2 text-sm disabled:bg-stone-100">
             <button th:disabled="${!navUser}"
                     class="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">Donate</button>
         </form>
-        <p th:unless="${navUser}" class="mt-2 text-sm text-emerald-900">Only user accounts can donate points.</p>
+        <p th:unless="${navUser}" class="mt-2 text-sm text-emerald-900">Only user accounts can donate.</p>
         <p th:if="${navUser}" id="donate-status" class="mt-2 text-sm" role="status" aria-live="polite"></p>
     </section>
     <section th:unless="${registeredCharity}" class="rounded-xl border border-stone-200 bg-stone-100 p-4 text-sm text-stone-600">
@@ -303,7 +303,7 @@
         const amount = document.getElementById('donate-amount');
         const button = form.querySelector('button');
         const status = document.getElementById('donate-status');
-        const fmt = n => Number(n).toLocaleString('en-GB');
+        const gbp = pence => (pence / 100).toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
 
         function say(message, ok) {
             status.textContent = message;
@@ -317,7 +317,7 @@
                 const res = await fetch('/api/users/me/donations', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ charityId: Number(form.dataset.charityId), amount: Number(amount.value) }),
+                    body: JSON.stringify({ charityId: Number(form.dataset.charityId), amountPence: Math.round(Number(amount.value) * 100) }),
                     redirect: 'manual', // a redirect here means the session has expired
                 });
                 if (res.type === 'opaqueredirect') {
@@ -328,15 +328,15 @@
                     say(({
                         400: 'Please check what you entered',
                         404: 'That charity no longer exists',
-                        409: 'Not enough points',
+                        409: 'Not enough funds',
                     })[res.status] || 'Something went wrong, please try again', false);
                     return;
                 }
                 const donation = await res.json();
-                say(`Donated ${fmt(donation.amount)} points to ${donation.charityName}. Thank you!`, true);
+                say(`Donated ${gbp(donation.amountPence)} to ${donation.charityName}. Thank you!`, true);
                 amount.value = '';
-                const badge = document.getElementById('nav-points');
-                if (badge) badge.textContent = `${fmt(donation.userPointsRemaining)} pts`;
+                const badge = document.getElementById('nav-balance');
+                if (badge) badge.textContent = gbp(donation.balancePenceRemaining);
             } catch (e) {
                 say('Something went wrong, please try again', false);
             } finally {

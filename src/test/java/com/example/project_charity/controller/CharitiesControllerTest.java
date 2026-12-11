@@ -43,7 +43,7 @@ public class CharitiesControllerTest {
     @MockitoBean
     private CharityRepository charityRepository;
 
-    // Needed by NavModelAdvice (the shared header's points badge), which every @WebMvcTest loads
+    // Needed by NavModelAdvice (the shared header's balance badge), which every @WebMvcTest loads
     @MockitoBean
     private UserRepository userRepository;
 
@@ -53,8 +53,8 @@ public class CharitiesControllerTest {
     private static final String OXFAM_AUTH0_ID = "auth0|oxfam";
 
     // Charity 1 (Oxfam) belongs to the OXFAM_AUTH0_ID login; any other id belongs to someone else
-    private Charity charity(Long id, String name, Integer points) {
-        Charity charity = new Charity(id == 1L ? OXFAM_AUTH0_ID : "auth0|other" + id, name, points);
+    private Charity charity(Long id, String name, Integer raisedPence) {
+        Charity charity = new Charity(id == 1L ? OXFAM_AUTH0_ID : "auth0|other" + id, name, raisedPence);
         charity.setId(id);
         return charity;
     }
@@ -91,7 +91,7 @@ public class CharitiesControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(1))
                 .andExpect(jsonPath("$.name").value("Oxfam"))
-                .andExpect(jsonPath("$.points").value(100));
+                .andExpect(jsonPath("$.raisedPence").value(100));
     }
 
     @Test
@@ -171,16 +171,16 @@ public class CharitiesControllerTest {
     }
 
     @Test
-    public void testUpdateCharityIgnoresPoints() throws Exception {
+    public void testUpdateCharityIgnoresRaisedPence() throws Exception {
         Charity charity = charity(1L, "Oxfam", 100);
         when(charityRepository.findById(1L)).thenReturn(Optional.of(charity));
         when(charityRepository.save(any(Charity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         mockMvc.perform(patch("/api/charities/1").with(asOxfam())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"points\": 999999}"))
+                        .content("{\"raisedPence\": 999999}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.points").value(100));
+                .andExpect(jsonPath("$.raisedPence").value(100));
     }
 
     @Test

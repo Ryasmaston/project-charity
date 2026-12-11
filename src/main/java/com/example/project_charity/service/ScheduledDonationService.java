@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
 // Recurring donations to a charity or through a pie. The hourly ScheduledDonationJob pays the ones that are due;
 // users manage theirs on the profile page.
 //
-// A payment never relies on donate() throwing: everything that could stop it (not enough points, a deleted
+// A payment never relies on donate() throwing: everything that could stop it (not enough funds, a deleted
 // target, a pie that no longer adds up to 100%) is checked first, so the outcome can be saved in the same
 // transaction. An exception from donate() would mark the whole transaction for rollback.
 @Service
@@ -40,6 +40,7 @@ public class ScheduledDonationService {
 
     public static final ZoneId UK = ZoneId.of("Europe/London");
     // Same cap as a top-up (ProfilePageController.MAX_TOP_UP) and a pie donation
+    // Amounts are in pence: at most £100 a payment
     public static final int MAX_AMOUNT = 10_000;
     public static final int MAX_ACTIVE_SCHEDULES = 10;
     // How far ahead the first payment can be
@@ -58,10 +59,10 @@ public class ScheduledDonationService {
     // startOn is the first payment, from tomorrow up to MAX_START_MONTHS ahead. Later payments keep its weekday
     // (weekly and fortnightly, so a fortnight counts from it) or its day of the month (monthly).
     @Transactional
-    public ScheduledDonation create(Long userId, ScheduleTargetType targetType, Long targetId, Integer amount,
+    public ScheduledDonation create(Long userId, ScheduleTargetType targetType, Long targetId, Integer amountPence,
                                     ScheduleFrequency frequency, LocalDate startOn) {
-        if (amount == null || amount < 1 || amount > MAX_AMOUNT) {
-            throw new InvalidScheduleException("Enter a whole number of points from 1 to " + MAX_AMOUNT);
+        if (amountPence == null || amountPence < 1 || amountPence > MAX_AMOUNT) {
+            throw new InvalidScheduleException("Enter an amount from £0.01 to " + Money.format(MAX_AMOUNT));
         }
         if (frequency == null) {
             throw new InvalidScheduleException("Choose how often to donate");
@@ -92,7 +93,7 @@ public class ScheduledDonationService {
         } else {
             throw new InvalidScheduleException("Choose a charity or one of your pies");
         }
-        schedule.setAmount(amount);
+        schedule.setAmount(amountPence);
         schedule.setFrequency(frequency);
         if (frequency == ScheduleFrequency.MONTHLY) {
             schedule.setDayOfMonth(startOn.getDayOfMonth());
@@ -163,7 +164,7 @@ public class ScheduledDonationService {
             throw new InvalidScheduleException(problem);
         }
         if (balance(schedule.getUser()) < schedule.getAmount()) {
-            throw new InsufficientPointsException("Not enough points");
+            throw new InsufficientFundsException("Not enough funds");
         }
         LocalDate due = schedule.getNextRunOn();
         LocalDate today = today();
@@ -276,8 +277,8 @@ public class ScheduledDonationService {
         }
     }
 
-    private void record(ScheduledDonation schedule, LocalDate due, ScheduleRunOutcome outcome, Integer points) {
-        runRepository.save(new ScheduledDonationRun(schedule, due, clock.instant(), outcome, points));
+    private void record(ScheduledDonation schedule, LocalDate due, ScheduleRunOutcome outcome, Integer amountPence) {
+        runRepository.save(new ScheduledDonationRun(schedule, due, clock.instant(), outcome, amountPence));
     }
 
     // Why this schedule can't pay right now, or null if it can
@@ -308,7 +309,7 @@ public class ScheduledDonationService {
     }
 
     private static int balance(User user) {
-        return user.getPoints() == null ? 0 : user.getPoints();
+        return user.getBalancePence() == null ? 0 : user.getBalancePence();
     }
 
     private void checkActiveLimit(Long userId) {

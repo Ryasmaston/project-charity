@@ -20,7 +20,7 @@ public class CharityTest {
     }
 
     @Test
-    public void charityHasPoints() {
-        assertThat(charity.getPoints(), equalTo(1000));
+    public void charityHasRaisedPence() {
+        assertThat(charity.getRaisedPence(), equalTo(1000));
     }
 }

@@ -41,26 +41,26 @@ class TransactionServiceTest {
     void setUp() {
         user = new User();
         user.setId(1L);
-        user.setPoints(100);
+        user.setBalancePence(100);
 
         charity = new Charity();
         charity.setId(2L);
-        charity.setPoints(50);
+        charity.setRaisedPence(50);
     }
 
     @Test
-    void donateMovesPointsAndSavesTransaction() {
+    void donateMovesMoneyAndSavesTransaction() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(charityRepository.findById(2L)).thenReturn(Optional.of(charity));
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
 
         Transaction result = transactionService.donate(1L, 2L, 30);
 
-        assertThat(user.getPoints()).isEqualTo(70);
-        assertThat(charity.getPoints()).isEqualTo(80);
+        assertThat(user.getBalancePence()).isEqualTo(70);
+        assertThat(charity.getRaisedPence()).isEqualTo(80);
         assertThat(result.getUser()).isEqualTo(user);
         assertThat(result.getCharity()).isEqualTo(charity);
-        assertThat(result.getPointsAmount()).isEqualTo(30);
+        assertThat(result.getAmountPence()).isEqualTo(30);
         assertThat(result.getCreatedAt()).isNotNull();
         verify(transactionRepository).save(any(Transaction.class));
     }
@@ -73,26 +73,26 @@ class TransactionServiceTest {
 
         transactionService.donate(1L, 2L, 100);
 
-        assertThat(user.getPoints()).isZero();
-        assertThat(charity.getPoints()).isEqualTo(150);
+        assertThat(user.getBalancePence()).isZero();
+        assertThat(charity.getRaisedPence()).isEqualTo(150);
     }
 
     @Test
-    void donateWithNotEnoughPointsThrowsAndLeavesBalancesUnchanged() {
+    void donateWithNotEnoughFundsThrowsAndLeavesBalancesUnchanged() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(charityRepository.findById(2L)).thenReturn(Optional.of(charity));
 
         assertThatThrownBy(() -> transactionService.donate(1L, 2L, 101))
-                .isInstanceOf(InsufficientPointsException.class)
-                .hasMessage("Not enough points");
+                .isInstanceOf(InsufficientFundsException.class)
+                .hasMessage("Not enough funds");
 
-        assertThat(user.getPoints()).isEqualTo(100);
-        assertThat(charity.getPoints()).isEqualTo(50);
+        assertThat(user.getBalancePence()).isEqualTo(100);
+        assertThat(charity.getRaisedPence()).isEqualTo(50);
         verify(transactionRepository, never()).save(any());
     }
 
     @Test
-    void donateZeroPointsThrows() {
+    void donateZeroPenceThrows() {
         assertThatThrownBy(() -> transactionService.donate(1L, 2L, 0))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Amount must be positive");
@@ -101,7 +101,7 @@ class TransactionServiceTest {
     }
 
     @Test
-    void donateNegativePointsThrows() {
+    void donateNegativePenceThrows() {
         assertThatThrownBy(() -> transactionService.donate(1L, 2L, -10))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Amount must be positive");
@@ -129,32 +129,32 @@ class TransactionServiceTest {
                 .isInstanceOf(CharityNotFoundException.class)
                 .hasMessage("Charity not found: 99");
 
-        assertThat(user.getPoints()).isEqualTo(100);
+        assertThat(user.getBalancePence()).isEqualTo(100);
         verify(transactionRepository, never()).save(any());
     }
 
     @Test
-    void donateFromUserWithNullPointsThrowsNotEnoughPoints() {
-        user.setPoints(null);
+    void donateFromUserWithNullBalanceThrowsNotEnoughFunds() {
+        user.setBalancePence(null);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(charityRepository.findById(2L)).thenReturn(Optional.of(charity));
 
         assertThatThrownBy(() -> transactionService.donate(1L, 2L, 10))
-                .isInstanceOf(InsufficientPointsException.class);
+                .isInstanceOf(InsufficientFundsException.class);
 
         verify(transactionRepository, never()).save(any());
     }
 
     @Test
-    void donateToCharityWithNullPointsStartsFromZero() {
-        charity.setPoints(null);
+    void donateToCharityWithNullBalanceStartsFromZero() {
+        charity.setRaisedPence(null);
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(charityRepository.findById(2L)).thenReturn(Optional.of(charity));
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
 
         transactionService.donate(1L, 2L, 30);
 
-        assertThat(charity.getPoints()).isEqualTo(30);
+        assertThat(charity.getRaisedPence()).isEqualTo(30);
     }
 
     @Test

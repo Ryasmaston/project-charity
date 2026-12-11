@@ -38,8 +38,8 @@ class MarketServiceTest {
         when(transactionRepository.totalsBetween(TWO_WEEKS_AGO, WEEK_AGO)).thenReturn(List.of(totals));
     }
 
-    private static CharityWindowTotals totals(long id, String name, long points, long donors, long donations) {
-        return new CharityWindowTotals(id, name, points, donors, donations);
+    private static CharityWindowTotals totals(long id, String name, long pence, long donors, long donations) {
+        return new CharityWindowTotals(id, name, pence, donors, donations);
     }
 
     // Popular
@@ -56,7 +56,7 @@ class MarketServiceTest {
     }
 
     @Test
-    void popularOrdersByPointsThenDonorsThenName() {
+    void popularOrdersByAmountThenDonorsThenName() {
         thisWeek(
                 totals(1, "Zebra Trust", 100, 2, 2),
                 totals(2, "Big Giver", 500, 1, 1),
@@ -72,7 +72,7 @@ class MarketServiceTest {
     }
 
     @Test
-    void popularExcludesCharitiesWithNoPointsThisWeek() {
+    void popularExcludesCharitiesWithNoPenceThisWeek() {
         thisWeek(totals(1, "Active", 10, 1, 1), totals(2, "Zero", 0, 1, 1));
         lastWeek(totals(3, "Last Week Only", 50, 1, 1));
 
@@ -88,7 +88,7 @@ class MarketServiceTest {
     }
 
     @Test
-    void popularPercentChangeIsNullWithoutPointsLastWeek() {
+    void popularPercentChangeIsNullWithoutPenceLastWeek() {
         thisWeek(totals(1, "New", 10, 1, 1), totals(2, "Old", 20, 1, 1));
         lastWeek(totals(2, "Old", 10, 1, 1));
 
@@ -110,7 +110,7 @@ class MarketServiceTest {
     }
 
     @Test
-    void risingExcludesZeroPointsLastWeek() {
+    void risingExcludesZeroPenceLastWeek() {
         thisWeek(totals(1, "Brand New", 100, 3, 3), totals(2, "Returning", 100, 3, 3));
         lastWeek(totals(2, "Returning", 50, 1, 1));
 

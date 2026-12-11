@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Locale;
 
 // One schedule as the profile page shows it. targetName is null once the charity or pie has gone.
-public record ScheduleSummary(Long id, ScheduleTargetType targetType, String targetName, int amount,
+public record ScheduleSummary(Long id, ScheduleTargetType targetType, String targetName, int amountPence,
                               ScheduleFrequency frequency, Integer dayOfWeek, Integer dayOfMonth,
                               LocalDate nextRunOn, ScheduleStatus status, String pausedReason, List<Run> recentRuns) {
 
@@ -25,7 +25,7 @@ public record ScheduleSummary(Long id, ScheduleTargetType targetType, String tar
                 : (s.getCharity() == null ? null : s.getCharity().getName());
         return new ScheduleSummary(s.getId(), s.getTargetType(), name, s.getAmount(), s.getFrequency(),
                 s.getDayOfWeek(), s.getDayOfMonth(), s.getNextRunOn(), s.getStatus(), s.getPausedReason(),
-                runs.stream().map(r -> new Run(r.getDueOn(), r.getRanAt(), r.getOutcome(), r.getPointsAmount())).toList());
+                runs.stream().map(r -> new Run(r.getDueOn(), r.getRanAt(), r.getOutcome(), r.getAmountPence())).toList());
     }
 
     public boolean active() {
@@ -68,12 +68,12 @@ public record ScheduleSummary(Long id, ScheduleTargetType targetType, String tar
     }
 
     // One due date: paid, skipped or the reason it paused
-    public record Run(LocalDate dueOn, Instant ranAt, ScheduleRunOutcome outcome, Integer pointsAmount) {
+    public record Run(LocalDate dueOn, Instant ranAt, ScheduleRunOutcome outcome, Integer amountPence) {
 
         public String label() {
             return switch (outcome) {
                 case PAID -> "Paid";
-                case SKIPPED_NOT_ENOUGH_POINTS -> "Skipped: not enough points";
+                case SKIPPED_NOT_ENOUGH_POINTS -> "Skipped: not enough funds";
                 case PAUSED_TARGET_GONE, PAUSED_PIE_INCOMPLETE -> "Not paid: schedule paused";
             };
         }

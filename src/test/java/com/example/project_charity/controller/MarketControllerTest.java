@@ -36,7 +36,7 @@ public class MarketControllerTest {
     @MockitoBean
     private MarketService marketService;
 
-    // Needed by NavModelAdvice (the shared header's points badge), which every @WebMvcTest loads
+    // Needed by NavModelAdvice (the shared header's balance badge), which every @WebMvcTest loads
     @MockitoBean
     private UserRepository userRepository;
 
@@ -111,8 +111,8 @@ public class MarketControllerTest {
                 .andExpect(jsonPath("$[0].rank").value(1))
                 .andExpect(jsonPath("$[0].charityId").value(7))
                 .andExpect(jsonPath("$[0].name").value("Save the Bees"))
-                .andExpect(jsonPath("$[0].pointsThisWeek").value(120))
-                .andExpect(jsonPath("$[0].pointsLastWeek").value(80))
+                .andExpect(jsonPath("$[0].penceThisWeek").value(120))
+                .andExpect(jsonPath("$[0].penceLastWeek").value(80))
                 .andExpect(jsonPath("$[0].donorsThisWeek").value(4))
                 .andExpect(jsonPath("$[0].percentChange").value(50.0))
                 .andExpect(jsonPath("$[1].percentChange").isEmpty());

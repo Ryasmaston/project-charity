@@ -21,9 +21,9 @@ public class TransactionService {
     private final CharityRepository charityRepository;
 
     @Transactional
-    public Transaction donate(Long userId, Long charityId, int pointsAmount) {
-        // check balance, move points, save the Transaction
-        if (pointsAmount <= 0) {
+    public Transaction donate(Long userId, Long charityId, int amountPence) {
+        // check balance, move money, save the Transaction
+        if (amountPence <= 0) {
             throw new IllegalArgumentException("Amount must be positive");
         }
 
@@ -31,17 +31,17 @@ public class TransactionService {
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
         Charity charity = charityRepository.findById(charityId)
                 .orElseThrow(() -> new CharityNotFoundException("Charity not found: " + charityId));
-        // points columns are nullable: treat a missing balance as 0
-        int userBalance = user.getPoints() == null ? 0 : user.getPoints();
-        int charityBalance = charity.getPoints() == null ? 0 : charity.getPoints();
+        // balance columns are nullable: treat a missing balance as 0
+        int userBalance = user.getBalancePence() == null ? 0 : user.getBalancePence();
+        int charityBalance = charity.getRaisedPence() == null ? 0 : charity.getRaisedPence();
 
-        if (pointsAmount <= userBalance) {
-            user.setPoints(userBalance - pointsAmount);
-            charity.setPoints(charityBalance + pointsAmount);
-            return transactionRepository.save(new Transaction(user, charity, pointsAmount));
+        if (amountPence <= userBalance) {
+            user.setBalancePence(userBalance - amountPence);
+            charity.setRaisedPence(charityBalance + amountPence);
+            return transactionRepository.save(new Transaction(user, charity, amountPence));
         }
         else {
-            throw new InsufficientPointsException("Not enough points");
+            throw new InsufficientFundsException("Not enough funds");
         }
     }
 

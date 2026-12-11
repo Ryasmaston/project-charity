@@ -15,7 +15,7 @@ public interface TransactionRepository extends CrudRepository<Transaction, Long>
     // Per-charity totals for donations in (from, to]. Charities with no donations in the window are left out.
     @Query("""
             SELECT new com.example.project_charity.repository.CharityWindowTotals(
-                c.id, c.name, SUM(t.pointsAmount), COUNT(DISTINCT t.user.id), COUNT(t))
+                c.id, c.name, SUM(t.amountPence), COUNT(DISTINCT t.user.id), COUNT(t))
             FROM Transaction t JOIN t.charity c
             WHERE t.createdAt > :from AND t.createdAt <= :to
             GROUP BY c.id, c.name
