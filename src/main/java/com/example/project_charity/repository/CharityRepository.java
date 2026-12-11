@@ -13,4 +13,6 @@ public interface CharityRepository extends JpaRepository<Charity, Long> {
     Optional<Charity> findByAuth0Id(String auth0Id);
 
     boolean existsByCharityNumber(Long charityNumber);
+
+    Optional<Charity> findByCharityNumber(Long charityNumber);
 }
