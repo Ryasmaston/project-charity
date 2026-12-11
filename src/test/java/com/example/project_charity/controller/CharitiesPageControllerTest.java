@@ -1,6 +1,9 @@
 package com.example.project_charity.controller;
 
 import com.example.project_charity.charitycommission.CharityCommissionUnavailableException;
+import com.example.project_charity.model.Charity;
+import com.example.project_charity.repository.CharityRepository;
+import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.CharityProfile;
 import com.example.project_charity.service.CharityProfileService;
 import com.example.project_charity.repository.CharityRepository;
@@ -9,6 +12,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -19,6 +28,9 @@ import java.util.OptionalLong;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -37,9 +49,28 @@ public class CharitiesPageControllerTest {
     @MockitoBean
     private CharityProfileService charityProfileService;
 
-    // Looks up whether the charity has joined Project Charity (for the "Schedule donations" button)
+    // Unstubbed, so every charity counts as not registered with us unless a test says otherwise
     @MockitoBean
     private CharityRepository charityRepository;
+
+    // Security filters are off here, so log in by putting the account straight into the security context
+    private static void loginAs(String role) {
+        OidcIdToken idToken = OidcIdToken.withTokenValue("token").subject("auth0|someone").build();
+        var authorities = List.of(new SimpleGrantedAuthority(role));
+        SecurityContextHolder.getContext().setAuthentication(new OAuth2AuthenticationToken(
+                new DefaultOidcUser(authorities, idToken, "sub"), authorities, "auth0"));
+    }
+
+    @AfterEach
+    void logOut() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private static Charity oxfamAccount() {
+        Charity account = new Charity("auth0|oxfam", "Oxfam GB", 202918L, 0);
+        account.setId(42L);
+        return account;
+    }
 
     private static final CharityProfile OXFAM = CharityProfile.builder()
             .registeredNumber(202918).name("OXFAM").activities("Working to end poverty.")
@@ -152,6 +183,65 @@ public class CharitiesPageControllerTest {
         mockMvc.perform(get("/charities/202918"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(view().name("charities/unavailable"));
+    }
+
+    // --- Donate button ---
+
+    @Test
+    public void testRegisteredCharityShowsDonateFormToUsers() throws Exception {
+        when(charityProfileService.findClassicCharity(202918)).thenReturn(Optional.of(OXFAM));
+        when(charityRepository.findByCharityNumber(202918L)).thenReturn(Optional.of(oxfamAccount()));
+
+        loginAs(AccountRoleResolver.ROLE_USER);
+
+        mockMvc.perform(get("/charities/202918"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("registeredCharity", new CharitiesPageController.RegisteredCharity(42L, "Oxfam GB")))
+                .andExpect(content().string(containsString("Donate to <span>Oxfam GB</span>")))
+                .andExpect(content().string(containsString("id=\"donate-form\"")))
+                .andExpect(content().string(containsString("data-charity-id=\"42\"")))
+                .andExpect(content().string(containsString("/api/users/me/donations")))
+                .andExpect(content().string(not(containsString("disabled=\"disabled\""))))
+                .andExpect(content().string(not(containsString("Only user accounts can donate"))))
+                .andExpect(content().string(not(containsString("isn't registered with Project Charity"))));
+    }
+
+    @Test
+    public void testRegisteredCharityDisablesDonateFormForCharityAccounts() throws Exception {
+        when(charityProfileService.findClassicCharity(202918)).thenReturn(Optional.of(OXFAM));
+        when(charityRepository.findByCharityNumber(202918L)).thenReturn(Optional.of(oxfamAccount()));
+
+        loginAs(AccountRoleResolver.ROLE_CHARITY);
+
+        mockMvc.perform(get("/charities/202918"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"donate-form\"")))
+                .andExpect(content().string(containsString("disabled=\"disabled\"")))
+                .andExpect(content().string(containsString("Only user accounts can donate points.")))
+                .andExpect(content().string(not(containsString("/api/users/me/donations"))));
+    }
+
+    @Test
+    public void testUnregisteredCharityExplainsItCantReceiveDonations() throws Exception {
+        when(charityProfileService.findClassicCharity(202918)).thenReturn(Optional.of(OXFAM));
+
+        loginAs(AccountRoleResolver.ROLE_USER);
+
+        mockMvc.perform(get("/charities/202918"))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("registeredCharity", (Object) null))
+                .andExpect(content().string(containsString("isn't registered with Project Charity yet")))
+                .andExpect(content().string(not(containsString("donate-form"))))
+                .andExpect(content().string(not(containsString("/api/users/me/donations"))));
+    }
+
+    @Test
+    public void testUnknownCharityIs404WithoutLookingForAnAccount() throws Exception {
+        when(charityProfileService.findClassicCharity(1139086)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/charities/1139086"))
+                .andExpect(status().isNotFound());
+        verify(charityRepository, never()).findByCharityNumber(any());
     }
 
     // --- Random charity button ---

@@ -21,11 +21,15 @@ public class CharitiesPageController {
 
     private final CharityRepository charityRepository;
     private final CharityProfileService charityProfileService;
+    private final CharityRepository charityRepository;
 
-    public CharitiesPageController(CharityRepository charityRepository, CharityProfileService charityProfileService) {
-        this.charityRepository = charityRepository;
+    public CharitiesPageController(CharityProfileService charityProfileService, CharityRepository charityRepository) {
         this.charityProfileService = charityProfileService;
+        this.charityRepository = charityRepository;
     }
+
+    // The account a charity on the register has with us, if it signed up: just what the donate form needs (no auth0Id)
+    public record RegisteredCharity(Long id, String name) {}
 
     static final String NO_RANDOM_CHARITY = "We couldn't pick a random charity just now. Please try again shortly.";
 
@@ -47,6 +51,10 @@ public class CharitiesPageController {
         // Set when the charity has joined Project Charity, so users can schedule donations to it
         model.addAttribute("platformCharityId", charityRepository.findByCharityNumber(registeredNumber)
                 .map(Charity::getId).orElse(null));
+        // Only charities that have registered with us can receive donations; null shows the "not registered" box
+        model.addAttribute("registeredCharity", charityRepository.findByCharityNumber(registeredNumber)
+                .map(c -> new RegisteredCharity(c.getId(), c.getName()))
+                .orElse(null));
         return "charities/show";
     }
 
