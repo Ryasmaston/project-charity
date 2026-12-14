@@ -166,7 +166,7 @@ class CharityDashboardControllerWebTest {
                 .andExpect(content().string(containsString("<details id=\"donations\"")))
                 .andExpect(content().string(containsString(">(3)<")))
                 // Dashboard is the current nav link; user-only links are hidden
-                .andExpect(content().string(containsString("<a href=\"/dashboard\" class=\"font-medium text-stone-900\" aria-current=\"page\">Dashboard</a>")))
+                .andExpect(content().string(containsString("<a href=\"/dashboard\" class=\"block rounded-md px-3 py-2 font-medium text-stone-900 hover:bg-stone-100\" aria-current=\"page\">Dashboard</a>")))
                 .andExpect(content().string(not(containsString("href=\"/profile\""))));
     }
 
