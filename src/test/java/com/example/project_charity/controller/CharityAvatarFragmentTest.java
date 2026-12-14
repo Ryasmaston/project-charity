@@ -10,7 +10,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** fragments/charity-avatar.html on its own: the circle with a charity's initials and, given its number, its logo. */
+/** fragments/charity-avatar.html on its own: the rounded square with a charity's initials and, given its number, its logo. */
 class CharityAvatarFragmentTest {
 
     private final SpringTemplateEngine engine = new SpringTemplateEngine();
@@ -40,6 +40,17 @@ class CharityAvatarFragmentTest {
                 // Failed loads are retried by static/js/charity-avatar.js, which finds logos by this marker
                 .contains("data-charity-logo")
                 .doesNotContain("onerror");
+    }
+
+    @Test
+    void isARoundedSquareWithTheLogoFillingItEdgeToEdge() {
+        assertThat(avatar("'OX', 202918, 'h-8 w-8 rounded-lg'"))
+                // The caller's size classes give the rounding; the fragment never makes a circle
+                .contains("class=\"relative grid shrink-0 place-items-center overflow-hidden bg-emerald-50 font-semibold text-emerald-700 h-8 w-8 rounded-lg\"")
+                // No padding, so square icons reach the corners; a faint inset ring so white logos show on the cream page
+                .contains("class=\"absolute inset-0 h-full w-full rounded-[inherit] bg-white object-contain ring-1 ring-black/5 ring-inset\"")
+                .doesNotContain("border-stone-200")
+                .doesNotContain("rounded-full");
     }
 
     @Test

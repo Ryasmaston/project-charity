@@ -1,4 +1,4 @@
-// Charity logos in the avatar circles (fragments/charity-avatar.html, and charityAvatar() in index.html), marked
+// Charity logos in the charity avatars (fragments/charity-avatar.html, and charityAvatar() in index.html), marked
 // data-charity-logo. A logo is looked for in the background the first time it's asked for, so the first request
 // often 404s. When one fails to load, it's hidden (the initials show through) and tried again after 5 seconds, then
 // 15 seconds after that; if it loads it shows, and after a third failure it's removed. Charities with no logo

@@ -209,17 +209,17 @@ public class CharitiesPageControllerTest {
                 .andExpect(view().name("charities/unavailable"));
     }
 
-    // --- Logo in the charity's circle ---
+    // --- Logo in the charity's avatar ---
 
     @Test
-    public void testCircleSitsBesideTheWholeHeadingAndTheButtonsComeAfterIt() throws Exception {
+    public void testAvatarSitsBesideTheWholeHeadingAndTheButtonsComeAfterIt() throws Exception {
         when(charityProfileService.findClassicCharity(202918)).thenReturn(Optional.of(OXFAM_IN_FULL));
         when(charityRepository.findByCharityNumber(202918L)).thenReturn(Optional.of(oxfamAccount()));
         loginAs(AccountRoleResolver.ROLE_USER);
 
         String page = mockMvc.perform(get("/charities/202918"))
                 .andExpect(content().string(stringContainsInOrder("<div id=\"charity-heading\"",
-                        "h-20 w-20 text-2xl\"", "aria-hidden=\"true\"><span>O</span>", "src=\"/charities/202918/logo\"", ">OXFAM</h1>",
+                        "h-20 w-20 rounded-2xl text-2xl\"", "aria-hidden=\"true\"><span>O</span>", "src=\"/charities/202918/logo\"", ">OXFAM</h1>",
                         "Registered charity number", "Also known as", "Schedule donations")))
                 .andReturn().getResponse().getContentAsString();
 

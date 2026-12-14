@@ -292,6 +292,8 @@ public class MarketsPageControllerTest {
                 .andExpect(content().string(stringContainsInOrder("Hidden Gems", "Hidden Gems description.")))
                 .andExpect(content().string(link("/charities/123", "Bristol Bees")))
                 .andExpect(content().string(stringContainsInOrder("aria-hidden=\"true\"><span>BB</span>", "Bristol Bees</a>")))
+                // The 32px avatar gets a smaller corner than the bigger ones, so square logos aren't clipped to a circle
+                .andExpect(content().string(stringContainsInOrder("h-8 w-8 rounded-lg text-xs\"", "aria-hidden=\"true\"><span>BB</span>")))
                 .andExpect(content().string(stringContainsInOrder(
                         ">Animals</li>", ">Environment</li>", ">Education</li>", "+1 more",
                         "Bristol", "+2 more", "5 of 6 trust checks",

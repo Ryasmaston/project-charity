@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${charity.name} + ' · Project Charity'">Charity · Project Charity</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <!-- Retries failed logo loads in the charity circles; in <head>, so it is listening before any logo can fail -->
+    <!-- Retries failed logo loads in the charity avatars; in <head>, so it is listening before any logo can fail -->
     <script src="/js/charity-avatar.js"></script>
     <link rel="stylesheet" href="/css/motion.css">
 </head>
@@ -17,11 +17,11 @@
     <a href="/" class="text-sm text-stone-500 hover:text-stone-900">&larr; Home</a>
 
     <section>
-        <!-- The circle sits beside the whole heading (name, registration line, other names), vertically centred: a fixed
+        <!-- The avatar sits beside the whole heading (name, registration line, other names), vertically centred: a fixed
              80px, about the block's height (stretching it made an oval). No margin, so its left edge lines up with
              "← Home" and the buttons below -->
         <div id="charity-heading" class="flex items-center gap-4">
-            <span th:replace="~{fragments/charity-avatar :: avatar(${charity.initials}, ${charity.registeredNumber}, 'h-20 w-20 text-2xl')}"></span>
+            <span th:replace="~{fragments/charity-avatar :: avatar(${charity.initials}, ${charity.registeredNumber}, 'h-20 w-20 rounded-2xl text-2xl')}"></span>
             <div class="min-w-0">
                 <h1 class="text-3xl font-semibold text-stone-900" th:text="${charity.name}">Charity name</h1>
                 <p class="mt-1 text-sm text-stone-500">
