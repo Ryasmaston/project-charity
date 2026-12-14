@@ -37,7 +37,8 @@ final class MarketExtractRows {
             @JsonProperty("latest_expenditure") Double latestExpenditure,
             @JsonProperty("charity_insolvent") Boolean insolvent,
             @JsonProperty("charity_in_administration") Boolean inAdministration,
-            @JsonProperty("charity_gift_aid") Boolean giftAid) {
+            @JsonProperty("charity_gift_aid") Boolean giftAid,
+            @JsonProperty("charity_contact_web") String website) {
 
         /** The same rule RegisterExtractImporter uses. */
         boolean isRegisteredMainCharity() {

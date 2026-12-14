@@ -367,8 +367,8 @@ public class CharityProfileService {
         return String.format(Locale.UK, "£%,d", amount);
     }
 
-    /** The register stores websites like "www.oxfam.org.uk"; make them clickable. */
-    private static String toLink(String web) {
+    /** The register stores websites like "www.oxfam.org.uk"; make them clickable. Also used by the market import. */
+    public static String toLink(String web) {
         String w = blankToNull(web);
         if (w == null) {
             return null;

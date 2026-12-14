@@ -2,14 +2,19 @@ package com.example.project_charity.controller;
 
 import com.example.project_charity.charitycommission.CharityCommissionUnavailableException;
 import com.example.project_charity.model.Charity;
+import com.example.project_charity.model.CharityLogo;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.repository.UserRepository;
+import com.example.project_charity.service.CharityLogoService;
 import com.example.project_charity.service.CharityProfile;
 import com.example.project_charity.service.CharityProfileService;
 import com.example.project_charity.service.CharitySocialService;
 import com.example.project_charity.service.SavedCharityService;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Controller;
@@ -21,6 +26,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.Duration;
+import java.util.Optional;
 import java.util.OptionalLong;
 
 @Controller
@@ -31,15 +38,17 @@ public class CharitiesPageController {
     private final UserRepository userRepository;
     private final SavedCharityService savedCharityService;
     private final CharitySocialService charitySocialService;
+    private final CharityLogoService charityLogoService;
 
     public CharitiesPageController(CharityProfileService charityProfileService, CharityRepository charityRepository,
                                    UserRepository userRepository, SavedCharityService savedCharityService,
-                                   CharitySocialService charitySocialService) {
+                                   CharitySocialService charitySocialService, CharityLogoService charityLogoService) {
         this.charityProfileService = charityProfileService;
         this.charityRepository = charityRepository;
         this.userRepository = userRepository;
         this.savedCharityService = savedCharityService;
         this.charitySocialService = charitySocialService;
+        this.charityLogoService = charityLogoService;
     }
 
     // The account a charity on the register has with us, if it signed up: just what the donate form needs (no auth0Id)
@@ -81,6 +90,25 @@ public class CharitiesPageController {
                 .map(c -> new RegisteredCharity(c.getId(), c.getName()))
                 .orElse(null));
         return "charities/show";
+    }
+
+    // The logo in the charity's circle (fragments/charity-avatar.html), found on its website. Asking also starts a
+    // background lookup if one is due. A ResponseEntity rather than ResponseStatusException, so the 404 carries its
+    // cache header
+    @GetMapping("/charities/{registeredNumber:\\d+}/logo")
+    public ResponseEntity<byte[]> charityLogo(@PathVariable long registeredNumber) {
+        Optional<CharityLogo> stored = charityLogoService.logoFor(registeredNumber);
+        if (stored.isPresent() && stored.get().getStatus() == CharityLogo.Status.FOUND) {
+            return ResponseEntity.ok()
+                    .cacheControl(CacheControl.maxAge(Duration.ofDays(1)))
+                    .contentType(MediaType.parseMediaType(stored.get().getContentType()))
+                    .body(stored.get().getImage());
+        }
+        // A stored NONE or FAILED is cached for an hour, so a page full of charities without logos doesn't keep
+        // asking. Nothing stored yet (a lookup queued, running or skipped): not cached, so the next visit gets it
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .cacheControl(stored.isPresent() ? CacheControl.maxAge(Duration.ofHours(1)) : CacheControl.noStore())
+                .build();
     }
 
     @ExceptionHandler(CharityCommissionUnavailableException.class)

@@ -270,12 +270,14 @@ class HomePageControllerWebTest {
 
         assertThat(page).containsSubsequence("id=\"charities-section\"", RECOMMENDED,
                 "Picked from your preferences and refreshed daily.", "<a href=\"/discover\"", "Explore Discover",
-                "aria-hidden=\"true\">FC</span>", "href=\"/charities/1\"", "First Charity", ">Environment</li>", "Bristol City", "☆ Save",
-                "aria-hidden=\"true\">SC</span>", "href=\"/charities/2\"", "Second Charity", ">Environment</li>", "Bristol City", "★ Saved",
-                "aria-hidden=\"true\">TC</span>", "href=\"/charities/3\"", "Third Charity", ">Environment</li>", "Bristol City", "☆ Save",
+                "aria-hidden=\"true\"><span>FC</span>", "href=\"/charities/1\"", "First Charity", ">Environment</li>", "Bristol City", "☆ Save",
+                "aria-hidden=\"true\"><span>SC</span>", "href=\"/charities/2\"", "Second Charity", ">Environment</li>", "Bristol City", "★ Saved",
+                "aria-hidden=\"true\"><span>TC</span>", "href=\"/charities/3\"", "Third Charity", ">Environment</li>", "Bristol City", "☆ Save",
                 "id=\"activity-section\"");
         assertThat(count(page, "data-charity-id=")).isEqualTo(3);
         assertThat(page).contains("src=\"/js/save-charity.js\"");
+        // Retries failed logo loads; in <head>, so it's listening before any logo can fail
+        assertThat(page).containsSubsequence("<head>", "<script src=\"/js/charity-avatar.js\"></script>", "</head>");
         verify(marketIndexService).getIndex(eq("for-you"), eq(3), eq(Optional.of(
                 new UserPreferences(Set.of(CharityCategory.ENVIRONMENT), Set.of(), Set.of()))));
     }

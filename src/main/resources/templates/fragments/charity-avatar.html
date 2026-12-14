@@ -4,12 +4,18 @@
 
 <!--
     A charity's circle, showing its initials (CharityInitials). Decorative: the name is always beside it.
-    size: the size classes, e.g. 'h-14 w-14 text-lg' (charity page), 'h-10 w-10' (home cards), 'h-8 w-8 text-xs'
-    (Discover rows). index.html's charityAvatar() builds the same circle for the cards it draws in JavaScript.
+    charityNumber: its registered number, or null. With one, its logo (GET /charities/{number}/logo, found on its
+    website by CharityLogoService) covers the initials. While there's no logo the request 404s: the image hides, so the
+    initials show through, and static/js/charity-avatar.js (which every page using this loads in its head) tries it
+    again a couple of times before removing it. Without a number, just the initials.
+    size: the size classes, e.g. 'h-10 w-10' (home cards), 'h-8 w-8 text-xs' (Discover rows), 'h-20 w-20 text-2xl'
+    (charity page). index.html's charityAvatar() builds the same circle for the cards it draws in JavaScript.
 -->
-<span th:fragment="avatar(initials, size)"
-      th:class="'grid shrink-0 place-items-center rounded-full bg-emerald-50 font-semibold text-emerald-700 ' + ${size}"
-      aria-hidden="true" th:text="${initials}">AB</span>
+<span th:fragment="avatar(initials, charityNumber, size)"
+      th:class="'relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-50 font-semibold text-emerald-700 ' + ${size}"
+      aria-hidden="true"><span th:text="${initials}">AB</span><img th:if="${charityNumber != null}"
+      th:src="|/charities/${charityNumber}/logo|" alt="" loading="lazy" data-charity-logo
+      class="absolute inset-0 h-full w-full rounded-full bg-white object-contain p-1"></span>
 
 </body>
 </html>

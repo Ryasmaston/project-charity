@@ -2,8 +2,10 @@ package com.example.project_charity.controller;
 
 import com.example.project_charity.charitycommission.CharityCommissionUnavailableException;
 import com.example.project_charity.model.Charity;
+import com.example.project_charity.model.CharityLogo;
 import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.security.AccountRoleResolver;
+import com.example.project_charity.service.CharityLogoService;
 import com.example.project_charity.service.CharityProfile;
 import com.example.project_charity.service.CharityProfileService;
 import com.example.project_charity.service.CharitySocialService;
@@ -12,6 +14,8 @@ import com.example.project_charity.service.SavedCharityService;
 import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.repository.UserRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -24,12 +28,16 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.regex.Pattern;
 
+import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.mockito.ArgumentMatchers.any;
@@ -63,6 +71,9 @@ public class CharitiesPageControllerTest {
     // Unstubbed, so every charity counts as not registered with us unless a test says otherwise
     @MockitoBean
     private CharityRepository charityRepository;
+
+    @MockitoBean
+    private CharityLogoService charityLogoService;
 
     // Security filters are off here, so log in by putting the account straight into the security context
     private static void loginAs(String role) {
@@ -129,7 +140,8 @@ public class CharitiesPageControllerTest {
                 .andExpect(view().name("charities/show"))
                 .andExpect(model().attribute("charity", OXFAM))
                 .andExpect(content().string(containsString("OXFAM")))
-                .andExpect(content().string(stringContainsInOrder("aria-hidden=\"true\">O</span>", ">OXFAM</h1>")))
+                .andExpect(content().string(stringContainsInOrder("aria-hidden=\"true\"><span>O</span>", ">OXFAM</h1>")))
+                .andExpect(content().string(stringContainsInOrder("<head>", "<script src=\"/js/charity-avatar.js\"></script>", "</head>")))
                 .andExpect(content().string(containsString("Working to end poverty.")))
                 .andExpect(content().string(containsString("Overseas Aid/famine Relief")))
                 .andExpect(content().string(containsString("Oxfam House, OX4 2JY")))
@@ -195,6 +207,67 @@ public class CharitiesPageControllerTest {
         mockMvc.perform(get("/charities/202918"))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(view().name("charities/unavailable"));
+    }
+
+    // --- Logo in the charity's circle ---
+
+    @Test
+    public void testCircleSitsBesideTheWholeHeadingAndTheButtonsComeAfterIt() throws Exception {
+        when(charityProfileService.findClassicCharity(202918)).thenReturn(Optional.of(OXFAM_IN_FULL));
+        when(charityRepository.findByCharityNumber(202918L)).thenReturn(Optional.of(oxfamAccount()));
+        loginAs(AccountRoleResolver.ROLE_USER);
+
+        String page = mockMvc.perform(get("/charities/202918"))
+                .andExpect(content().string(stringContainsInOrder("<div id=\"charity-heading\"",
+                        "h-20 w-20 text-2xl\"", "aria-hidden=\"true\"><span>O</span>", "src=\"/charities/202918/logo\"", ">OXFAM</h1>",
+                        "Registered charity number", "Also known as", "Schedule donations")))
+                .andReturn().getResponse().getContentAsString();
+
+        // Between the heading block's start and the button, only the buttons' own <div> is still open: the heading
+        // block has closed, so the buttons sit under it, not inside it
+        String fromHeadingToButton = page.substring(page.indexOf("<div id=\"charity-heading\""),
+                page.indexOf("Schedule donations"));
+        assertThat(count(fromHeadingToButton, "<div") - count(fromHeadingToButton, "</div>"), is(1));
+    }
+
+    private static int count(String text, String tag) {
+        return text.split(Pattern.quote(tag), -1).length - 1;
+    }
+
+    @Test
+    public void testLogoIsServedWithADayLongCache() throws Exception {
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G'};
+        when(charityLogoService.logoFor(202918)).thenReturn(Optional.of(
+                new CharityLogo(202918L, png, "image/png", CharityLogo.Status.FOUND, Instant.now())));
+
+        mockMvc.perform(get("/charities/202918/logo"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("image/png"))
+                .andExpect(content().bytes(png))
+                .andExpect(header().string("Cache-Control", "max-age=86400"));
+    }
+
+    // Nothing stored yet (a lookup is queued, running or was skipped): not cached, so the next visit asks again
+    @Test
+    public void testLogoNotFoundYetIs404AndNotCached() throws Exception {
+        // logoFor starts the background lookup (CharityLogoServiceTest); here it has nothing yet
+        when(charityLogoService.logoFor(202918)).thenReturn(Optional.empty());
+
+        mockMvc.perform(get("/charities/202918/logo"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string("Cache-Control", "no-store"));
+        verify(charityLogoService).logoFor(202918);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CharityLogo.Status.class, names = {"NONE", "FAILED"})
+    public void testStoredNoLogoIs404WithAnHourLongCache(CharityLogo.Status status) throws Exception {
+        when(charityLogoService.logoFor(202918)).thenReturn(Optional.of(
+                new CharityLogo(202918L, null, null, status, Instant.now())));
+
+        mockMvc.perform(get("/charities/202918/logo"))
+                .andExpect(status().isNotFound())
+                .andExpect(header().string("Cache-Control", "max-age=3600"));
     }
 
     // --- Donate button ---

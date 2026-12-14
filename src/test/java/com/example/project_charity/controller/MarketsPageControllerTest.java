@@ -193,6 +193,7 @@ public class MarketsPageControllerTest {
         mockMvc.perform(get("/discover").with(alice()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("discover/home"))
+                .andExpect(content().string(stringContainsInOrder("<head>", "<script src=\"/js/charity-avatar.js\"></script>", "</head>")))
                 .andExpect(content().string(stringContainsInOrder(
                         // More comes after each box's charities
                         "List 0", "List 0 description.", "Charity 100", "Charity 104", "/discover/for-you",
@@ -287,9 +288,10 @@ public class MarketsPageControllerTest {
         mockMvc.perform(get("/discover/hidden-gems").with(alice()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("discover/list"))
+                .andExpect(content().string(stringContainsInOrder("<head>", "<script src=\"/js/charity-avatar.js\"></script>", "</head>")))
                 .andExpect(content().string(stringContainsInOrder("Hidden Gems", "Hidden Gems description.")))
                 .andExpect(content().string(link("/charities/123", "Bristol Bees")))
-                .andExpect(content().string(stringContainsInOrder("aria-hidden=\"true\">BB</span>", "Bristol Bees</a>")))
+                .andExpect(content().string(stringContainsInOrder("aria-hidden=\"true\"><span>BB</span>", "Bristol Bees</a>")))
                 .andExpect(content().string(stringContainsInOrder(
                         ">Animals</li>", ">Environment</li>", ">Education</li>", "+1 more",
                         "Bristol", "+2 more", "5 of 6 trust checks",
@@ -356,6 +358,7 @@ public class MarketsPageControllerTest {
         mockMvc.perform(get("/discover/causes/" + slug).with(alice()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("discover/cause"))
+                .andExpect(content().string(stringContainsInOrder("<head>", "<script src=\"/js/charity-avatar.js\"></script>", "</head>")))
                 .andExpect(content().string(stringContainsInOrder(
                         "<title>" + name + " · Project Charity</title>",
                         "<h1", name + "</h1>", description,
@@ -392,7 +395,8 @@ public class MarketsPageControllerTest {
 
         mockMvc.perform(get("/discover/search?" + query).with(alice()))
                 .andExpect(status().isOk())
-                .andExpect(view().name("discover/search"));
+                .andExpect(view().name("discover/search"))
+                .andExpect(content().string(stringContainsInOrder("<head>", "<script src=\"/js/charity-avatar.js\"></script>", "</head>")));
 
         verify(marketDataService).search(expected.build());
     }

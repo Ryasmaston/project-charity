@@ -13,9 +13,9 @@ import java.util.Set;
 /**
  * One charity in a Discover list, ready to show (templates/discover/fragments.html :: charityRow). charityId is its
  * charities.id for the Save button (null if it has no charities row yet, before the first register import, so no
- * Save); saved: the user has saved it.
+ * Save); saved: the user has saved it. registeredNumber is for its circle's logo.
  */
-public record MarketCharityRow(String name, String profileUrl, List<String> categories, String moreCategories,
+public record MarketCharityRow(String name, long registeredNumber, String profileUrl, List<String> categories, String moreCategories,
                                List<String> areas, String moreAreas, String trustSummary, List<Check> checks,
                                Long charityId, boolean saved) {
 
@@ -39,6 +39,7 @@ public record MarketCharityRow(String name, String profileUrl, List<String> cate
         long passed = checks.stream().filter(TrustCheckResult::passed).count();
         return new MarketCharityRow(
                 CharityNames.display(charity.name()),
+                charity.registeredNumber(),
                 "/charities/" + charity.registeredNumber(),
                 categories.stream().limit(CATEGORIES_SHOWN).toList(),
                 MarketFormat.more(categories.size(), CATEGORIES_SHOWN),

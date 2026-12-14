@@ -6,6 +6,8 @@
     <title>Project Charity</title>
     <!-- Tailwind's browser build: fine for an MVP mock-up, swap for a proper build before production -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Retries failed logo loads in the charity circles; in <head>, so it is listening before any logo can fail -->
+    <script src="/js/charity-avatar.js"></script>
     <link rel="stylesheet" href="/css/motion.css">
 </head>
 <body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
@@ -216,7 +218,7 @@
         <div th:unless="${needsCauses}" class="mt-4 grid gap-4 sm:grid-cols-3">
             <th:block th:each="row : ${recommended}">
                 <div class="flex flex-col gap-2 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
-                    <span th:replace="~{fragments/charity-avatar :: avatar(${row.initials}, 'h-10 w-10')}"></span>
+                    <span th:replace="~{fragments/charity-avatar :: avatar(${row.initials}, ${row.registeredNumber}, 'h-10 w-10')}"></span>
                     <h3 class="font-semibold">
                         <a th:href="${row.profileUrl}" th:text="${row.name}"
                            class="hover:text-emerald-700 hover:underline">Charity name</a>
@@ -312,12 +314,24 @@
     }
 
     // The charity's circle: the same markup as fragments/charity-avatar.html, at the home cards' size (h-10 w-10).
-    // initials come from the API (CharityInitials); never work them out here.
-    function charityAvatar(initials) {
+    // initials come from the API (CharityInitials); never work them out here. With a charity number, its logo covers
+    // the initials; a failed load is hidden and retried by /js/charity-avatar.js, which finds it by data-charity-logo.
+    function charityAvatar(charity) {
         const avatar = document.createElement('span');
-        avatar.className = 'grid shrink-0 place-items-center rounded-full bg-emerald-50 font-semibold text-emerald-700 h-10 w-10';
+        avatar.className = 'relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-emerald-50 font-semibold text-emerald-700 h-10 w-10';
         avatar.setAttribute('aria-hidden', 'true');
-        avatar.textContent = initials;
+        const initials = document.createElement('span');
+        initials.textContent = charity.initials;
+        avatar.append(initials);
+        if (charity.charityNumber) {
+            const logo = document.createElement('img');
+            logo.dataset.charityLogo = '';
+            logo.alt = '';
+            logo.loading = 'lazy';
+            logo.className = 'absolute inset-0 h-full w-full rounded-full bg-white object-contain p-1';
+            logo.src = `/charities/${charity.charityNumber}/logo`;
+            avatar.append(logo);
+        }
         return avatar;
     }
 
@@ -344,7 +358,7 @@
 
             const top = document.createElement('div');
             top.className = 'flex items-start justify-between gap-2';
-            top.append(charityAvatar(charity.initials));
+            top.append(charityAvatar(charity));
             if (me.type === 'USER') {
                 top.append(unsaveButton(charity));
             }

@@ -78,6 +78,7 @@ class MarketExtractImporterTest {
         assertThat(bees.get("insolvent")).isEqualTo(false);
         assertThat(bees.get("in_administration")).isEqualTo(false);
         assertThat(bees.get("reporting_status")).isEqualTo("Submission Received");
+        assertThat(bees.get("website")).isEqualTo("https://www.savethebees.org");
         assertThat(bees.get("classic")).isEqualTo(true);
         assertThat(bees.get("in_good_standing")).isEqualTo(true);
         assertThat(((Timestamp) bees.get("imported_at")).toInstant()).isEqualTo(NOW);

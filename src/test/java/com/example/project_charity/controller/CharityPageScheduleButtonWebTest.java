@@ -8,6 +8,7 @@ import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.CharityProfile;
 import com.example.project_charity.service.CharityProfileService;
+import com.example.project_charity.service.CharityLogoService;
 import com.example.project_charity.service.CharitySocialService;
 import com.example.project_charity.service.SavedCharityService;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,6 +60,8 @@ class CharityPageScheduleButtonWebTest {
     private SavedCharityService savedCharityService;
     @MockitoBean
     private CharitySocialService charitySocialService;
+    @MockitoBean
+    private CharityLogoService charityLogoService;
 
     private static OidcLoginRequestPostProcessor as(String role) {
         return oidcLogin().authorities(new SimpleGrantedAuthority(role));
