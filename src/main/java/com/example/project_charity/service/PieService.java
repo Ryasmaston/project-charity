@@ -77,7 +77,9 @@ public class PieService {
         pie.setCopiedFromPieId(copiedFromPieId);
         setVisibility(pie, visibility == null ? PieVisibility.PRIVATE : visibility);
         addSlices(pie, slices);
-        return pieRepository.save(pie);
+        Pie saved = pieRepository.save(pie);
+        userRepository.recordMilestone(userId, Milestone.MADE_PIE.name());   // a Getting started step; copies count
+        return saved;
     }
 
     // Replaces the pie's name and all of its slices, keeping its visibility

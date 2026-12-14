@@ -4,6 +4,7 @@ import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.SavedCharity;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.SavedCharityRepository;
+import com.example.project_charity.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +29,9 @@ class SavedCharityServiceDatabaseTest {
 
     @Autowired
     private SavedCharityService savedCharityService;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @Autowired
     private SavedCharityRepository savedCharityRepository;
@@ -118,5 +122,23 @@ class SavedCharityServiceDatabaseTest {
 
         assertThat(savedCharityRepository.findAll())
                 .noneMatch(s -> s.getCharity().getId().equals(oxfam.getId()));
+    }
+
+    // The Getting started step: recorded once, and kept after unsaving (docs/specs/giver-tiers.md)
+    @Test
+    void savingRecordsTheMilestoneOnceAndUnsavingKeepsIt() {
+        savedCharityService.save(alice.getId(), oxfam.getId());
+        savedCharityService.save(alice.getId(), shelter.getId());
+        savedCharityService.unsave(alice.getId(), oxfam.getId());
+        savedCharityService.unsave(alice.getId(), shelter.getId());
+
+        assertThat(userRepository.milestoneNames(alice.getId())).containsExactly("SAVED_CHARITY");
+    }
+
+    @Test
+    void savingAMissingCharityRecordsNothing() {
+        assertThatThrownBy(() -> savedCharityService.save(alice.getId(), -1L));
+
+        assertThat(userRepository.milestoneNames(alice.getId())).isEmpty();
     }
 }

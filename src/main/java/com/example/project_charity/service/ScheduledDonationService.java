@@ -102,7 +102,9 @@ public class ScheduledDonationService {
         schedule.setNextRunOn(startOn);
         schedule.setStatus(ScheduleStatus.ACTIVE);
         schedule.setCreatedAt(clock.instant());
-        return scheduleRepository.save(schedule);
+        ScheduledDonation saved = scheduleRepository.save(schedule);
+        userRepository.recordMilestone(userId, Milestone.SET_UP_SCHEDULE.name());   // needed for Silver and up
+        return saved;
     }
 
     // ----- The hourly job -----

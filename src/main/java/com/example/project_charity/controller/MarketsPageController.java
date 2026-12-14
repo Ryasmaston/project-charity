@@ -97,7 +97,7 @@ public class MarketsPageController {
         // cause slug to name, for the cause bubbles
         Map<String, String> causes = new LinkedHashMap<>();
         catalog.all().stream().filter(index -> index.kind() == Kind.CAUSE)
-                .forEach(index -> causes.put(MarketIndexCatalog.causeSlug(index.category()), index.name()));
+                .forEach(index -> causes.put(index.category().getSlug(), index.name()));
         model.addAttribute("causes", causes);
         return "discover/home";
     }
@@ -177,7 +177,7 @@ public class MarketsPageController {
     @GetMapping("/markets/indices/{id}")
     public String oldList(@PathVariable String id) {
         String path = catalog.find(id).filter(index -> index.kind() == Kind.CAUSE)
-                .map(index -> "/discover/causes/" + MarketIndexCatalog.causeSlug(index.category()))
+                .map(index -> "/discover/causes/" + index.category().getSlug())
                 .orElseGet(() -> UriComponentsBuilder.fromPath("/discover/{id}").buildAndExpand(id).encode()
                         .toUriString());
         return "redirect:" + path;

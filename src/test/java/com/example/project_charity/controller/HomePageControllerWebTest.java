@@ -1,10 +1,21 @@
 package com.example.project_charity.controller;
 
 import com.example.project_charity.config.SecurityConfig;
+import com.example.project_charity.market.CharityMarketSummary;
+import com.example.project_charity.market.IndexResult;
+import com.example.project_charity.market.MarketIndexService;
+import com.example.project_charity.model.Charity;
+import com.example.project_charity.model.CharityCategory;
+import com.example.project_charity.model.OperatingArea;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
+import com.example.project_charity.service.CategoryPreferenceService;
+import com.example.project_charity.service.SavedCharityService;
+import com.example.project_charity.service.UserPreferences;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -14,11 +25,21 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.stringContainsInOrder;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -49,6 +70,15 @@ class HomePageControllerWebTest {
 
     @MockitoBean
     private AccountRoleResolver roleResolver;
+
+    @MockitoBean
+    private MarketIndexService marketIndexService;
+
+    @MockitoBean
+    private CategoryPreferenceService categoryPreferenceService;
+
+    @MockitoBean
+    private SavedCharityService savedCharityService;
 
     private static OidcLoginRequestPostProcessor as(String subject, String role) {
         return oidcLogin().idToken(t -> t.subject(subject)).authorities(new SimpleGrantedAuthority(role));
@@ -142,8 +172,150 @@ class HomePageControllerWebTest {
                 .andExpect(content().string(not(containsString("href=\"/charities\""))));
     }
 
+    // Getting started (docs/specs/giver-tiers.md): users below Bronze see the steps, those still to do first
+    @Test
+    void userBelowBronzeSeesTheGettingStartedStepsStillToDoFirst() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice"))
+                .thenReturn(Optional.of(new User(1L, "auth0|alice", "alice", "alice@example.com", 1000)));
+        when(userRepository.milestoneNames(1L)).thenReturn(List.of("CHOSE_CAUSES", "MADE_PIE"));
+
+        String html = mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
+                .andExpect(content().string(containsString("<section id=\"getting-started\"")))
+                .andExpect(content().string(containsString("2 of 4 done")))
+                .andExpect(content().string(containsString("aria-valuemax=\"4\" aria-valuenow=\"2\"")))
+                .andExpect(content().string(containsString("style=\"width: 50%\"")))
+                // Steps to do link to where they're done, with a line saying how; Discover for finding charities
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<a href=\"/discover\"\\s+class=\"[^\"]*\">Save a charity</a>\\s*"
+                                + "<p class=\"text-stone-500\">Find one you like on Discover and press Save.</p>.*")))
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<a href=\"/discover\"\\s+class=\"[^\"]*\">Make a donation</a>.*")))
+                // Done steps are just crossed through, without the description
+                .andExpect(content().string(not(containsString("Tell us what you care about"))))
+                .andExpect(content().string(containsString("<span>Choose your causes</span><span class=\"sr-only\">, done</span>")))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html.indexOf("data-step=\"SAVE_CHARITY\"")).isLessThan(html.indexOf("data-step=\"MAKE_DONATION\""));
+        assertThat(html.indexOf("data-step=\"MAKE_DONATION\"")).isLessThan(html.indexOf("data-step=\"CHOOSE_CAUSES\""));
+        assertThat(html.indexOf("data-step=\"CHOOSE_CAUSES\"")).isLessThan(html.indexOf("data-step=\"MAKE_PIE\""));
+    }
+
+    @Test
+    void bronzeUsersDoNotSeeGettingStarted() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice"))
+                .thenReturn(Optional.of(new User(1L, "auth0|alice", "alice", "alice@example.com", 1000)));
+        when(userRepository.milestoneNames(1L)).thenReturn(List.of("CHOSE_CAUSES", "SAVED_CHARITY", "MADE_PIE"));
+        when(userRepository.totalGivenPence(1L)).thenReturn(500L);
+
+        mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
+                .andExpect(content().string(not(containsString("id=\"getting-started\""))))
+                .andExpect(content().string(containsString("tier-bronze")));
+    }
+
+    @Test
+    void charityAndPendingAccountsDoNotSeeGettingStarted() throws Exception {
+        mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
+                .andExpect(content().string(not(containsString("id=\"getting-started\""))));
+        mvc.perform(get("/").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
+                .andExpect(content().string(not(containsString("id=\"getting-started\""))));
+    }
+
     @Test
     void homePageNeedsLogin() throws Exception {
         mvc.perform(get("/")).andExpect(status().is3xxRedirection());
+    }
+
+    // --- Recommended charities ---
+
+    private static final String RECOMMENDED = ">Recommended charities</h2>";
+
+    /** A charity in a market list, with one cause (Environment) and one area; charityId is its charities.id. */
+    private static CharityMarketSummary summary(long number, String name, Long charityId) {
+        return new CharityMarketSummary(number, name, "10k-25k", 20_000L, 18_000L, null,
+                List.of(CharityCategory.ENVIRONMENT), List.of(),
+                List.of(new OperatingArea("Bristol City", OperatingArea.Kind.LOCAL_AUTHORITY, "England")),
+                true, true, charityId, Instant.parse("2026-12-10T03:00:00Z"), List.of());
+    }
+
+    private void givenAliceWithCauses() {
+        when(userRepository.findByAuth0Id("auth0|alice"))
+                .thenReturn(Optional.of(new User(1L, "auth0|alice", "alice", "alice@example.com", 1000)));
+        when(categoryPreferenceService.preferencesFor(1L)).thenReturn(
+                new UserPreferences(Set.of(CharityCategory.ENVIRONMENT), Set.of(), Set.of()));
+    }
+
+    private void givenList(String id, boolean needsPreferences, CharityMarketSummary... charities) {
+        when(marketIndexService.getIndex(eq(id), anyInt(), any())).thenReturn(Optional.of(
+                new IndexResult(id, id, "A list.", id.equals("for-you"), needsPreferences, List.of(charities))));
+    }
+
+    private String homeAs(OidcLoginRequestPostProcessor login) throws Exception {
+        return mvc.perform(get("/").with(login)).andReturn().getResponse().getContentAsString();
+    }
+
+    private static int count(String text, String part) {
+        return text.split(Pattern.quote(part), -1).length - 1;
+    }
+
+    @Test
+    void recommendedShowsTheFirstThreeForYouCharitiesBetweenSavedAndDonations() throws Exception {
+        givenAliceWithCauses();
+        givenList("for-you", false, summary(1L, "FIRST CHARITY", 11L), summary(2L, "SECOND CHARITY", 12L),
+                summary(3L, "THIRD CHARITY", 13L));
+        Charity saved = new Charity();
+        saved.setId(12L);
+        when(savedCharityService.savedCharities(1L)).thenReturn(List.of(saved));
+
+        String page = homeAs(as("auth0|alice", AccountRoleResolver.ROLE_USER));
+
+        assertThat(page).containsSubsequence("id=\"charities-section\"", RECOMMENDED,
+                "Picked from your preferences and refreshed daily.", "<a href=\"/discover\"", "Explore Discover",
+                "href=\"/charities/1\"", "FIRST CHARITY", ">Environment</li>", "Bristol City", "☆ Save",
+                "href=\"/charities/2\"", "SECOND CHARITY", ">Environment</li>", "Bristol City", "★ Saved",
+                "href=\"/charities/3\"", "THIRD CHARITY", ">Environment</li>", "Bristol City", "☆ Save",
+                "id=\"activity-section\"");
+        assertThat(count(page, "data-charity-id=")).isEqualTo(3);
+        assertThat(page).contains("src=\"/js/save-charity.js\"");
+        verify(marketIndexService).getIndex(eq("for-you"), eq(3), eq(Optional.of(
+                new UserPreferences(Set.of(CharityCategory.ENVIRONMENT), Set.of(), Set.of()))));
+    }
+
+    @Test
+    void recommendedTopsUpFromHiddenGemsWithoutDuplicates() throws Exception {
+        givenAliceWithCauses();
+        givenList("for-you", false, summary(1L, "FOR YOU CHARITY", 11L));
+        givenList("hidden-gems", false, summary(1L, "FOR YOU CHARITY", 11L), summary(2L, "FIRST GEM", 12L),
+                summary(3L, "SECOND GEM", 13L));
+
+        String page = homeAs(as("auth0|alice", AccountRoleResolver.ROLE_USER));
+
+        assertThat(page).containsSubsequence(RECOMMENDED, "FOR YOU CHARITY", "FIRST GEM", "SECOND GEM");
+        assertThat(count(page, "FOR YOU CHARITY")).isEqualTo(1);
+        assertThat(count(page, "data-charity-id=")).isEqualTo(3);
+    }
+
+    // The user skipped the welcome page, so For You has no causes to go on
+    @Test
+    void recommendedAsksForCausesWhenTheUserHasNone() throws Exception {
+        givenAliceWithCauses();
+        when(categoryPreferenceService.preferencesFor(1L)).thenReturn(UserPreferences.none());
+        givenList("for-you", true);
+
+        String page = homeAs(as("auth0|alice", AccountRoleResolver.ROLE_USER));
+
+        assertThat(page).containsPattern("<a href=\"/profile\"[^>]*>Tell us the causes you care about to get recommendations</a>");
+        assertThat(page).doesNotContain("data-charity-id=");
+    }
+
+    // They can't save charities
+    @ParameterizedTest
+    @ValueSource(strings = {AccountRoleResolver.ROLE_CHARITY, AccountRoleResolver.ROLE_PENDING})
+    void noRecommendationsForCharityOrPendingAccounts(String role) throws Exception {
+        givenList("for-you", false, summary(1L, "FOR YOU CHARITY", 11L));
+
+        String page = homeAs(as("auth0|other", role));
+
+        assertThat(page).doesNotContain(RECOMMENDED, "id=\"recommended-section\"", "FOR YOU CHARITY",
+                "src=\"/js/save-charity.js\"");
     }
 }

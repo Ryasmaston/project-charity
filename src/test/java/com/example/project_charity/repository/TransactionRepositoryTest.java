@@ -27,6 +27,9 @@ class TransactionRepositoryTest {
     private TransactionRepository transactionRepository;
 
     @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
     private TestEntityManager entityManager;
 
     private User alice;
@@ -42,6 +45,23 @@ class TransactionRepositoryTest {
         otherCharity = insertCharity("Ocean Cleanup");
     }
 
+    // UserRepository.totalGivenPence: a user's lifetime giving, for their giver tier
+    @Test
+    void totalGivenPenceSumsOnlyThatUsersDonations() {
+        transactionRepository.save(new Transaction(alice, charity, 1250));
+        transactionRepository.save(new Transaction(alice, otherCharity, 750));
+        transactionRepository.save(new Transaction(bob, charity, 9999));
+        entityManager.flush();
+
+        assertThat(userRepository.totalGivenPence(alice.getId())).isEqualTo(2000);
+        assertThat(userRepository.totalGivenPence(bob.getId())).isEqualTo(9999);
+    }
+
+    @Test
+    void totalGivenPenceIsZeroWithNoDonations() {
+        assertThat(userRepository.totalGivenPence(alice.getId())).isZero();
+    }
+
     @Test
     void savePersistsTransaction() {
         Transaction saved = transactionRepository.save(new Transaction(alice, charity, 30));
@@ -54,6 +74,16 @@ class TransactionRepositoryTest {
         assertThat(found.getCharity().getId()).isEqualTo(charity.getId());
         assertThat(found.getAmountPence()).isEqualTo(30);
         assertThat(found.getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    void savePersistsTheDonationMessage() {
+        String message = "m".repeat(255);
+        Transaction saved = transactionRepository.save(new Transaction(alice, charity, 30, message));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(transactionRepository.findById(saved.getId()).orElseThrow().getMessage()).isEqualTo(message);
     }
 
     @Test

@@ -45,6 +45,7 @@ public class SecurityConfig {
                         .requestMatchers("/profile", "/profile/**", "/welcome").hasAuthority(ROLE_USER)
                         // Account settings (login email and password) are for user and charity accounts
                         .requestMatchers("/account", "/account/**").hasAnyAuthority(ROLE_USER, ROLE_CHARITY)
+                        .requestMatchers("/profile", "/profile/**", "/welcome", "/giving").hasAuthority(ROLE_USER)
                         // The dashboard belongs to charity accounts (it always shows the logged-in charity's own stats)
                         .requestMatchers("/dashboard", "/dashboard/**").hasAuthority(ROLE_CHARITY)
                         // Only user accounts can change, top up or delete users (ownership is checked in UserController)

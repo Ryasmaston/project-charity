@@ -159,7 +159,7 @@ public class ProfilePageController {
 
     // What the preferences form needs (fragments/preferences.html), on the profile and welcome pages
     private void addPreferenceModel(User me, Model model) {
-        model.addAttribute("categories", CharityCategory.values());
+        model.addAttribute("categories", CharityCategory.causes());
         model.addAttribute("beneficiaries", CharityBeneficiary.values());
         model.addAttribute("regions", areaCatalog.regions());
         model.addAttribute("localAuthorityGroups", areaCatalog.localAuthoritiesByGroup());

@@ -2,8 +2,8 @@ package com.example.project_charity.controller;
 
 import com.example.project_charity.model.CharityNames;
 import com.example.project_charity.market.CharityMarketSummary;
-import com.example.project_charity.market.MarketIndexCatalog;
 import com.example.project_charity.market.TrustCheckResult;
+import com.example.project_charity.model.CharityCategory;
 import com.example.project_charity.model.OperatingArea;
 
 import java.util.List;
@@ -27,7 +27,7 @@ public record MarketCharityRow(String name, String profileUrl, List<String> cate
 
     /** savedIds: the charities.id of every charity the user has saved */
     public static MarketCharityRow from(CharityMarketSummary charity, Set<Long> savedIds) {
-        List<String> categories = charity.categories().stream().map(MarketIndexCatalog::shortName).toList();
+        List<String> categories = charity.categories().stream().map(CharityCategory::getShortName).toList();
         List<String> areas = charity.areas().stream().map(OperatingArea::name).toList();
         List<TrustCheckResult> checks = charity.trustChecks();
         long passed = checks.stream().filter(TrustCheckResult::passed).count();
