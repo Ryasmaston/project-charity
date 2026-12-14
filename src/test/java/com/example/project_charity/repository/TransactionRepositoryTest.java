@@ -27,6 +27,9 @@ class TransactionRepositoryTest {
     private TransactionRepository transactionRepository;
 
     @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
     private TestEntityManager entityManager;
 
     private User alice;
@@ -40,6 +43,23 @@ class TransactionRepositoryTest {
         bob = insertUser("bob");
         charity = insertCharity("Save the Bees");
         otherCharity = insertCharity("Ocean Cleanup");
+    }
+
+    // UserRepository.totalGivenPence: a user's lifetime giving, for their giver tier
+    @Test
+    void totalGivenPenceSumsOnlyThatUsersDonations() {
+        transactionRepository.save(new Transaction(alice, charity, 1250));
+        transactionRepository.save(new Transaction(alice, otherCharity, 750));
+        transactionRepository.save(new Transaction(bob, charity, 9999));
+        entityManager.flush();
+
+        assertThat(userRepository.totalGivenPence(alice.getId())).isEqualTo(2000);
+        assertThat(userRepository.totalGivenPence(bob.getId())).isEqualTo(9999);
+    }
+
+    @Test
+    void totalGivenPenceIsZeroWithNoDonations() {
+        assertThat(userRepository.totalGivenPence(alice.getId())).isZero();
     }
 
     @Test

@@ -171,7 +171,8 @@
         });
     }
 
-    let range = 'daily';
+    // Starts on the range whose button the page marks as pressed (daily on the dashboard, monthly on Your giving)
+    let range = section.querySelector('button[data-range][aria-pressed="true"]')?.dataset.range ?? 'daily';
 
     function render() {
         const points = readPoints(range);

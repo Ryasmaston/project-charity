@@ -7,6 +7,8 @@ import com.example.project_charity.model.OperatingArea;
 import com.example.project_charity.service.OperatingAreaCatalog;
 import org.springframework.stereotype.Service;
 
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -39,6 +41,23 @@ public class MarketDataService {
     /** Any charity in the market, whether or not it is classic or in good standing. */
     public Optional<CharityMarketSummary> findByRegisteredNumber(long registeredNumber) {
         return store.find(registeredNumber).map(row -> summaries(List.of(row)).getFirst());
+    }
+
+    /**
+     * Each charity's "What" causes (classification codes 101-117), lowest code first. Charities the market
+     * data doesn't have, or that have no What codes, are left out of the map.
+     */
+    public Map<Long, List<CharityCategory>> causesOf(Collection<Long> registeredNumbers) {
+        Map<Long, List<CharityCategory>> causes = new LinkedHashMap<>();
+        store.classificationCodes(registeredNumbers).forEach((number, codes) -> {
+            List<CharityCategory> what = codes.stream()
+                    .map(c -> CharityCategory.fromCode(String.valueOf(c)))
+                    .flatMap(Optional::stream).toList();
+            if (!what.isEmpty()) {
+                causes.put(number, what);
+            }
+        });
+        return causes;
     }
 
     public List<CharityMarketSummary> search(MarketFilter filter) {
