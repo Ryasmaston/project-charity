@@ -41,7 +41,6 @@ public class MarketDataController {
             @RequestParam(required = false) Long maxIncome,
             @RequestParam(required = false) Boolean classicOnly,
             @RequestParam(required = false) Boolean inGoodStandingOnly,
-            @RequestParam(required = false) Boolean onAppOnly,
             @RequestParam(required = false) String sort,
             @RequestParam(required = false) Integer limit) {
         if ((minIncome != null && minIncome < 0) || (maxIncome != null && maxIncome < 0)) {
@@ -61,7 +60,6 @@ public class MarketDataController {
                 .maxIncome(maxIncome)
                 .classicOnly(classicOnly)
                 .inGoodStandingOnly(inGoodStandingOnly)
-                .onAppOnly(onAppOnly)
                 .sort(sort == null ? null : MarketSort.parse(sort).orElseThrow(() ->
                         badRequest("Unknown sort: use " + Arrays.toString(MarketSort.values()))))
                 .limit(limit)

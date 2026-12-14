@@ -14,13 +14,11 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
  * The index rules as SQL over charity_market_data. Every number comes from MarketIndexThresholds; "today" is
- * the London date from the Clock. The rules match MarketMethodology's plain-English text and, for Well-Run,
- * TrustCheckEvaluator.
+ * the London date from the Clock. The rules match MarketMethodology's plain-English text.
  */
 @Repository
 public class MarketIndexStore {
@@ -118,13 +116,6 @@ public class MarketIndexStore {
                 params.addValue("causeCode", List.of(code(index.category())));
                 yield "m.latest_income DESC, m.name, m.registered_number";
             }
-            case WELL_RUN -> {
-                String passed = checksPassed(params, today);
-                int inUse = thresholds.getTrust().getChecksInUse().size();
-                where.add(passed + " >= :minChecksPassed");
-                params.addValue("minChecksPassed", inUse - thresholds.getWellRun().getMaxFailedChecks());
-                yield passed + " DESC, " + DAILY_ROTATION;
-            }
             case FOR_YOU -> {
                 where.add(focused);
                 where.add(hasAnyCode("whatCodes"));
@@ -160,25 +151,6 @@ public class MarketIndexStore {
             }
         };
         return new Query(String.join(" AND ", where), orderBy, params);
-    }
-
-    /** The number of trust checks in use that the charity passes (TrustCheckEvaluator's rules, in SQL). */
-    private String checksPassed(MapSqlParameterSource params, LocalDate today) {
-        MarketIndexThresholds.Trust trust = thresholds.getTrust();
-        params.addValue("establishedBy", today.minusYears(trust.getEstablishedYears()))
-                .addValue("stableMin", trust.getStableIncomeMinChangePct());
-        String sum = Arrays.stream(TrustCheck.values())
-                .filter(trust.getChecksInUse()::contains)
-                .map(check -> "CASE WHEN " + switch (check) {
-                    case FILES_ON_TIME -> "m.files_on_time";
-                    case KEY_POLICIES -> "m.has_key_policies";
-                    case ESTABLISHED -> "m.date_of_registration <= :establishedBy";
-                    case GIFT_AID -> "m.gift_aid";
-                    case STABLE_INCOME -> "m.income_change_pct >= :stableMin";
-                    case IN_GOOD_STANDING -> "m.in_good_standing";
-                } + " THEN 1 ELSE 0 END")
-                .collect(Collectors.joining(" + "));
-        return sum.isEmpty() ? "0" : "(" + sum + ")";
     }
 
     private static String hasAnyCode(String param) {
