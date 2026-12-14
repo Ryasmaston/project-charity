@@ -1052,8 +1052,8 @@
         body.replaceChildren(text, ring);
         card.setAttribute('role', 'status');
 
-        // The header's balance badge (fragments/nav.html) gets its ring now, not on the next page load
-        const badge = document.querySelector('a[href="/profile#top-up"]');
+        // The header's account menu button (fragments/nav.html) gets its ring now, not on the next page load
+        const badge = document.querySelector('#nav-account summary');
         if (badge) {
             badge.classList.add(standing.cssClass);
             badge.title = standing.badgeTooltip;
