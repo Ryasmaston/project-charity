@@ -163,9 +163,9 @@ class GivingPageControllerWebTest {
 
         mvc.perform(get("/giving").with(asAlice()))
                 .andExpect(content().string(containsString(
-                        "<a href=\"/giving\" class=\"font-medium text-stone-900\" aria-current=\"page\">Your giving</a>")))
+                        "<a href=\"/giving\" class=\"block rounded-md px-3 py-2 font-medium text-stone-900 hover:bg-stone-100\" aria-current=\"page\">Your giving</a>")))
                 .andExpect(content().string(containsString(
-                        "<a href=\"/profile\" class=\"text-stone-500 hover:text-stone-900\">Profile</a>")));
+                        "<a href=\"/profile\" class=\"block rounded-md px-3 py-2 text-stone-600 hover:bg-stone-100 hover:text-stone-900\">Profile</a>")));
     }
 
     // Below Bronze: no ring or tier name, just the Getting started steps, linking to the home page's card
