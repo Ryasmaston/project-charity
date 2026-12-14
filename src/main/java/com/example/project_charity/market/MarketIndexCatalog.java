@@ -5,7 +5,6 @@ import com.example.project_charity.model.CharityCategory;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -15,30 +14,6 @@ import java.util.Optional;
 /** Every index, in the order the list shows them: Hidden Gems, Small & Growing, the causes, then personal. */
 @Component
 public class MarketIndexCatalog {
-
-    /** A category's name on Discover, e.g. Faith, and its cause URL slug, e.g. faith */
-    public record CauseName(String shortName, String slug) {
-    }
-
-    /** Every category's short name. GENERAL and OTHER aren't causes but still show on charity rows. */
-    private static final Map<CharityCategory, CauseName> SHORT_NAMES = new EnumMap<>(Map.ofEntries(
-            Map.entry(CharityCategory.GENERAL, new CauseName("General", "general")),
-            Map.entry(CharityCategory.EDUCATION, new CauseName("Education", "education")),
-            Map.entry(CharityCategory.HEALTH, new CauseName("Health", "health")),
-            Map.entry(CharityCategory.DISABILITY, new CauseName("Disability", "disability")),
-            Map.entry(CharityCategory.POVERTY, new CauseName("Poverty", "poverty")),
-            Map.entry(CharityCategory.OVERSEAS_AID, new CauseName("Overseas Aid", "overseas-aid")),
-            Map.entry(CharityCategory.HOUSING, new CauseName("Housing", "housing")),
-            Map.entry(CharityCategory.RELIGION, new CauseName("Faith", "faith")),
-            Map.entry(CharityCategory.ARTS, new CauseName("Arts & Culture", "arts-and-culture")),
-            Map.entry(CharityCategory.SPORT, new CauseName("Sport", "sport")),
-            Map.entry(CharityCategory.ANIMALS, new CauseName("Animals", "animals")),
-            Map.entry(CharityCategory.ENVIRONMENT, new CauseName("Environment", "environment")),
-            Map.entry(CharityCategory.COMMUNITY, new CauseName("Community", "community")),
-            Map.entry(CharityCategory.ARMED_FORCES, new CauseName("Forces & Veterans", "forces-and-veterans")),
-            Map.entry(CharityCategory.HUMAN_RIGHTS, new CauseName("Human Rights", "human-rights")),
-            Map.entry(CharityCategory.RECREATION, new CauseName("Leisure", "leisure")),
-            Map.entry(CharityCategory.OTHER, new CauseName("Other", "other"))));
 
     /**
      * Each cause list's description, shown on Discover, the methodology page and the JSON API. Mind the classic
@@ -84,10 +59,7 @@ public class MarketIndexCatalog {
                 Kind.HIDDEN_GEMS, null));
         all.add(new MarketIndex("small-and-growing", "Small & Growing",
                 "Small charities whose income grew last year, fastest growth first.", Kind.SMALL_AND_GROWING, null));
-        Arrays.stream(CharityCategory.values())
-                .filter(c -> c != CharityCategory.GENERAL && c != CharityCategory.OTHER)
-                .map(MarketIndexCatalog::cause)
-                .forEach(all::add);
+        CharityCategory.causes().stream().map(MarketIndexCatalog::cause).forEach(all::add);
         all.add(new MarketIndex("for-you", "For You",
                 "Focused charities matching the causes, people and places you saved.", Kind.FOR_YOU, null));
         all.add(new MarketIndex("local-heroes", "Local Heroes",
@@ -102,18 +74,8 @@ public class MarketIndexCatalog {
         return CAUSE_PREFIX + category.name().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 
-    /** A cause's part of its Discover URL, e.g. faith, arts-and-culture */
-    public static String causeSlug(CharityCategory category) {
-        return SHORT_NAMES.get(category).slug();
-    }
-
-    /** e.g. Faith for RELIGION */
-    public static String shortName(CharityCategory category) {
-        return SHORT_NAMES.get(category).shortName();
-    }
-
     private static MarketIndex cause(CharityCategory category) {
-        return new MarketIndex(causeId(category), shortName(category), CAUSE_DESCRIPTIONS.get(category), Kind.CAUSE,
+        return new MarketIndex(causeId(category), category.getShortName(), CAUSE_DESCRIPTIONS.get(category), Kind.CAUSE,
                 category);
     }
 
@@ -132,7 +94,7 @@ public class MarketIndexCatalog {
     /** The cause list for a slug such as faith; empty if there's no such cause. */
     public Optional<MarketIndex> findCause(String slug) {
         return indices.stream()
-                .filter(index -> index.kind() == Kind.CAUSE && causeSlug(index.category()).equals(slug))
+                .filter(index -> index.kind() == Kind.CAUSE && index.category().getSlug().equals(slug))
                 .findFirst();
     }
 }

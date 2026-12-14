@@ -109,7 +109,7 @@ class GivingServiceTest {
         assertThat(p.causeSlices()).isEmpty();
     }
 
-    // £10.01 to a charity with 3 causes: 333p each, and the 2p left over to its first cause, so it adds up exactly
+    // Causes by short name. £10.01 to a charity with 3 causes: 333p each, and the 2p left over to its first cause, so it adds up exactly
     @Test
     void causesShareEachCharitysGivingEvenly() {
         given(donation(oxfam, 1001, "2026-12-01T10:00:00Z"), donation(rspca, 500, "2026-12-02T10:00:00Z"));
@@ -120,10 +120,10 @@ class GivingServiceTest {
         GivingPortfolio p = service.portfolioFor(7L);
 
         assertThat(p.byCause()).containsExactly(
-                new CauseGiving(CharityCategory.ANIMALS.getLabel(), 500),
-                new CauseGiving(CharityCategory.POVERTY.getLabel(), 335),
-                new CauseGiving(CharityCategory.HUMAN_RIGHTS.getLabel(), 333),
-                new CauseGiving(CharityCategory.OVERSEAS_AID.getLabel(), 333));
+                new CauseGiving("Animals", 500),
+                new CauseGiving("Poverty", 335),
+                new CauseGiving("Human Rights", 333),
+                new CauseGiving("Overseas Aid", 333));
         assertThat(p.byCause().stream().mapToLong(CauseGiving::totalPence).sum()).isEqualTo(p.totalGivenPence());
     }
 
@@ -209,6 +209,23 @@ class GivingServiceTest {
         assertThat(slices.getLast().muted()).isTrue();
         assertThat(slices.getLast().pence()).isEqualTo(930 + 920 + 910);
         assertThat(slices).extracting(Slice::percentage).containsExactly(11, 10, 10, 10, 10, 10, 10, 29);
+    }
+
+    // The OTHER cause is also called "Other": it goes into the grey slice, so there's never two
+    @Test
+    void theOtherCauseGoesIntoTheGreyOtherSlice() {
+        // The largest, so on its own it would be kept as a named slice
+        List<Slice> parts = new ArrayList<>(List.of(new Slice(CharityCategory.OTHER.getShortName(), 2000, 0, null, false)));
+        for (int i = 0; i < 8; i++) {
+            parts.add(new Slice("Cause " + i, 1000 - i * 10, 0, null, false));
+        }
+
+        List<Slice> slices = GivingService.allocation(parts);
+
+        assertThat(slices).hasSize(GivingService.MAX_SLICES);
+        assertThat(slices).extracting(Slice::label).containsOnlyOnce(GivingService.OTHER);
+        assertThat(slices.getLast()).extracting(Slice::label, Slice::pence, Slice::muted)
+                .containsExactly(GivingService.OTHER, 2000L + 930, true);
     }
 
     // A part too small to show as 1% would be an invisible slice: it goes into "Other" instead

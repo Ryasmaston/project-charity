@@ -474,6 +474,22 @@ class MarketIndexServiceDatabaseTest {
         assertThat(noUser.charities()).isEmpty();
     }
 
+    // The preferences form no longer offers General and Other, so ones saved earlier mustn't count
+    @Test
+    void forYouIgnoresGeneralAndOther() {
+        long animals = withCodes(ANIMALS);
+        withCodes(GENERAL, HEALTH);
+        withCodes(OTHER, HEALTH);
+
+        IndexResult onlyGeneral = service().getIndex("for-you", 50,
+                Optional.of(prefs(Set.of(CharityCategory.GENERAL), Set.of(), Set.of()))).orElseThrow();
+
+        assertThat(forYou(prefs(Set.of(CharityCategory.ANIMALS, CharityCategory.GENERAL, CharityCategory.OTHER),
+                Set.of(), Set.of()))).containsExactly(animals);
+        assertThat(onlyGeneral.needsPreferences()).isTrue();
+        assertThat(onlyGeneral.charities()).isEmpty();
+    }
+
     // ---- Local Heroes ----
 
     @Test

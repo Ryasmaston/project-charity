@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class MarketIndexCatalogTest {
 
-    // every category: its Register label (unchanged, the Profile page uses it), short name and cause URL slug
+    // every category: its Register label (unchanged, the methodology page uses it), short name and cause URL slug
     @ParameterizedTest(name = "{0}")
     @CsvSource(delimiter = '|', textBlock = """
             GENERAL      | General charitable purposes                                        | General           | general
@@ -36,8 +36,8 @@ class MarketIndexCatalogTest {
     void everyCategoryHasAShortNameAndSlugAndKeepsItsLabel(CharityCategory category, String label, String shortName,
                                                            String slug) {
         assertThat(category.getLabel()).isEqualTo(label);
-        assertThat(MarketIndexCatalog.shortName(category)).isEqualTo(shortName);
-        assertThat(MarketIndexCatalog.causeSlug(category)).isEqualTo(slug);
+        assertThat(category.getShortName()).isEqualTo(shortName);
+        assertThat(category.getSlug()).isEqualTo(slug);
     }
 
     @Test
@@ -46,7 +46,7 @@ class MarketIndexCatalogTest {
                 .filter(index -> index.kind() == Kind.CAUSE).toList();
 
         assertThat(causes).hasSize(15).allSatisfy(cause -> {
-            assertThat(cause.name()).isEqualTo(MarketIndexCatalog.shortName(cause.category()));
+            assertThat(cause.name()).isEqualTo(cause.category().getShortName());
             assertThat(cause.description()).isNotBlank();
         });
     }

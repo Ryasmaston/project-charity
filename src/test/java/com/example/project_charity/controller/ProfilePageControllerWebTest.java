@@ -23,6 +23,8 @@ import com.example.project_charity.service.TransactionService;
 import com.example.project_charity.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -43,10 +45,12 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -195,8 +199,7 @@ class ProfilePageControllerWebTest {
                 .andExpect(model().attribute("whereScope", "uk"))
                 .andExpect(content().string(containsString("data-scope=\"global\"")))
                 .andExpect(content().string(matchesPattern("(?s).*value=\"Kenya\"\\s+class=\"[^\"]*\">.*")))
-                .andExpect(content().string(containsString("North America")))
-                .andExpect(content().string(containsString("Environment / conservation / heritage")));
+                .andExpect(content().string(containsString("North America")));
     }
 
     @Test
@@ -402,6 +405,25 @@ class ProfilePageControllerWebTest {
                 .andExpect(content().string(not(containsString("<section id=\"top-up\""))));
 
         verify(savedCharityService, never()).savedCharities(anyLong());
+    }
+
+    // "What they do" on both pages: Discover's 15 causes by short name, in its grid order. Whole <span>s, because
+    // some short names are part of the long ones (e.g. "Education / training").
+    @ParameterizedTest
+    @ValueSource(strings = {"/profile", "/welcome"})
+    void preferencesOfferTheFifteenCausesByShortName(String page) throws Exception {
+        when(preferenceService.preferencesFor(1L)).thenReturn(
+                new UserPreferences(Set.of(CharityCategory.RELIGION), Set.of(), Set.of()));
+
+        mvc.perform(get(page).with(asAlice()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(stringContainsInOrder(Stream.of("Education", "Health", "Disability",
+                        "Poverty", "Overseas Aid", "Housing", "Faith", "Arts &amp; Culture", "Sport", "Animals",
+                        "Environment", "Community", "Forces &amp; Veterans", "Human Rights", "Leisure")
+                        .map(name -> "<span>" + name + "</span>").toList())))
+                .andExpect(content().string(not(containsString("value=\"GENERAL\""))))
+                .andExpect(content().string(not(containsString("value=\"OTHER\""))))
+                .andExpect(content().string(matchesPattern("(?s).*value=\"RELIGION\"\\s+class=\"[^\"]*\" checked=\"checked\".*")));
     }
 
     @Test
