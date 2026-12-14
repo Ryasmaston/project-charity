@@ -6,17 +6,22 @@ import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.repository.SavedCharityRepository;
 import com.example.project_charity.repository.TransactionRepository;
 import com.example.project_charity.service.DonationTimeline;
+import com.example.project_charity.service.SocialLinks;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 // The logged-in charity's own dashboard: total raised, donors, how often it's been saved, charts over time
 // (DonationTimeline, drawn by static/js/dashboard-chart.js) and every donation
@@ -44,10 +49,13 @@ public class CharityDashboardController {
         }
     }
 
+    static final String SOCIAL_SAVED = "Social media updated.";
+    static final String INVALID_FACEBOOK_URL = "That isn't a Facebook page link. Use one like https://www.facebook.com/yourcharity.";
+    static final String INVALID_CURATOR_FEED_ID = "That isn't a Curator.io feed ID. It's the letters, numbers and dashes in your feed's embed code.";
+
     @GetMapping("/dashboard")
     public String dashboard(@AuthenticationPrincipal OidcUser principal, Model model) {
-        Charity me = charityRepository.findByAuth0Id(principal.getSubject())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Charity not found"));
+        Charity me = currentCharity(principal);
         List<Transaction> donations = transactionRepository.findByCharityIdOrderByCreatedAtDesc(me.getId());
 
         model.addAttribute("charity", me);
@@ -59,5 +67,47 @@ public class CharityDashboardController {
         model.addAttribute("timeline", DonationTimeline.of(donations, clock.instant()));
         model.addAttribute("donations", donations.stream().map(DashboardDonation::from).toList());
         return "dashboard/index";
+    }
+
+    // The "Social media" form: what the charity page's "Latest posts" shows. Blank fields clear the setting;
+    // with no Facebook link, the charity page uses the one on the charity's website.
+    @PostMapping("/dashboard/social")
+    public String updateSocial(@AuthenticationPrincipal OidcUser principal,
+                               @RequestParam(required = false) String facebookUrl,
+                               @RequestParam(defaultValue = "false") boolean showFacebook,
+                               @RequestParam(required = false) String curatorFeedId,
+                               RedirectAttributes redirect) {
+        Charity me = currentCharity(principal);
+
+        String facebook = blankToNull(facebookUrl);
+        Optional<String> normalised = SocialLinks.normaliseFacebookUrl(facebook);
+        if (facebook != null && normalised.isEmpty()) {
+            return backWithError(redirect, INVALID_FACEBOOK_URL);
+        }
+        String curator = blankToNull(curatorFeedId);
+        if (curator != null && !SocialLinks.isValidCuratorFeedId(curator)) {
+            return backWithError(redirect, INVALID_CURATOR_FEED_ID);
+        }
+
+        me.setFacebookUrl(normalised.orElse(null));
+        me.setShowFacebook(showFacebook);
+        me.setCuratorFeedId(curator);
+        charityRepository.save(me);
+        redirect.addFlashAttribute("socialMessage", SOCIAL_SAVED);
+        return "redirect:/dashboard#social";
+    }
+
+    private Charity currentCharity(OidcUser principal) {
+        return charityRepository.findByAuth0Id(principal.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Charity not found"));
+    }
+
+    private static String backWithError(RedirectAttributes redirect, String error) {
+        redirect.addFlashAttribute("socialError", error);
+        return "redirect:/dashboard#social";
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
     }
 }

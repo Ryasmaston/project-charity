@@ -30,12 +30,7 @@
                 Schedule donations
             </a>
             <!-- Saved charities show on the home page, the profile and in the pie editor -->
-            <button type="button" id="save-charity" th:data-charity-id="${platformCharityId}"
-                    th:attr="aria-pressed=${saved}" th:text="${saved} ? '★ Saved' : '☆ Save'"
-                    class="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:border-emerald-500 aria-pressed:border-emerald-500 aria-pressed:text-emerald-700 disabled:opacity-50">
-                ☆ Save
-            </button>
-            <span id="save-status" class="text-sm text-red-700" role="status" aria-live="polite"></span>
+            <th:block th:replace="~{fragments/save-button :: saveButton(${platformCharityId}, ${saved}, 'save-charity')}"></th:block>
         </div>
     </section>
 
@@ -244,6 +239,26 @@
         </div>
     </section>
 
+    <!-- The charity's social media (CharitySocialService): Facebook's Page Plugin and/or a Curator.io feed -->
+    <section id="latest-posts" th:if="${social != null and !social.isEmpty()}"
+             class="space-y-4 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 class="text-lg font-semibold text-stone-900">Latest posts</h2>
+            <a th:if="${social.facebookUrl}" th:href="${social.facebookUrl}" target="_blank" rel="noopener noreferrer"
+               class="text-sm text-emerald-700 hover:underline">View on Facebook</a>
+        </div>
+        <div th:if="${social.facebookPluginUrl}" class="flex justify-center">
+            <iframe th:src="${social.facebookPluginUrl}" th:title="${charity.name} + ' on Facebook'"
+                    width="500" height="600" class="w-full max-w-[500px] rounded-lg border-0"
+                    style="overflow:hidden" scrolling="no" loading="lazy"
+                    allow="encrypted-media; clipboard-write; picture-in-picture; web-share"></iframe>
+        </div>
+        <div th:if="${social.curatorFeedId}">
+            <div id="curator-feed-default-feed-layout"></div>
+            <script th:src="|https://cdn.curator.io/published/${social.curatorFeedId}.js|" async></script>
+        </div>
+    </section>
+
     <section th:if="${!#lists.isEmpty(charity.trustees) or !#lists.isEmpty(charity.policies) or !#lists.isEmpty(charity.payBands) or !#lists.isEmpty(charity.otherRegulators)}"
              class="space-y-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
         <h2 class="text-lg font-semibold text-stone-900">People and governance</h2>
@@ -305,38 +320,7 @@
     Project Charity · MVP
 </footer>
 
-<script th:if="${navUser and platformCharityId != null}">
-    (() => {
-        const button = document.getElementById('save-charity');
-        const status = document.getElementById('save-status');
-        const render = (saved) => {
-            button.setAttribute('aria-pressed', String(saved));
-            button.textContent = saved ? '★ Saved' : '☆ Save';
-        };
-
-        button.addEventListener('click', async () => {
-            const saving = button.getAttribute('aria-pressed') !== 'true';
-            button.disabled = true;
-            status.textContent = '';
-            try {
-                const res = await fetch(`/api/users/me/saved-charities/${button.dataset.charityId}`, {
-                    method: saving ? 'PUT' : 'DELETE',
-                    redirect: 'manual', // a redirect here means the session has expired
-                });
-                if (res.type === 'opaqueredirect') {
-                    location.reload();
-                    return;
-                }
-                if (!res.ok) throw new Error(String(res.status));
-                render(saving);
-            } catch (e) {
-                status.textContent = 'Something went wrong, please try again';
-            } finally {
-                button.disabled = false;
-            }
-        });
-    })();
-</script>
+<script th:if="${navUser and platformCharityId != null}" src="/js/save-charity.js" defer></script>
 
 <script th:if="${registeredCharity != null and navUser}">
     (() => {

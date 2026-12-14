@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+    The Save button, used on the charity page and on every Discover row. Include it only for user accounts
+    (navUser) and charities with a row in charities, and add the script that drives it:
+        <script src="/js/save-charity.js" defer></script>
+    charityId: charities.id. saved: whether it starts as "★ Saved". buttonId: an id for the button, or null.
+    The span after the button shows this button's error message.
+-->
+<th:block th:fragment="saveButton(charityId, saved, buttonId)">
+    <button type="button" th:id="${buttonId}" th:data-charity-id="${charityId}"
+            th:attr="aria-pressed=${saved}" th:text="${saved} ? '★ Saved' : '☆ Save'"
+            class="save-charity rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:border-emerald-500 aria-pressed:border-emerald-500 aria-pressed:text-emerald-700 disabled:opacity-50">
+        ☆ Save
+    </button>
+    <span class="text-sm text-red-700" role="status" aria-live="polite"></span>
+</th:block>
+
+</body>
+</html>

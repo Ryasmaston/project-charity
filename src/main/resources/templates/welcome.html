@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Welcome · Project Charity</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
+
+<header th:replace="~{fragments/nav :: header('welcome')}"></header>
+
+<!-- First login: a new user lands here right after choosing "I want to donate" (see index.html, chooseType) -->
+<main class="mx-auto w-full max-w-3xl flex-1 space-y-6 px-6 py-10">
+    <section>
+        <h1 class="text-3xl font-semibold text-stone-900">
+            Welcome, <span th:text="${user.username}">username</span>!
+        </h1>
+        <p class="mt-2 text-stone-600">
+            Tell us what you care about and we'll suggest charities you might not have found.
+            You can change this any time on your profile.
+        </p>
+    </section>
+
+    <p th:if="${error}" role="alert" th:text="${error}"
+       class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Error</p>
+
+    <section class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-stone-900">Causes you care about</h2>
+        <p class="mt-1 text-sm text-stone-500">Pick as many or as few as you like.</p>
+        <th:block th:replace="~{fragments/preferences :: form('welcome', 'Save and see charities')}"></th:block>
+    </section>
+
+    <p class="text-sm">
+        <a href="/" class="text-stone-500 underline-offset-2 hover:text-stone-900 hover:underline">Skip for now</a>
+    </p>
+</main>
+
+</body>
+</html>

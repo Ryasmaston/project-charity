@@ -11,8 +11,7 @@ import java.util.List;
 
 /**
  * A charity's trust checklist, using only the checks in use (MarketIndexThresholds.trust.checksInUse), in
- * TrustCheck order. MarketIndexStore's Well-Run SQL applies the same rules; MarketIndexServiceDatabaseTest
- * checks that the two agree.
+ * TrustCheck order.
  */
 @Component
 public class TrustCheckEvaluator {
@@ -43,12 +42,6 @@ public class TrustCheckEvaluator {
                 .filter(inUse::contains)
                 .map(check -> new TrustCheckResult(check, passes(check, facts)))
                 .toList();
-    }
-
-    /** Fails at most market.index.well-run.max-failed-checks of the checks in the list. */
-    public boolean isWellRun(List<TrustCheckResult> checklist) {
-        long failed = checklist.stream().filter(result -> !result.passed()).count();
-        return failed <= thresholds.getWellRun().getMaxFailedChecks();
     }
 
     private boolean passes(TrustCheck check, TrustFacts facts) {

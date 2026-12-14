@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>How we measure this · Project Charity</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
+
+<header th:replace="~{fragments/nav :: header('discover')}"></header>
+
+<!-- Everything here comes from MarketMethodology, so the page always matches the rules in use. -->
+<main class="mx-auto w-full max-w-3xl flex-1 space-y-8 px-6 py-10">
+    <a href="/discover" class="text-sm text-stone-500 hover:text-stone-900">&larr; Discover</a>
+
+    <section>
+        <h1 class="text-3xl font-semibold text-stone-900">How we measure this</h1>
+        <p class="mt-1 text-sm text-stone-500">How Discover chooses and checks charities, in plain English.</p>
+    </section>
+
+    <section class="space-y-2">
+        <h2 class="text-lg font-semibold text-stone-900">Where the data comes from</h2>
+        <p class="text-sm" th:text="${methodology.dataSource}">Data source</p>
+        <p class="text-sm text-stone-500">
+            Last updated
+            <span th:text="${methodology.lastImportedAt == null} ? 'not yet'
+                  : ${#temporals.format(methodology.lastImportedAt, 'd MMMM yyyy, HH:mm', 'Europe/London')}">1 January 2026, 04:30</span>
+        </p>
+    </section>
+
+    <section class="space-y-2">
+        <h2 class="text-lg font-semibold text-stone-900">What applies to every list</h2>
+        <ul class="list-disc space-y-1 pl-5 text-sm">
+            <li th:each="rule : ${methodology.appliesToEveryIndex}" th:text="${rule}">Rule</li>
+        </ul>
+    </section>
+
+    <section class="space-y-4">
+        <h2 class="text-lg font-semibold text-stone-900">Each list</h2>
+        <div th:each="index : ${methodology.indices}" class="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+            <h3 class="font-semibold text-stone-900" th:text="${index.name}">Index</h3>
+            <p class="mt-1 text-sm text-stone-500" th:text="${index.description}">Description</p>
+            <ul class="mt-3 list-disc space-y-1 pl-5 text-sm">
+                <li th:each="rule : ${index.rules}" th:text="${rule}">Rule</li>
+            </ul>
+        </div>
+    </section>
+
+    <section class="space-y-2">
+        <h2 class="text-lg font-semibold text-stone-900">Trust checks</h2>
+        <dl class="space-y-3 text-sm">
+            <div th:each="check : ${methodology.trustChecks}">
+                <dt class="font-medium text-stone-900" th:text="${check.name}">Check</dt>
+                <dd th:text="${check.rule}">Rule</dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="space-y-2">
+        <h2 class="text-lg font-semibold text-stone-900">What we can't measure</h2>
+        <ul class="list-disc space-y-1 pl-5 text-sm">
+            <li th:each="item : ${methodology.cantMeasure}" th:text="${item}">Impact</li>
+        </ul>
+    </section>
+
+    <section class="space-y-2">
+        <h2 class="text-lg font-semibold text-stone-900">Things to know</h2>
+        <ul class="list-disc space-y-1 pl-5 text-sm">
+            <li th:each="item : ${methodology.thingsToKnow}" th:text="${item}">Thing to know</li>
+        </ul>
+    </section>
+
+    <p th:replace="~{discover/fragments :: attribution}"></p>
+</main>
+
+<footer class="border-t border-stone-200 py-6 text-center text-xs text-stone-400">
+    Project Charity · MVP
+</footer>
+</body>
+</html>

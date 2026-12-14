@@ -84,30 +84,6 @@ class TrustCheckEvaluatorTest {
                 .containsExactly(TrustCheck.ESTABLISHED, TrustCheck.GIFT_AID);
     }
 
-    @Test
-    void wellRunAllowsAtMostOneFailedCheck() {
-        TrustCheckEvaluator evaluator = evaluator(DEC_10);
-        List<TrustCheckResult> oneFailed = evaluator.evaluate(
-                new TrustFacts(true, true, LocalDate.of(2001, 1, 1), false, new BigDecimal("5.0"), true));
-        List<TrustCheckResult> twoFailed = evaluator.evaluate(
-                new TrustFacts(true, false, LocalDate.of(2001, 1, 1), false, new BigDecimal("5.0"), true));
-
-        assertThat(evaluator.isWellRun(evaluator.evaluate(PASSES_ALL))).isTrue();
-        assertThat(evaluator.isWellRun(oneFailed)).isTrue();
-        assertThat(evaluator.isWellRun(twoFailed)).isFalse();
-    }
-
-    @Test
-    void wellRunIgnoresChecksNotInUse() {
-        thresholds.getTrust().setChecksInUse(List.of(TrustCheck.FILES_ON_TIME, TrustCheck.IN_GOOD_STANDING,
-                TrustCheck.ESTABLISHED));
-        TrustCheckEvaluator evaluator = evaluator(DEC_10);
-
-        // fails key policies, gift aid and stable income, none of which are in use
-        assertThat(evaluator.isWellRun(evaluator.evaluate(
-                new TrustFacts(true, false, LocalDate.of(2001, 1, 1), false, null, true)))).isTrue();
-    }
-
     private static TrustFacts registered(LocalDate date) {
         return new TrustFacts(true, true, date, true, new BigDecimal("5.0"), true);
     }
