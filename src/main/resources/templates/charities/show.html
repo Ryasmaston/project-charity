@@ -45,6 +45,10 @@
             <button th:disabled="${!navUser}"
                     class="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">Donate</button>
         </form>
+        <label for="donate-message" class="sr-only">Message to the charity (optional)</label>
+        <input id="donate-message" name="message" form="donate-form" type="text" maxlength="255" placeholder="Add a message (optional)"
+               th:disabled="${!navUser}"
+               class="mt-2 w-full max-w-sm rounded-md border border-stone-300 bg-white px-3 py-2 text-sm disabled:bg-stone-100">
         <p th:unless="${navUser}" class="mt-2 text-sm text-emerald-900">Only user accounts can donate.</p>
         <p th:if="${navUser}" id="donate-status" class="mt-2 text-sm" role="status" aria-live="polite"></p>
     </section>
@@ -326,6 +330,7 @@
     (() => {
         const form = document.getElementById('donate-form');
         const amount = document.getElementById('donate-amount');
+        const message = document.getElementById('donate-message');
         const button = form.querySelector('button');
         const status = document.getElementById('donate-status');
         const gbp = pence => (pence / 100).toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
@@ -342,7 +347,7 @@
                 const res = await fetch('/api/users/me/donations', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ charityId: Number(form.dataset.charityId), amountPence: Math.round(Number(amount.value) * 100) }),
+                    body: JSON.stringify({ charityId: Number(form.dataset.charityId), amountPence: Math.round(Number(amount.value) * 100), message: message.value }),
                     redirect: 'manual', // a redirect here means the session has expired
                 });
                 if (res.type === 'opaqueredirect') {
@@ -360,6 +365,7 @@
                 const donation = await res.json();
                 say(`Donated ${gbp(donation.amountPence)} to ${donation.charityName}. Thank you!`, true);
                 amount.value = '';
+                message.value = '';
                 const badge = document.getElementById('nav-balance');
                 if (badge) badge.textContent = gbp(donation.balancePenceRemaining);
             } catch (e) {

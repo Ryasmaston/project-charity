@@ -516,4 +516,17 @@ class ProfilePageControllerWebTest {
 
         verify(savedCharityService, never()).unsave(anyLong(), anyLong());
     }
+
+    @Test
+    void historyShowsDonationMessages() throws Exception {
+        when(preferenceService.preferencesFor(1L)).thenReturn(UserPreferences.none());
+        Transaction withMessage = donation(2L, "Save the Bees", 250);
+        withMessage.setMessage("Buzz buzz <3");
+        when(transactionService.donationsBy(1L)).thenReturn(List.of(withMessage, donation(1L, "Shelter", 1200)));
+
+        mvc.perform(get("/profile").with(asAlice()))
+                .andExpect(status().isOk())
+                // escaped, so a message can't inject HTML
+                .andExpect(content().string(containsString(">Buzz buzz &lt;3<")));
+    }
 }

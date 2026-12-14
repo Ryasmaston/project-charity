@@ -252,4 +252,16 @@ class CharityDashboardControllerWebTest {
 
         verify(charityRepository, never()).save(any());
     }
+
+    @Test
+    void donationsShowTheDonorsMessage() throws Exception {
+        Transaction withMessage = donation(alice, 2000);
+        withMessage.setMessage("Save those bees!");
+        when(transactionRepository.findByCharityIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(
+                withMessage, donation(bob, 1250)));
+
+        mvc.perform(get("/dashboard").with(asCharity()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(">Save those bees!<")));
+    }
 }

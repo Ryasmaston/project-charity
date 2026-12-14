@@ -234,7 +234,7 @@ class UserControllerWebTest {
         User aliceAfter = new User(1L, "auth0|alice", "alice", "alice@example.com", 700);
         Transaction transaction = new Transaction(aliceAfter, charity, 300);
         transaction.setId(10L);
-        when(transactionService.donate(1L, 2L, 300)).thenReturn(transaction);
+        when(transactionService.donate(1L, 2L, 300, null)).thenReturn(transaction);
 
         mvc.perform(post("/api/users/me/donations").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -264,7 +264,7 @@ class UserControllerWebTest {
                     .andExpect(status().isBadRequest());
         }
 
-        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt());
+        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt(), any());
     }
 
     @Test
@@ -277,7 +277,7 @@ class UserControllerWebTest {
                         .content(DONATE_BODY))
                 .andExpect(status().isForbidden());
 
-        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt());
+        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt(), any());
     }
 
     @Test
@@ -289,13 +289,13 @@ class UserControllerWebTest {
                         .content(DONATE_BODY))
                 .andExpect(status().isNotFound());
 
-        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt());
+        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt(), any());
     }
 
     @Test
     void donateToUnknownCharityReturns404() throws Exception {
         when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
-        when(transactionService.donate(1L, 2L, 300)).thenThrow(new CharityNotFoundException("Charity not found: 2"));
+        when(transactionService.donate(1L, 2L, 300, null)).thenThrow(new CharityNotFoundException("Charity not found: 2"));
 
         mvc.perform(post("/api/users/me/donations").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -306,7 +306,7 @@ class UserControllerWebTest {
     @Test
     void donateWithNotEnoughFundsReturns409() throws Exception {
         when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
-        when(transactionService.donate(1L, 2L, 300)).thenThrow(new InsufficientFundsException("Not enough funds"));
+        when(transactionService.donate(1L, 2L, 300, null)).thenThrow(new InsufficientFundsException("Not enough funds"));
 
         mvc.perform(post("/api/users/me/donations").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -416,5 +416,50 @@ class UserControllerWebTest {
 
         verify(auth0Client, never()).deleteUser(any());
         verify(userRepository, never()).delete(any());
+    }
+
+    // ----- Donation messages (spec 10) -----
+
+    @Test
+    void donatePassesTheMessageAndReturnsIt() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+        Charity charity = new Charity("auth0|charity", "Save the Owls", 300);
+        charity.setId(2L);
+        User aliceAfter = new User(1L, "auth0|alice", "alice", "alice@example.com", 700);
+        Transaction transaction = new Transaction(aliceAfter, charity, 300, "For the owls");
+        transaction.setId(10L);
+        when(transactionService.donate(1L, 2L, 300, "For the owls")).thenReturn(transaction);
+
+        mvc.perform(post("/api/users/me/donations").with(asAlice())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"charityId\": 2, \"amountPence\": 300, \"message\": \"For the owls\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.message").value("For the owls"));
+    }
+
+    @Test
+    void donateWithMessageOver255CharactersReturns400() throws Exception {
+        String body = "{\"charityId\": 2, \"amountPence\": 300, \"message\": \"" + "a".repeat(256) + "\"}";
+
+        mvc.perform(post("/api/users/me/donations").with(asAlice())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+
+        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt(), any());
+    }
+
+    @Test
+    void myDonationsIncludeTheMessage() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+        Charity charity = new Charity("auth0|charity", "Save the Owls", 300);
+        charity.setId(2L);
+        Transaction transaction = new Transaction(alice, charity, 300, "For the owls");
+        transaction.setId(10L);
+        when(transactionService.donationsBy(1L)).thenReturn(List.of(transaction));
+
+        mvc.perform(get("/api/users/me/donations").with(asAlice()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].message").value("For the owls"));
     }
 }
