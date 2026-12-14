@@ -77,6 +77,16 @@ class TransactionRepositoryTest {
     }
 
     @Test
+    void savePersistsTheDonationMessage() {
+        String message = "m".repeat(255);
+        Transaction saved = transactionRepository.save(new Transaction(alice, charity, 30, message));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(transactionRepository.findById(saved.getId()).orElseThrow().getMessage()).isEqualTo(message);
+    }
+
+    @Test
     void findByUserIdReturnsOnlyThatUsersTransactionsNewestFirst() {
         Transaction older = saveAt(alice, charity, 10, "2026-12-01T10:00:00Z");
         Transaction newer = saveAt(alice, otherCharity, 20, "2026-12-02T10:00:00Z");

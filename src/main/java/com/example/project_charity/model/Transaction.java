@@ -27,12 +27,21 @@ public class Transaction {
     private Integer amountPence;
     private Instant createdAt;
 
+    // Optional note from the donor, shown wherever the donation is listed
+    @Column(length = 255)
+    private String message;
+
     public Transaction() {}
 
     public Transaction(User user, Charity charity, Integer amountPence) {
+        this(user, charity, amountPence, null);
+    }
+
+    public Transaction(User user, Charity charity, Integer amountPence, String message) {
         this.user = user;
         this.charity = charity;
         this.amountPence = amountPence;
+        this.message = message;
         this.createdAt = Instant.now();
     }
 }
