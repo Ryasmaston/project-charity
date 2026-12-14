@@ -154,7 +154,7 @@
     <!-- Charities to support: a user's saved charities; charity accounts see the most-supported charities -->
     <section id="charities-section" class="hidden">
         <div class="flex items-baseline justify-between">
-            <h2 id="charities-title" class="text-xl font-semibold">Charities</h2>
+            <h2 id="charities-title" class="text-xl font-semibold" tabindex="-1">Charities</h2>
             <a href="/charities/random" class="text-sm text-emerald-700 hover:underline">Show me a random charity</a>
         </div>
         <div id="charity-grid" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
@@ -257,10 +257,16 @@
             initial.className = 'grid h-10 w-10 place-items-center rounded-full bg-emerald-50 font-semibold text-emerald-700';
             initial.textContent = charity.name.charAt(0).toUpperCase();
 
+            const top = document.createElement('div');
+            top.className = 'flex items-start justify-between gap-2';
+            top.append(initial);
+            if (me.type === 'USER') {
+                top.append(unsaveButton(charity));
+            }
+
             const name = document.createElement('h3');
             name.className = 'mt-3 font-semibold';
             if (charity.charityNumber) {
-                // its page, where it can be unsaved
                 const link = document.createElement('a');
                 link.href = `/charities/${charity.charityNumber}`;
                 link.className = 'hover:text-emerald-700 hover:underline';
@@ -274,13 +280,44 @@
             raised.className = 'text-sm text-stone-500';
             raised.textContent = `${gbp(charity.raisedPence)} raised`;
 
-            card.append(initial, name, raised);
+            card.append(top, name, raised);
 
             if (me.type === 'USER') {
                 card.append(donateForm(charity), scheduleLink(`charity:${charity.id}`, charity.name, 'mt-2 self-start'));
             }
             grid.append(card);
         }
+    }
+
+    // The card's "★ Saved" button, like the one on a charity's page: pressing it unsaves the charity and drops its card.
+    // Focus moves to the next card's button (or the section title), so keyboard users don't lose their place.
+    function unsaveButton(charity) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'unsave-charity rounded-full border border-stone-200 px-3 py-1 text-xs font-medium text-stone-600 hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:opacity-50';
+        button.textContent = '★ Saved';
+        button.title = 'Remove from saved charities';
+        button.setAttribute('aria-label', `Remove ${charity.name} from saved charities`);
+        button.addEventListener('click', async () => {
+            button.disabled = true;
+            try {
+                await api('DELETE', `/api/users/me/saved-charities/${charity.id}`);
+            } catch (e) {
+                button.disabled = false;
+                // Already gone (404): treat it as unsaved
+                if (e.status !== 404) {
+                    toast(errorText(e), false);
+                    return;
+                }
+            }
+            const index = savedCharities.findIndex(c => c.id === charity.id);
+            savedCharities = savedCharities.filter(c => c.id !== charity.id);
+            renderCharities(savedCharities);
+            const buttons = $('charity-grid').querySelectorAll('button.unsave-charity');
+            (buttons[Math.min(index, buttons.length - 1)] ?? $('charities-title')).focus();
+            toast(`Removed ${charity.name} from saved charities`);
+        });
+        return button;
     }
 
     function donateForm(charity) {
