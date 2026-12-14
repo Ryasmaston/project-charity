@@ -6,6 +6,7 @@ import com.example.project_charity.model.PreferenceType;
 import com.example.project_charity.model.User;
 import com.example.project_charity.model.UserCategoryPreference;
 import com.example.project_charity.repository.UserCategoryPreferenceRepository;
+import com.example.project_charity.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,9 @@ class CategoryPreferenceServiceDatabaseTest {
 
     @Autowired
     private CategoryPreferenceService service;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @Autowired
     private UserCategoryPreferenceRepository repository;
@@ -135,5 +139,22 @@ class CategoryPreferenceServiceDatabaseTest {
         entityManager.persistAndFlush(new UserCategoryPreference(null, alice.getId(), PreferenceType.WHERE, "Atlantis"));
 
         assertThat(service.preferencesFor(alice.getId())).isEqualTo(UserPreferences.none());
+    }
+
+    // The Getting started step: any choice counts, once; clearing every choice later keeps it
+    @Test
+    void choosingCausesRecordsTheMilestoneOnceAndClearingKeepsIt() {
+        save(alice, List.of(CharityCategory.ANIMALS), List.of(), List.of());
+        save(alice, List.of(), List.of(CharityBeneficiary.CHILDREN), List.of());
+        save(alice, List.of(), List.of(), List.of());
+
+        assertThat(userRepository.milestoneNames(alice.getId())).containsExactly("CHOSE_CAUSES");
+    }
+
+    @Test
+    void savingNoChoicesIsNotTheStep() {
+        save(bob, List.of(), List.of(), List.of());
+
+        assertThat(userRepository.milestoneNames(bob.getId())).isEmpty();
     }
 }

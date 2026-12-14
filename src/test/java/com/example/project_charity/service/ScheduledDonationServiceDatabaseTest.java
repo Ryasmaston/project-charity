@@ -11,6 +11,7 @@ import com.example.project_charity.model.ScheduledDonation;
 import com.example.project_charity.model.ScheduledDonationRun;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.ScheduledDonationRepository;
+import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.repository.TransactionRepository;
 import jakarta.persistence.PersistenceException;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +40,9 @@ class ScheduledDonationServiceDatabaseTest {
 
     @Autowired
     private ScheduledDonationService service;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @Autowired
     private PieService pieService;
@@ -201,5 +205,25 @@ class ScheduledDonationServiceDatabaseTest {
                 .filteredOn(o -> o.group().equals(ScheduleTargetOption.CHARITIES))
                 .extracting(ScheduleTargetOption::label)
                 .containsExactly("Schedule Test Asked For", "Schedule Test In Pie", "Schedule Test Oxfam");
+    }
+
+    // Needed for Silver and up: recorded once, and kept after the schedule is deleted
+    @Test
+    void settingUpAScheduleRecordsTheMilestoneOnceAndDeletingKeepsIt() {
+        ScheduledDonation s = service.create(alice.getId(), ScheduleTargetType.CHARITY, oxfam.getId(), 150,
+                ScheduleFrequency.WEEKLY, service.earliestStart());
+        service.create(alice.getId(), ScheduleTargetType.CHARITY, oxfam.getId(), 200,
+                ScheduleFrequency.MONTHLY, service.earliestStart());
+        service.delete(alice.getId(), s.getId());
+
+        assertThat(userRepository.milestoneNames(alice.getId())).containsExactly("SET_UP_SCHEDULE");
+    }
+
+    @Test
+    void anInvalidScheduleRecordsNothing() {
+        assertThatThrownBy(() -> service.create(alice.getId(), ScheduleTargetType.CHARITY, oxfam.getId(), 0,
+                ScheduleFrequency.WEEKLY, service.earliestStart()));
+
+        assertThat(userRepository.milestoneNames(alice.getId())).isEmpty();
     }
 }

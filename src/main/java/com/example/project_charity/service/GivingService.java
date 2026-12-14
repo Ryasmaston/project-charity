@@ -4,6 +4,7 @@ import com.example.project_charity.market.MarketDataService;
 import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.CharityCategory;
 import com.example.project_charity.model.Transaction;
+import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.GivingPortfolio.CauseGiving;
 import com.example.project_charity.service.GivingPortfolio.CharityGiving;
 import com.example.project_charity.service.GivingPortfolio.Slice;
@@ -34,14 +35,17 @@ public class GivingService {
     private final ScheduledDonationService scheduledDonationService;
     private final MarketDataService marketDataService;
     private final GiverTierThresholds tierThresholds;
+    private final UserRepository userRepository;
     private final Clock clock;
 
     public GivingService(TransactionService transactionService, ScheduledDonationService scheduledDonationService,
-                         MarketDataService marketDataService, GiverTierThresholds tierThresholds, Clock clock) {
+                         MarketDataService marketDataService, GiverTierThresholds tierThresholds,
+                         UserRepository userRepository, Clock clock) {
         this.transactionService = transactionService;
         this.scheduledDonationService = scheduledDonationService;
         this.marketDataService = marketDataService;
         this.tierThresholds = tierThresholds;
+        this.userRepository = userRepository;
         this.clock = clock;
     }
 
@@ -73,7 +77,7 @@ public class GivingService {
                         .sorted(Comparator.comparing(ScheduleSummary::nextRunOn))
                         .limit(UPCOMING_SHOWN)
                         .toList(),
-                tierThresholds.standingFor(totalGiven));
+                tierThresholds.standingFor(totalGiven, Milestone.fromNames(userRepository.milestoneNames(userId))));
     }
 
     // Largest total first (then A-Z), with each charity's number of donations and latest one

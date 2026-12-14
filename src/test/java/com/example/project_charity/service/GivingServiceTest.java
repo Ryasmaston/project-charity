@@ -7,6 +7,7 @@ import com.example.project_charity.model.ScheduleFrequency;
 import com.example.project_charity.model.ScheduleStatus;
 import com.example.project_charity.model.ScheduleTargetType;
 import com.example.project_charity.model.Transaction;
+import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.GivingPortfolio.CauseGiving;
 import com.example.project_charity.service.GivingPortfolio.CharityGiving;
 import com.example.project_charity.service.GivingPortfolio.Slice;
@@ -35,8 +36,9 @@ class GivingServiceTest {
     private final TransactionService transactionService = mock(TransactionService.class);
     private final ScheduledDonationService scheduledDonationService = mock(ScheduledDonationService.class);
     private final MarketDataService marketDataService = mock(MarketDataService.class);
+    private final UserRepository userRepository = mock(UserRepository.class);
     private final GivingService service = new GivingService(transactionService, scheduledDonationService,
-            marketDataService, new GiverTierThresholds(), Clock.fixed(NOW, ZoneOffset.UTC));
+            marketDataService, new GiverTierThresholds(), userRepository, Clock.fixed(NOW, ZoneOffset.UTC));
 
     private final Charity oxfam = charity(1L, "Oxfam", OXFAM_NUMBER);
     private final Charity rspca = charity(2L, "RSPCA", RSPCA_NUMBER);
@@ -87,13 +89,18 @@ class GivingServiceTest {
                 new CharityGiving(1L, "Oxfam", OXFAM_NUMBER, 1200, 2, Instant.parse("2026-12-08T10:00:00Z")));
     }
 
-    // The tier comes from the lifetime total: £60 is Bronze (from £50), £190 short of Silver (£250)
+    // The tier comes from the total and the user's milestones: all the Getting started steps make Bronze,
+    // and £60 is £190 short of Silver (£250), which also needs a schedule
     @Test
-    void standingIsTheTierOfTheTotalGiven() {
+    void standingIsTheTierOfTheTotalGivenAndMilestones() {
         given(donation(oxfam, 4000, "2026-12-01T10:00:00Z"), donation(rspca, 2000, "2026-11-01T10:00:00Z"));
+        when(userRepository.milestoneNames(7L)).thenReturn(List.of("CHOSE_CAUSES", "SAVED_CHARITY", "MADE_PIE"));
 
-        assertThat(service.portfolioFor(7L).standing()).isEqualTo(
-                new GiverTierThresholds.Standing(GiverTier.BRONZE, 6000, GiverTier.SILVER, 19000));
+        GiverTierThresholds.Standing standing = service.portfolioFor(7L).standing();
+
+        assertThat(standing.tier()).isEqualTo(GiverTier.BRONZE);
+        assertThat(standing.totalGivenPence()).isEqualTo(6000);
+        assertThat(standing.progress()).isEqualTo("£190.00 and a scheduled donation to Silver");
     }
 
     @Test
