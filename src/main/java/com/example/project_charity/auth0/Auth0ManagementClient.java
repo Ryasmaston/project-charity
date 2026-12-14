@@ -54,6 +54,16 @@ public class Auth0ManagementClient {
                 .body(new ParameterizedTypeReference<List<Map<String, Object>>>() {});
     }
 
+    // The user's current email in Auth0 (the login token's copy goes stale after a change)
+    public String getEmail(String auth0UserId) {
+        Map<String, Object> user = restClient.get()
+                .uri(baseUrl + "api/v2/users/{id}?fields=email&include_fields=true", auth0UserId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token())
+                .retrieve()
+                .body(new ParameterizedTypeReference<Map<String, Object>>() {});
+        return user == null ? null : (String) user.get("email");
+    }
+
     public Map<String, Object> updateUser(String auth0UserId, Map<String, Object> changes) {
         return restClient.patch()
                 .uri(baseUrl + "api/v2/users/{id}", auth0UserId)
