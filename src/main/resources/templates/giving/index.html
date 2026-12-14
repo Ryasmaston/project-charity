@@ -29,9 +29,17 @@
             </div>
             <p id="total-given" class="text-3xl font-semibold tabular-nums"
                th:text="'£' + ${#numbers.formatDecimal(p.totalGivenPence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</p>
-            <p id="tier-progress" class="mt-1 text-xs text-emerald-100"
-               th:text="${standing.topTier()} ? 'Top tier'
-                        : '£' + ${#numbers.formatDecimal(standing.toNextPence() / 100.0, 1, 'COMMA', 2, 'POINT')} + ' to ' + ${standing.nextTier().name}">£260.00 to Diamond</p>
+            <!-- What's left for the next tier. Below Bronze it links to the home page's Getting started card;
+                 when only a schedule is missing, to the schedule form -->
+            <p id="tier-progress" class="mt-1 text-xs text-emerald-100">
+                <a th:if="${standing.gettingStarted()}" href="/#getting-started"
+                   class="underline underline-offset-2 hover:text-white" th:text="${standing.progress()}">2 of 4 steps to Bronze</a>
+                <a th:if="${!standing.gettingStarted() and standing.needsSchedule() and standing.toNextPence() == 0}"
+                   href="/profile#schedules" class="underline underline-offset-2 hover:text-white"
+                   th:text="${standing.progress()}">Set up a scheduled donation to reach Silver</a>
+                <span th:unless="${standing.gettingStarted() or (standing.needsSchedule() and standing.toNextPence() == 0)}"
+                      th:text="${standing.progress()}">£260.00 to Diamond</span>
+            </p>
         </div>
         <div class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
             <p class="text-sm text-stone-500">Charities supported</p>

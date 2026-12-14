@@ -6,6 +6,7 @@ import com.example.project_charity.model.PieSlice;
 import com.example.project_charity.model.PieVisibility;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.TransactionRepository;
+import com.example.project_charity.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +32,9 @@ class PieServiceDatabaseTest {
 
     @Autowired
     private PieService pieService;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @Autowired
     private TransactionRepository transactionRepository;
@@ -206,5 +210,22 @@ class PieServiceDatabaseTest {
     private void reload() {
         entityManager.flush();
         entityManager.clear();
+    }
+
+    // The Getting started step: recorded once, and kept after the pie is deleted
+    @Test
+    void creatingAPieRecordsTheMilestoneOnceAndDeletingKeepsIt() {
+        Pie first = pieService.createPie(alice.getId(), "First", List.of(new PieSliceRequest(oxfam.getId(), 100)));
+        pieService.createPie(alice.getId(), "Second", List.of(new PieSliceRequest(oxfam.getId(), 100)));
+        pieService.deletePie(alice.getId(), first.getId());
+
+        assertThat(userRepository.milestoneNames(alice.getId())).containsExactly("MADE_PIE");
+    }
+
+    @Test
+    void aPieThatFailsToSaveRecordsNothing() {
+        assertThatThrownBy(() -> pieService.createPie(alice.getId(), "  ", List.of(new PieSliceRequest(oxfam.getId(), 100))));
+
+        assertThat(userRepository.milestoneNames(alice.getId())).isEmpty();
     }
 }

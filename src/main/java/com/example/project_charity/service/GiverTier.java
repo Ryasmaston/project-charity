@@ -1,7 +1,7 @@
 package com.example.project_charity.service;
 
 /**
- * A user's giver tier, from how much they've given in total (GiverTierThresholds). Shown as a ring around the
+ * A user's giver tier, from the Getting started steps (Bronze) and how much they've given (GiverTierThresholds). Shown as a ring around the
  * balance badge in the header and the "Total given" tile on Your giving; the colours are in static/css/tiers.css.
  */
 public enum GiverTier {

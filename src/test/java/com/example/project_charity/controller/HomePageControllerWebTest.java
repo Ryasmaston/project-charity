@@ -14,9 +14,12 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -141,6 +144,54 @@ class HomePageControllerWebTest {
                 .andExpect(content().string(containsString("id=\"nav-search-results\"")))
                 .andExpect(content().string(containsString("src=\"/js/nav-search.js\"")))
                 .andExpect(content().string(not(containsString("href=\"/charities\""))));
+    }
+
+    // Getting started (docs/specs/giver-tiers.md): users below Bronze see the steps, those still to do first
+    @Test
+    void userBelowBronzeSeesTheGettingStartedStepsStillToDoFirst() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice"))
+                .thenReturn(Optional.of(new User(1L, "auth0|alice", "alice", "alice@example.com", 1000)));
+        when(userRepository.milestoneNames(1L)).thenReturn(List.of("CHOSE_CAUSES", "MADE_PIE"));
+
+        String html = mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
+                .andExpect(content().string(containsString("<section id=\"getting-started\"")))
+                .andExpect(content().string(containsString("2 of 4 done")))
+                .andExpect(content().string(containsString("aria-valuemax=\"4\" aria-valuenow=\"2\"")))
+                .andExpect(content().string(containsString("style=\"width: 50%\"")))
+                // Steps to do link to where they're done, with a line saying how; Discover for finding charities
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<a href=\"/discover\"\\s+class=\"[^\"]*\">Save a charity</a>\\s*"
+                                + "<p class=\"text-stone-500\">Find one you like on Discover and press Save.</p>.*")))
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<a href=\"/discover\"\\s+class=\"[^\"]*\">Make a donation</a>.*")))
+                // Done steps are just crossed through, without the description
+                .andExpect(content().string(not(containsString("Tell us what you care about"))))
+                .andExpect(content().string(containsString("<span>Choose your causes</span><span class=\"sr-only\">, done</span>")))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html.indexOf("data-step=\"SAVE_CHARITY\"")).isLessThan(html.indexOf("data-step=\"MAKE_DONATION\""));
+        assertThat(html.indexOf("data-step=\"MAKE_DONATION\"")).isLessThan(html.indexOf("data-step=\"CHOOSE_CAUSES\""));
+        assertThat(html.indexOf("data-step=\"CHOOSE_CAUSES\"")).isLessThan(html.indexOf("data-step=\"MAKE_PIE\""));
+    }
+
+    @Test
+    void bronzeUsersDoNotSeeGettingStarted() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice"))
+                .thenReturn(Optional.of(new User(1L, "auth0|alice", "alice", "alice@example.com", 1000)));
+        when(userRepository.milestoneNames(1L)).thenReturn(List.of("CHOSE_CAUSES", "SAVED_CHARITY", "MADE_PIE"));
+        when(userRepository.totalGivenPence(1L)).thenReturn(500L);
+
+        mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
+                .andExpect(content().string(not(containsString("id=\"getting-started\""))))
+                .andExpect(content().string(containsString("tier-bronze")));
+    }
+
+    @Test
+    void charityAndPendingAccountsDoNotSeeGettingStarted() throws Exception {
+        mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
+                .andExpect(content().string(not(containsString("id=\"getting-started\""))));
+        mvc.perform(get("/").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
+                .andExpect(content().string(not(containsString("id=\"getting-started\""))));
     }
 
     @Test

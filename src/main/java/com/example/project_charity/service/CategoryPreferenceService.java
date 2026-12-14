@@ -5,6 +5,7 @@ import com.example.project_charity.model.CharityCategory;
 import com.example.project_charity.model.PreferenceType;
 import com.example.project_charity.model.UserCategoryPreference;
 import com.example.project_charity.repository.UserCategoryPreferenceRepository;
+import com.example.project_charity.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +24,7 @@ public class CategoryPreferenceService {
 
     private final UserCategoryPreferenceRepository preferenceRepository;
     private final OperatingAreaCatalog areaCatalog;
+    private final UserRepository userRepository;
 
     // The user's choices. Stored codes or areas the app no longer knows are skipped.
     @Transactional(readOnly = true)
@@ -63,6 +65,9 @@ public class CategoryPreferenceService {
 
         preferenceRepository.deleteByUserId(userId);
         preferenceRepository.saveAll(rows);
+        if (!rows.isEmpty()) {
+            userRepository.recordMilestone(userId, Milestone.CHOSE_CAUSES.name());   // a Getting started step
+        }
         return new UserPreferences(categories, beneficiaries, areas);
     }
 }

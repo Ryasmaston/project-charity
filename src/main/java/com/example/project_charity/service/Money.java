@@ -25,6 +25,10 @@ public final class Money {
 
     // 1250 -> "£12.50", 1000000 -> "£10,000.00"
     public static String format(int pence) {
+        return format((long) pence);
+    }
+
+    public static String format(long pence) {
         return NumberFormat.getCurrencyInstance(Locale.UK).format(BigDecimal.valueOf(pence, 2));
     }
 }

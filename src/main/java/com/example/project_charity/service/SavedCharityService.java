@@ -28,6 +28,7 @@ public class SavedCharityService {
             return;
         }
         savedCharityRepository.save(new SavedCharity(userRepository.getReferenceById(userId), charity));
+        userRepository.recordMilestone(userId, Milestone.SAVED_CHARITY.name());   // a Getting started step
     }
 
     @Transactional
