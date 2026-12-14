@@ -60,27 +60,30 @@ public class UserController {
     public record DonateRequest(
             @NotNull @Positive Long charityId,
             @NotNull @Positive @Max(10_000) Integer amountPence,
-            @Size(max = TransactionService.MAX_MESSAGE_LENGTH) String message) {
+            @Size(max = TransactionService.MAX_MESSAGE_LENGTH) String message,
+            Boolean anonymous) {
         public DonateRequest(Long charityId, Integer amountPence) {
-            this(charityId, amountPence, null);
+            this(charityId, amountPence, null, null);
         }
     }
 
     // What a donation returns: no nested User/Charity, so no auth0Ids leak
     public record DonationResponse(Long transactionId, Long charityId, String charityName,
-                                   int amountPence, int balancePenceRemaining, Instant createdAt, String message) {
+                                   int amountPence, int balancePenceRemaining, Instant createdAt, String message,
+                                   boolean anonymous) {
         static DonationResponse from(Transaction t) {
             return new DonationResponse(t.getId(), t.getCharity().getId(), t.getCharity().getName(),
-                    t.getAmountPence(), t.getUser().getBalancePence(), t.getCreatedAt(), t.getMessage());
+                    t.getAmountPence(), t.getUser().getBalancePence(), t.getCreatedAt(), t.getMessage(),
+                    t.isAnonymous());
         }
     }
 
     // One line of donation history: no nested User/Charity, so no auth0Ids leak
     public record DonationSummary(Long transactionId, Long charityId, String charityName,
-                                  int amountPence, Instant createdAt, String message) {
+                                  int amountPence, Instant createdAt, String message, boolean anonymous) {
         static DonationSummary from(Transaction t) {
             return new DonationSummary(t.getId(), t.getCharity().getId(), t.getCharity().getName(),
-                    t.getAmountPence(), t.getCreatedAt(), t.getMessage());
+                    t.getAmountPence(), t.getCreatedAt(), t.getMessage(), t.isAnonymous());
         }
     }
 
@@ -129,7 +132,7 @@ public class UserController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         try {
             Transaction transaction = transactionService.donate(me.getId(), request.charityId(), request.amountPence(),
-                    request.message());
+                    request.message(), Boolean.TRUE.equals(request.anonymous()));
             return DonationResponse.from(transaction);
         } catch (CharityNotFoundException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Charity not found");

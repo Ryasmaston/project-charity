@@ -446,13 +446,21 @@
         message.setAttribute('aria-label', `Message to ${charity.name} (optional)`);
         message.className = 'w-full rounded-md border border-stone-300 px-3 py-2 text-sm';
 
-        form.append(amount, button, message);
+        const anonymousLabel = document.createElement('label');
+        anonymousLabel.className = 'flex items-center gap-2 text-xs text-stone-600';
+        const anonymous = document.createElement('input');
+        anonymous.type = 'checkbox';
+        anonymous.name = 'anonymous';
+        anonymous.className = 'h-4 w-4 rounded border-stone-300';
+        anonymousLabel.append(anonymous, "Donate anonymously (the charity won't see your name)");
+
+        form.append(amount, button, message, anonymousLabel);
         form.onsubmit = async (ev) => {
             ev.preventDefault();
             button.disabled = true;
             try {
                 await api('POST', '/api/users/me/donations',
-                    { charityId: charity.id, amountPence: toPence(amount.value), message: message.value });
+                    { charityId: charity.id, amountPence: toPence(amount.value), message: message.value, anonymous: anonymous.checked });
                 toast(`Donated ${gbp(toPence(amount.value))} to ${charity.name}`);
                 await render();
             } catch (e) {
@@ -472,6 +480,12 @@
 
             const what = document.createElement('span');
             what.textContent = d.charityName;
+            if (d.anonymous) {
+                const tag = document.createElement('span');
+                tag.className = 'ml-1 text-xs text-stone-500';
+                tag.textContent = '(anonymous)';
+                what.append(tag);
+            }
             if (d.message) {
                 const note = document.createElement('span');
                 note.className = 'block text-xs text-stone-500';

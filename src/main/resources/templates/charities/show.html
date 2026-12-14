@@ -53,6 +53,11 @@
         <input id="donate-message" name="message" form="donate-form" type="text" maxlength="255" placeholder="Add a message (optional)"
                th:disabled="${!navUser}"
                class="mt-2 w-full max-w-sm rounded-md border border-stone-300 bg-white px-3 py-2 text-sm disabled:bg-stone-100">
+        <label class="mt-2 flex items-center gap-2 text-sm text-emerald-900">
+            <input id="donate-anonymous" name="anonymous" form="donate-form" type="checkbox" th:disabled="${!navUser}"
+                   class="h-4 w-4 rounded border-stone-300">
+            Donate anonymously (the charity won't see your name)
+        </label>
         <p th:unless="${navUser}" class="mt-2 text-sm text-emerald-900">Only user accounts can donate.</p>
         <p th:if="${navUser}" id="donate-status" class="mt-2 text-sm" role="status" aria-live="polite"></p>
     </section>
@@ -355,6 +360,7 @@
         const form = document.getElementById('donate-form');
         const amount = document.getElementById('donate-amount');
         const message = document.getElementById('donate-message');
+        const anonymous = document.getElementById('donate-anonymous');
         const button = form.querySelector('button');
         const status = document.getElementById('donate-status');
         const gbp = pence => (pence / 100).toLocaleString('en-GB', { style: 'currency', currency: 'GBP' });
@@ -371,7 +377,7 @@
                 const res = await fetch('/api/users/me/donations', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ charityId: Number(form.dataset.charityId), amountPence: Math.round(Number(amount.value) * 100), message: message.value }),
+                    body: JSON.stringify({ charityId: Number(form.dataset.charityId), amountPence: Math.round(Number(amount.value) * 100), message: message.value, anonymous: anonymous.checked }),
                     redirect: 'manual', // a redirect here means the session has expired
                 });
                 if (res.type === 'opaqueredirect') {
@@ -390,6 +396,7 @@
                 say(`Donated ${gbp(donation.amountPence)} to ${donation.charityName}. Thank you!`, true);
                 amount.value = '';
                 message.value = '';
+                anonymous.checked = false;
                 const badge = document.getElementById('nav-balance');
                 if (badge) badge.textContent = gbp(donation.balancePenceRemaining);
             } catch (e) {

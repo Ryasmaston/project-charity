@@ -551,4 +551,16 @@ class ProfilePageControllerWebTest {
                 // escaped, so a message can't inject HTML
                 .andExpect(content().string(containsString(">Buzz buzz &lt;3<")));
     }
+
+    @Test
+    void historyMarksAnonymousDonations() throws Exception {
+        when(preferenceService.preferencesFor(1L)).thenReturn(UserPreferences.none());
+        Transaction anonymous = donation(2L, "Save the Bees", 250);
+        anonymous.setAnonymous(true);
+        when(transactionService.donationsBy(1L)).thenReturn(List.of(anonymous));
+
+        mvc.perform(get("/profile").with(asAlice()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(">(anonymous)<")));
+    }
 }
