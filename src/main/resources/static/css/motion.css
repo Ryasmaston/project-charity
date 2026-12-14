@@ -76,3 +76,10 @@ svg.pie-animate { animation: fade-in 500ms ease both; }
     ::view-transition-old(*),
     ::view-transition-new(*) { animation: none !important; }
 }
+
+#nav-account[open] > div {
+    transform-origin: top right;
+    animation: dropdown-in 140ms ease-out;
+}
+#nav-account .nav-chevron { transition: transform 150ms ease; }
+#nav-account[open] .nav-chevron { transform: rotate(180deg); }
