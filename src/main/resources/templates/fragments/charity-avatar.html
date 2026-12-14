@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+    A charity's circle, showing its initials (CharityInitials). Decorative: the name is always beside it.
+    size: the size classes, e.g. 'h-14 w-14 text-lg' (charity page), 'h-10 w-10' (home cards), 'h-8 w-8 text-xs'
+    (Discover rows). index.html's charityAvatar() builds the same circle for the cards it draws in JavaScript.
+-->
+<span th:fragment="avatar(initials, size)"
+      th:class="'grid shrink-0 place-items-center rounded-full bg-emerald-50 font-semibold text-emerald-700 ' + ${size}"
+      aria-hidden="true" th:text="${initials}">AB</span>
+
+</body>
+</html>

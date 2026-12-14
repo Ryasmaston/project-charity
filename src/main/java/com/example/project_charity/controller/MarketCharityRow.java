@@ -1,5 +1,6 @@
 package com.example.project_charity.controller;
 
+import com.example.project_charity.model.CharityInitials;
 import com.example.project_charity.model.CharityNames;
 import com.example.project_charity.market.CharityMarketSummary;
 import com.example.project_charity.market.TrustCheckResult;
@@ -20,6 +21,11 @@ public record MarketCharityRow(String name, String profileUrl, List<String> cate
 
     static final int CATEGORIES_SHOWN = 3;
     static final int AREAS_SHOWN = 1;
+
+    /** For the charity's circle by its name */
+    public String initials() {
+        return CharityInitials.of(name);
+    }
 
     /** One trust check, shown as ✓ or ✗ with its name. */
     public record Check(String name, boolean passed) {

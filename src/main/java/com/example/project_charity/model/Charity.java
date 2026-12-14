@@ -50,6 +50,11 @@ public class Charity {
         return CharityNames.display(name);
     }
 
+    // For the charity's circle; JSON includes it, so the home page's cards never work out initials themselves
+    public String getInitials() {
+        return CharityInitials.of(name);
+    }
+
     public Charity(String auth0Id, String name, Integer raisedPence) {
         this.auth0Id = auth0Id;
         this.name = name;

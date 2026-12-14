@@ -270,9 +270,9 @@ class HomePageControllerWebTest {
 
         assertThat(page).containsSubsequence("id=\"charities-section\"", RECOMMENDED,
                 "Picked from your preferences and refreshed daily.", "<a href=\"/discover\"", "Explore Discover",
-                "href=\"/charities/1\"", "First Charity", ">Environment</li>", "Bristol City", "☆ Save",
-                "href=\"/charities/2\"", "Second Charity", ">Environment</li>", "Bristol City", "★ Saved",
-                "href=\"/charities/3\"", "Third Charity", ">Environment</li>", "Bristol City", "☆ Save",
+                "aria-hidden=\"true\">FC</span>", "href=\"/charities/1\"", "First Charity", ">Environment</li>", "Bristol City", "☆ Save",
+                "aria-hidden=\"true\">SC</span>", "href=\"/charities/2\"", "Second Charity", ">Environment</li>", "Bristol City", "★ Saved",
+                "aria-hidden=\"true\">TC</span>", "href=\"/charities/3\"", "Third Charity", ">Environment</li>", "Bristol City", "☆ Save",
                 "id=\"activity-section\"");
         assertThat(count(page, "data-charity-id=")).isEqualTo(3);
         assertThat(page).contains("src=\"/js/save-charity.js\"");

@@ -80,6 +80,7 @@ public class CharitiesControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.length()").value(2))
                 .andExpect(jsonPath("$.content[0].name").value("Oxfam"))
+                .andExpect(jsonPath("$.content[0].initials").value("O"))
                 .andExpect(jsonPath("$.content[1].name").value("Shelter"))
                 .andExpect(jsonPath("$.page.size").value(50))
                 .andExpect(jsonPath("$.page.totalElements").value(2));

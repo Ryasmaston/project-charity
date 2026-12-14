@@ -289,6 +289,7 @@ public class MarketsPageControllerTest {
                 .andExpect(view().name("discover/list"))
                 .andExpect(content().string(stringContainsInOrder("Hidden Gems", "Hidden Gems description.")))
                 .andExpect(content().string(link("/charities/123", "Bristol Bees")))
+                .andExpect(content().string(stringContainsInOrder("aria-hidden=\"true\">BB</span>", "Bristol Bees</a>")))
                 .andExpect(content().string(stringContainsInOrder(
                         ">Animals</li>", ">Environment</li>", ">Education</li>", "+1 more",
                         "Bristol", "+2 more", "5 of 6 trust checks",

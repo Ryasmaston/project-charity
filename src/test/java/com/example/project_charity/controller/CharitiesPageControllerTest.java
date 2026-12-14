@@ -31,6 +31,7 @@ import java.util.OptionalLong;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -128,6 +129,7 @@ public class CharitiesPageControllerTest {
                 .andExpect(view().name("charities/show"))
                 .andExpect(model().attribute("charity", OXFAM))
                 .andExpect(content().string(containsString("OXFAM")))
+                .andExpect(content().string(stringContainsInOrder("aria-hidden=\"true\">O</span>", ">OXFAM</h1>")))
                 .andExpect(content().string(containsString("Working to end poverty.")))
                 .andExpect(content().string(containsString("Overseas Aid/famine Relief")))
                 .andExpect(content().string(containsString("Oxfam House, OX4 2JY")))
