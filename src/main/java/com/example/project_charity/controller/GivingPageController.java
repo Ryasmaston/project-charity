@@ -28,6 +28,8 @@ public class GivingPageController {
         User me = userRepository.findByAuth0Id(principal.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         model.addAttribute("portfolio", givingService.portfolioFor(me.getId()));
+        // For the share card, which can name the user (giving/index.html, #share-card)
+        model.addAttribute("shareName", me.getUsername());
         return "giving/index";
     }
 }

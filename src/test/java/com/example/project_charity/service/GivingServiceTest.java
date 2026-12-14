@@ -103,6 +103,44 @@ class GivingServiceTest {
         assertThat(standing.progress()).isEqualTo("£190.00 and a scheduled donation to Silver");
     }
 
+    // Tier history: donations and milestone dates together, in UK days
+    @Test
+    void tiersEarnedAtComeFromDonationsAndMilestones() {
+        given(donation(oxfam, 4000, "2026-11-01T10:00:00Z"), donation(rspca, 2000, "2026-12-01T10:00:00Z"));
+        when(userRepository.milestoneNames(7L)).thenReturn(List.of("CHOSE_CAUSES", "SAVED_CHARITY", "MADE_PIE"));
+        when(userRepository.milestonesReached(7L)).thenReturn(List.of(
+                reached("CHOSE_CAUSES", "2026-10-01T10:00:00Z"),
+                reached("SAVED_CHARITY", "2026-10-02T10:00:00Z"),
+                reached("MADE_PIE", "2026-11-05T10:00:00Z"),
+                reached("SOMETHING_OLD", "2026-01-01T10:00:00Z")));   // no longer a milestone: skipped
+
+        GivingPortfolio p = service.portfolioFor(7L);
+
+        assertThat(p.tiersEarnedAt()).containsOnlyKeys(GiverTier.BRONZE);
+        assertThat(p.earnedOn(GiverTier.BRONZE)).isEqualTo("5 Nov 2026");
+        assertThat(p.earnedOn(GiverTier.SILVER)).isNull();
+    }
+
+    private static UserRepository.MilestoneReached reached(String milestone, String at) {
+        return new UserRepository.MilestoneReached() {
+            public String getMilestone() { return milestone; }
+            public Instant getReachedAt() { return Instant.parse(at); }
+        };
+    }
+
+    // The share card's causes: the biggest three, not "Not classified"
+    @Test
+    void topCausesAreTheBiggestThreeClassified() {
+        GivingPortfolio p = new GivingPortfolio(0, 0, 0, 0, List.of(), List.of(
+                new GivingPortfolio.CauseGiving("Arts", 100), new GivingPortfolio.CauseGiving(GivingService.NOT_CLASSIFIED, 9_000),
+                new GivingPortfolio.CauseGiving("Animals", 500), new GivingPortfolio.CauseGiving("Health", 200),
+                new GivingPortfolio.CauseGiving("Poverty", 300)), List.of(), List.of(),
+                DonationTimeline.of(List.of(), NOW), List.of(), new GiverTierThresholds().standingFor(0, java.util.Set.of()),
+                java.util.Map.of());
+
+        assertThat(p.topCauses()).containsExactly("Animals", "Poverty", "Health");
+    }
+
     @Test
     void nothingGivenIsAnEmptyPortfolio() {
         given();

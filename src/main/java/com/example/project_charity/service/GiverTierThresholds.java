@@ -5,10 +5,14 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -177,6 +181,68 @@ public class GiverTierThresholds {
                     new Requirement("A scheduled donation", hasSchedule, "/profile#schedules", 0, 0))));
         }
         return rungs;
+    }
+
+    /** One donation, for working out when tiers were earned */
+    public record Gift(Instant at, long pence) {
+    }
+
+    /**
+     * When each tier was first earned, worked out by replaying the user's donations and milestones in date order.
+     * Tiers only go up, so a tier is earned when all of its requirements are first met, or when a higher tier is
+     * (Silver without Bronze's steps earns Bronze then too). Tiers not earned yet are left out.
+     *
+     * @param gifts      every donation the user has made, in any order
+     * @param milestones when each milestone was first reached
+     */
+    public Map<GiverTier, Instant> earnedDates(List<Gift> gifts, Map<Milestone, Instant> milestones) {
+        Instant firstGift = gifts.stream().map(Gift::at).min(Comparator.naturalOrder()).orElse(null);
+        Map<GiverTier, Instant> met = new EnumMap<>(GiverTier.class);
+
+        // Bronze: the three step milestones and a first donation
+        List<Instant> bronzeParts = new ArrayList<>();
+        bronzeParts.add(firstGift);
+        for (GettingStartedStep step : GettingStartedStep.values()) {
+            if (step.getMilestone() != null) bronzeParts.add(milestones.get(step.getMilestone()));
+        }
+        put(met, GiverTier.BRONZE, latest(bronzeParts));
+
+        // Silver and up: the moment the running total reaches the amount, and a schedule
+        Instant schedule = milestones.get(Milestone.SET_UP_SCHEDULE);
+        List<Gift> inOrder = gifts.stream().sorted(Comparator.comparing(Gift::at)).toList();
+        for (GiverTier tier : List.of(GiverTier.SILVER, GiverTier.GOLD, GiverTier.DIAMOND)) {
+            put(met, tier, latest(Arrays.asList(reachedTotal(inOrder, poundsFor(tier) * 100), schedule)));
+        }
+
+        // Earned at the earliest of its own date and every higher tier's
+        Map<GiverTier, Instant> earned = new EnumMap<>(GiverTier.class);
+        Instant earliest = null;
+        for (GiverTier tier : List.of(GiverTier.DIAMOND, GiverTier.GOLD, GiverTier.SILVER, GiverTier.BRONZE)) {
+            Instant at = met.get(tier);
+            if (at != null && (earliest == null || at.isBefore(earliest))) earliest = at;
+            if (earliest != null) earned.put(tier, earliest);
+        }
+        return earned;
+    }
+
+    private static void put(Map<GiverTier, Instant> map, GiverTier tier, Instant at) {
+        if (at != null) map.put(tier, at);
+    }
+
+    /** The latest of these, or null if any is missing (not every requirement is met) */
+    private static Instant latest(List<Instant> parts) {
+        if (parts.contains(null)) return null;
+        return parts.stream().max(Comparator.naturalOrder()).orElse(null);
+    }
+
+    /** When the running total first reached this much, or null if it hasn't */
+    private static Instant reachedTotal(List<Gift> inOrder, long pence) {
+        long total = 0;
+        for (Gift gift : inOrder) {
+            total += gift.pence();
+            if (total >= pence) return gift.at();
+        }
+        return null;
     }
 
     private long poundsFor(GiverTier tier) {

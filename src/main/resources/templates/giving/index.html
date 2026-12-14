@@ -57,8 +57,17 @@
          Status is written out ("Earned", "Next"), not shown by colour alone -->
     <section id="tiers" class="scroll-mt-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm"
              th:with="standing=${p.standing()}">
-        <h2 class="text-lg font-semibold text-stone-900">Your tier</h2>
-        <p class="mt-1 text-sm text-stone-500">Each tier is a bigger slice of the pie. Tiers never go down, and Silver and up don't need Bronze's steps.</p>
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h2 class="text-lg font-semibold text-stone-900">Your tier</h2>
+                <p class="mt-1 text-sm text-stone-500">Each tier is a bigger slice of the pie. Tiers never go down, and Silver and up don't need Bronze's steps.</p>
+            </div>
+            <!-- Opens the share card (#share-card, static/js/share-card.js). Only once there's a tier to share -->
+            <button th:unless="${standing.gettingStarted()}" type="button" id="share-tier"
+                    class="rounded-lg border border-emerald-600 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+                Share your tier
+            </button>
+        </div>
         <ol id="tier-ladder" class="mt-5 space-y-3">
             <li th:each="rung : ${standing.ladder()}" th:attr="data-tier=${rung.tier().name()}"
                 class="rounded-lg border p-4"
@@ -75,7 +84,8 @@
                         </div>
                     </div>
                     <span th:if="${rung.earned()}" class="rung-status inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-medium text-white">
-                        <span aria-hidden="true">✓</span> Earned
+                        <span aria-hidden="true">✓</span> Earned<span th:if="${p.earnedOn(rung.tier()) != null}"
+                              class="earned-on" th:text="' ' + ${p.earnedOn(rung.tier())}"> 3 Dec 2026</span>
                     </span>
                     <span th:if="${rung.next()}" class="rung-status rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">Next</span>
                 </div>
@@ -105,6 +115,49 @@
             </li>
         </ol>
     </section>
+
+    <!-- The share card: an image of the user's tier to download or share (static/js/share-card.js draws it).
+         Tiers are private, so nothing is shared unless the user does it here; they choose whether the card names
+         them and their causes. Never the amount given. -->
+    <dialog th:unless="${p.standing().gettingStarted()}" id="share-card" aria-labelledby="share-card-title"
+            class="m-auto w-[min(40rem,calc(100%-2rem))] rounded-xl p-0 shadow-xl backdrop:bg-stone-900/50"
+            th:with="tier=${p.standing().tier()}"
+            th:attr="data-tier=${tier.name()},data-label=${tier.label},data-tagline=${tier.tagline},data-username=${shareName},data-causes=${#strings.listJoin(p.topCauses(), '|')}">
+        <form method="dialog" class="space-y-4 p-6">
+            <div class="flex items-start justify-between gap-4">
+                <div>
+                    <h2 id="share-card-title" class="text-lg font-semibold text-stone-900">Share your tier</h2>
+                    <p class="mt-1 text-sm text-stone-500">Download the card or share it. It never shows how much you've given.</p>
+                </div>
+                <button value="close" class="rounded-md px-2 py-1 text-stone-500 hover:bg-stone-100 hover:text-stone-900">
+                    <span aria-hidden="true">✕</span><span class="sr-only">Close</span>
+                </button>
+            </div>
+            <canvas id="share-card-canvas" width="1200" height="630" role="img"
+                    class="w-full rounded-lg border border-stone-200" aria-label="Your tier card"></canvas>
+            <fieldset class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-stone-700">
+                <legend class="sr-only">What the card shows</legend>
+                <label class="flex items-center gap-2">
+                    <input id="share-show-name" type="checkbox" checked class="h-4 w-4 accent-emerald-600">
+                    Show my username
+                </label>
+                <label th:unless="${p.topCauses().isEmpty()}" class="flex items-center gap-2">
+                    <input id="share-show-causes" type="checkbox" checked class="h-4 w-4 accent-emerald-600">
+                    Show the causes I support
+                </label>
+            </fieldset>
+            <div class="flex flex-wrap justify-end gap-2">
+                <button type="button" id="share-card-share" hidden
+                        class="rounded-lg border border-emerald-600 px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50">
+                    Share…
+                </button>
+                <button type="button" id="share-card-download"
+                        class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+                    Download image
+                </button>
+            </div>
+        </form>
+    </dialog>
 
     <!-- Nothing given yet: the sections below would all be empty -->
     <section th:unless="${p.hasGiven()}" id="no-giving"
@@ -266,5 +319,6 @@
     <script src="/js/giving-allocation.js"></script>
     <script src="/js/dashboard-chart.js"></script>
 </th:block>
+<script th:unless="${portfolio.standing().gettingStarted()}" src="/js/share-card.js"></script>
 </body>
 </html>

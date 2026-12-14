@@ -1,7 +1,11 @@
 package com.example.project_charity.service;
 
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * A user's giving at a glance, for the "Your giving" page (GivingService): totals, where it went (by charity and by
@@ -12,12 +16,17 @@ import java.util.List;
  * @param causeSlices           byCause as donut slices
  * @param upcoming              the next payments of active schedules, soonest first
  * @param standing              the user's giver tier from their lifetime total, and how far it is to the next
+ * @param tiersEarnedAt         when each tier the user has was first earned (GiverTierThresholds.earnedDates)
  */
 public record GivingPortfolio(long totalGivenPence, int donationCount, int charityCount, long monthlyScheduledPence,
                               List<CharityGiving> byCharity, List<CauseGiving> byCause,
                               List<Slice> charitySlices, List<Slice> causeSlices,
                               DonationTimeline timeline, List<ScheduleSummary> upcoming,
-                              GiverTierThresholds.Standing standing) {
+                              GiverTierThresholds.Standing standing, Map<GiverTier, Instant> tiersEarnedAt) {
+
+    private static final DateTimeFormatter EARNED_ON = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK);
+    /** How many causes the share card names */
+    static final int SHARE_CAUSES = 3;
 
     /** One charity the user has given to. charityNumber is null for a charity not on the register. */
     public record CharityGiving(Long charityId, String name, Long charityNumber, long totalPence, int donations,
@@ -37,5 +46,21 @@ public record GivingPortfolio(long totalGivenPence, int donationCount, int chari
 
     public boolean hasGiven() {
         return donationCount > 0;
+    }
+
+    /** The day this tier was first earned, e.g. "3 Dec 2026"; null if it hasn't been */
+    public String earnedOn(GiverTier tier) {
+        Instant at = tiersEarnedAt.get(tier);
+        return at == null ? null : EARNED_ON.format(at.atZone(DonationTimeline.ZONE));
+    }
+
+    /** The causes the user gives most to, for the share card: up to three, without "Not classified" */
+    public List<String> topCauses() {
+        return byCause.stream()
+                .filter(c -> !GivingService.NOT_CLASSIFIED.equals(c.label()))
+                .sorted(Comparator.comparingLong(CauseGiving::totalPence).reversed())
+                .limit(SHARE_CAUSES)
+                .map(CauseGiving::label)
+                .toList();
     }
 }
