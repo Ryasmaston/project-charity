@@ -33,6 +33,18 @@ public class Charity {
     @Column(name = "points")
     private Integer raisedPence;
 
+    // Social media on the charity page, set from the dashboard. A null facebookUrl means "use the Facebook link on
+    // the charity's website, if there is one"; showFacebook hides Facebook either way.
+    @Column(name = "facebook_url")
+    private String facebookUrl;
+
+    @Column(name = "show_facebook", nullable = false)
+    private boolean showFacebook = true;
+
+    // A Curator.io published feed id, for the charity's other social networks
+    @Column(name = "curator_feed_id")
+    private String curatorFeedId;
+
     public Charity(String auth0Id, String name, Integer raisedPence) {
         this.auth0Id = auth0Id;
         this.name = name;
