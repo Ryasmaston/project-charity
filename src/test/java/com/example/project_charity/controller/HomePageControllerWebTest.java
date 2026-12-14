@@ -270,9 +270,9 @@ class HomePageControllerWebTest {
 
         assertThat(page).containsSubsequence("id=\"charities-section\"", RECOMMENDED,
                 "Picked from your preferences and refreshed daily.", "<a href=\"/discover\"", "Explore Discover",
-                "href=\"/charities/1\"", "FIRST CHARITY", ">Environment</li>", "Bristol City", "☆ Save",
-                "href=\"/charities/2\"", "SECOND CHARITY", ">Environment</li>", "Bristol City", "★ Saved",
-                "href=\"/charities/3\"", "THIRD CHARITY", ">Environment</li>", "Bristol City", "☆ Save",
+                "href=\"/charities/1\"", "First Charity", ">Environment</li>", "Bristol City", "☆ Save",
+                "href=\"/charities/2\"", "Second Charity", ">Environment</li>", "Bristol City", "★ Saved",
+                "href=\"/charities/3\"", "Third Charity", ">Environment</li>", "Bristol City", "☆ Save",
                 "id=\"activity-section\"");
         assertThat(count(page, "data-charity-id=")).isEqualTo(3);
         assertThat(page).contains("src=\"/js/save-charity.js\"");
@@ -289,8 +289,8 @@ class HomePageControllerWebTest {
 
         String page = homeAs(as("auth0|alice", AccountRoleResolver.ROLE_USER));
 
-        assertThat(page).containsSubsequence(RECOMMENDED, "FOR YOU CHARITY", "FIRST GEM", "SECOND GEM");
-        assertThat(count(page, "FOR YOU CHARITY")).isEqualTo(1);
+        assertThat(page).containsSubsequence(RECOMMENDED, "For You Charity", "First Gem", "Second Gem");
+        assertThat(count(page, "For You Charity")).isEqualTo(1);
         assertThat(count(page, "data-charity-id=")).isEqualTo(3);
     }
 
