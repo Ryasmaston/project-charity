@@ -120,7 +120,7 @@
                 <td class="px-6 py-3 tabular-nums text-stone-500"
                     th:text="${d.createdAt() == null} ? '-' : ${#temporals.format(d.createdAt(), 'd MMM yyyy, HH:mm', 'Europe/London')}">1 Jan 2026</td>
                 <td class="px-6 py-3 font-medium text-stone-900">
-                    <span th:text="${d.username() ?: 'Deleted user'}">username</span>
+                    <span th:text="${d.anonymous()} ? 'Anonymous' : (${d.username()} ?: 'Deleted user')">username</span>
                     <p th:if="${d.message()}" class="donation-message mt-0.5 text-xs font-normal text-stone-500" th:text="${d.message()}">Message</p>
                 </td>
                 <td class="px-6 py-3 text-right tabular-nums"
