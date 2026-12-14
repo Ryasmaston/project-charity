@@ -6,9 +6,9 @@ package com.example.project_charity.service;
  */
 public enum GiverTier {
     NONE(null, null),
-    BRONZE("Bronze", "You've taken your first slice of giving, and tried every part of it."),
+    BRONZE("Bronze", "Your first slice: you've found your way to giving."),
     SILVER("Silver", "Your daily slice: giving is part of your everyday."),
-    GOLD("Gold", "You're the golden crust that holds good causes together."),
+    GOLD("Gold", "The golden crust: you hold good causes together."),
     DIAMOND("Diamond", "The whole pie: a cornerstone of the causes you care about.");
 
     private final String name;

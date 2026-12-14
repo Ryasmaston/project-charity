@@ -215,7 +215,7 @@ class GivingPageControllerWebTest {
                 .andExpect(content().string(containsString(">Gold giver</p>")))
                 .andExpect(content().string(progressLink("£3,760.00 to Diamond")))
                 .andExpect(content().string(containsString(
-                        ">You&#39;re the golden crust that holds good causes together.</p>")));
+                        ">The golden crust: you hold good causes together.</p>")));
     }
 
     @Test
@@ -240,7 +240,7 @@ class GivingPageControllerWebTest {
 
         String gold = rung(html, "GOLD");
         assertThat(gold).contains("Earned").doesNotContain(">Next<")
-                .contains(">Gold giver</h3>").contains("holds good causes together");
+                .contains(">Gold giver</h3>").contains("The golden crust: you hold good causes together.");
         String diamond = rung(html, "DIAMOND");
         assertThat(diamond).contains(">Next<").doesNotContain("Earned")
                 .contains("border-emerald-500")
