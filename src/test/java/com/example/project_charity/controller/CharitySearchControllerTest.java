@@ -61,7 +61,7 @@ class CharitySearchControllerTest {
 
         mvc.perform(get("/api/charities/search").param("q", "ofxam").with(user()))
                 .andExpect(status().isOk())
-                .andExpect(content().json("[{\"registeredNumber\":202918,\"name\":\"OXFAM\"}]", true));
+                .andExpect(content().json("[{\"registeredNumber\":202918,\"name\":\"Oxfam\"}]", true));
     }
 
     @Test

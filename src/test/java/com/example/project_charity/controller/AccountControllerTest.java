@@ -212,7 +212,7 @@ class AccountControllerTest {
         ArgumentCaptor<Charity> saved = ArgumentCaptor.forClass(Charity.class);
         verify(charityRepository).save(saved.capture());
         assertThat(saved.getValue().getAuth0Id()).isEqualTo("auth0|oxfam");
-        assertThat(saved.getValue().getName()).isEqualTo("OXFAM");
+        assertThat(saved.getValue().getName()).isEqualTo("Oxfam");
         assertThat(saved.getValue().getCharityNumber()).isEqualTo(202918L);
         assertThat(saved.getValue().getRaisedPence()).isZero();
         verify(userRepository, never()).save(any());

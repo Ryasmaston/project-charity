@@ -1,5 +1,6 @@
 package com.example.project_charity.controller;
 
+import com.example.project_charity.model.CharityNames;
 import com.example.project_charity.charitycommission.CharityCommissionUnavailableException;
 import com.example.project_charity.service.CharityProfileService;
 import org.springframework.http.HttpStatus;
@@ -29,7 +30,7 @@ public class CharitySearchController {
             return List.of();
         }
         return charityProfileService.searchClassic(query).stream()
-                .map(r -> new Result(r.registeredNumber(), r.name()))
+                .map(r -> new Result(r.registeredNumber(), CharityNames.display(r.name())))
                 .toList();
     }
 

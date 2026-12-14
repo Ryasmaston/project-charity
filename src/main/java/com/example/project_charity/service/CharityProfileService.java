@@ -1,5 +1,6 @@
 package com.example.project_charity.service;
 
+import com.example.project_charity.model.CharityNames;
 import com.example.project_charity.charitycommission.CharityCommissionClient;
 import com.example.project_charity.charitycommission.CharityCommissionUnavailableException;
 import com.example.project_charity.charitycommission.CharityDetailsResponse;
@@ -152,7 +153,7 @@ public class CharityProfileService {
 
         return CharityProfile.builder()
                 .registeredNumber(n)
-                .name(d.name().trim())
+                .name(CharityNames.display(d.name().trim()))
                 .charityType(blankToNull(d.charityType()))
                 .registeredSince(longDate(d.dateOfRegistration()))
                 .otherNames(otherNames(d))
@@ -202,7 +203,7 @@ public class CharityProfileService {
     private static List<String> otherNames(CharityDetailsResponse d) {
         return d.otherNames().stream()
                 .filter(o -> blankToNull(o.name()) != null)
-                .map(o -> o.name().trim() + ("O".equalsIgnoreCase(o.nameType()) ? " (former name)" : ""))
+                .map(o -> CharityNames.display(o.name().trim()) + ("O".equalsIgnoreCase(o.nameType()) ? " (former name)" : ""))
                 .distinct()
                 .toList();
     }

@@ -99,10 +99,10 @@ class CharityProfileServiceTest {
         CharityProfile profile = service.findClassicCharity(202918).orElseThrow();
 
         assertThat(profile.registeredNumber()).isEqualTo(202918);
-        assertThat(profile.name()).isEqualTo("OXFAM");
+        assertThat(profile.name()).isEqualTo("Oxfam");
         assertThat(profile.charityType()).isEqualTo("Charitable company");
         assertThat(profile.registeredSince()).isEqualTo("7 September 1965");
-        assertThat(profile.otherNames()).containsExactly("OXFAM GB", "Oxford Committee (former name)");
+        assertThat(profile.otherNames()).containsExactly("Oxfam GB", "Oxford Committee (former name)");
         assertThat(profile.warnings()).isEmpty();
         assertThat(profile.activities()).isEqualTo("Working to end poverty.");
         assertThat(profile.address()).isEqualTo("Oxfam, 2600 John Smith Drive, Oxford, OX4 2JY");
@@ -237,7 +237,7 @@ class CharityProfileServiceTest {
 
         CharityProfile profile = service.findClassicCharity(202918).orElseThrow();
 
-        assertThat(profile.name()).isEqualTo("OXFAM");
+        assertThat(profile.name()).isEqualTo("Oxfam");
         assertThat(profile.activities()).isNull();
         assertThat(profile.policies()).isEmpty();
     }
