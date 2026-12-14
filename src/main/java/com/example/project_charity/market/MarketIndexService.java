@@ -1,5 +1,6 @@
 package com.example.project_charity.market;
 
+import com.example.project_charity.model.CharityCategory;
 import com.example.project_charity.service.UserPreferences;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -7,6 +8,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Collectors;
 
 /** The market indices: rule-based lists of charities (see MarketIndexCatalog, MarketIndexStore). */
 @Service
@@ -59,12 +61,18 @@ public class MarketIndexService {
      */
     public Optional<IndexResult> getIndex(String id, int limit, Optional<UserPreferences> prefs) {
         return catalog.find(id).map(index -> {
-            UserPreferences preferences = prefs.orElse(UserPreferences.none());
+            UserPreferences preferences = prefs.map(MarketIndexService::causesOnly).orElse(UserPreferences.none());
             boolean needsPreferences = index.personal() && (prefs.isEmpty() || index.needsPreferences(preferences));
             List<CharityMarketSummary> charities = needsPreferences ? List.of() : data.summaries(store.find(index,
                     preferences, Math.clamp(limit, 1, store.maxResults())));
             return new IndexResult(index.id(), index.name(), index.description(), index.personal(), needsPreferences,
                     charities);
         });
+    }
+
+    /** General and Other aren't offered on the preferences form, so any saved before then are ignored. */
+    private static UserPreferences causesOnly(UserPreferences prefs) {
+        return new UserPreferences(prefs.what().stream().filter(CharityCategory.causes()::contains)
+                .collect(Collectors.toSet()), prefs.who(), prefs.where());
     }
 }

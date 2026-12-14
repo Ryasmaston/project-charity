@@ -17,7 +17,7 @@
                     <input type="checkbox" name="categories" th:value="${category.name()}"
                            th:checked="${preferences.what().contains(category)}"
                            class="mt-0.5 accent-emerald-600">
-                    <span th:text="${category.label}">Category</span>
+                    <span th:text="${category.shortName}">Category</span>
                 </label>
             </div>
         </fieldset>

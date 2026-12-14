@@ -108,7 +108,7 @@ public class GivingService {
             long share = charity.totalPence() / its.size();
             long leftOver = charity.totalPence() % its.size();
             for (int i = 0; i < its.size(); i++) {
-                totals.merge(its.get(i).getLabel(), share + (i == 0 ? leftOver : 0), Long::sum);
+                totals.merge(its.get(i).getShortName(), share + (i == 0 ? leftOver : 0), Long::sum);
             }
         }
         return totals.entrySet().stream()
@@ -135,15 +135,18 @@ public class GivingService {
      * The parts (largest first) as donut slices with whole percentages that add up to exactly 100, so the donut
      * is a full ring (pie-chart.js draws anything short of 100% as "Unassigned").
      * At most MAX_SLICES: beyond that, and any part too small to show as 1%, goes into a grey "Other" slice.
+     * So does the OTHER cause, whose short name is also "Other", so the donut never has two.
      */
     static List<Slice> allocation(List<Slice> parts) {
         long total = parts.stream().mapToLong(Slice::pence).sum();
         if (total <= 0) {
             return List.of();
         }
-        List<Slice> named = new ArrayList<>(parts);
-        long other = 0;
-        if (named.size() > MAX_SLICES) {
+        String otherCause = CharityCategory.OTHER.getShortName();
+        List<Slice> named = new ArrayList<>(parts.stream().filter(s -> !otherCause.equals(s.label())).toList());
+        long other = parts.stream().filter(s -> otherCause.equals(s.label())).mapToLong(Slice::pence).sum();
+        int room = other > 0 ? MAX_SLICES - 1 : MAX_SLICES;
+        if (named.size() > room) {
             List<Slice> rest = named.subList(MAX_SLICES - 1, named.size());
             other += rest.stream().mapToLong(Slice::pence).sum();
             rest.clear();
