@@ -160,6 +160,40 @@
         <div id="charity-grid" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
     </section>
 
+    <!-- Recommended charities (users only): today's For You, topped up from Hidden Gems (see HomePageController).
+         Rendered here, shown by render() with the sections above so the page doesn't shift as they load. -->
+    <section id="recommended-section" th:if="${navUser}" class="hidden">
+        <h2 class="text-xl font-semibold">Recommended charities</h2>
+        <p class="text-sm text-stone-500">Picked from your preferences and refreshed daily. Want more recommendations?
+            <a href="/discover" class="text-emerald-700 hover:underline">Explore Discover</a></p>
+
+        <a th:if="${needsCauses}" href="/profile"
+           class="mt-4 block rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500 hover:border-emerald-500">Tell us the causes you care about to get recommendations</a>
+
+        <div th:unless="${needsCauses}" class="mt-4 grid gap-4 sm:grid-cols-3">
+            <th:block th:each="row : ${recommended}">
+                <div class="flex flex-col gap-2 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+                    <h3 class="font-semibold">
+                        <a th:href="${row.profileUrl}" th:text="${row.name}"
+                           class="hover:text-emerald-700 hover:underline">Charity name</a>
+                    </h3>
+                    <ul th:if="${!#lists.isEmpty(row.categories)}" class="flex flex-wrap items-center gap-2 text-xs">
+                        <li th:each="category : ${row.categories}" th:text="${category}"
+                            class="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">Cause</li>
+                        <li th:if="${row.moreCategories}" th:text="${row.moreCategories}" class="text-stone-500">+1 more</li>
+                    </ul>
+                    <p th:if="${!#lists.isEmpty(row.areas)}" class="text-sm text-stone-600">
+                        <span th:text="${#strings.listJoin(row.areas, ', ')}">Area</span>
+                        <span th:if="${row.moreAreas}" th:text="${row.moreAreas}" class="text-stone-500">+1 more</span>
+                    </p>
+                    <div th:if="${row.charityId != null}" class="mt-auto flex flex-col items-start gap-1 pt-2">
+                        <th:block th:replace="~{fragments/save-button :: saveButton(${row.charityId}, ${row.saved}, null)}"></th:block>
+                    </div>
+                </div>
+            </th:block>
+        </div>
+    </section>
+
     <!-- Recent activity: a user's own donations (charities see a placeholder for now) -->
     <section id="activity-section" class="hidden">
         <h2 id="activity-title" class="text-xl font-semibold">Your recent donations</h2>
@@ -175,6 +209,7 @@
 <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 hidden -translate-x-1/2 rounded-lg px-4 py-2 text-sm text-white shadow-lg"></div>
 
 <script src="/js/pie-chart.js"></script>
+<script th:if="${navUser}" src="/js/save-charity.js" defer></script>
 <script>
     const $ = (id) => document.getElementById(id);
     const show = (id, visible = true) => $(id).classList.toggle('hidden', !visible);
@@ -316,9 +351,24 @@
             const buttons = $('charity-grid').querySelectorAll('button.unsave-charity');
             (buttons[Math.min(index, buttons.length - 1)] ?? $('charities-title')).focus();
             toast(`Removed ${charity.name} from saved charities`);
+            // so a Save button for it in Recommended flips back to "☆ Save" (see /js/save-charity.js)
+            document.dispatchEvent(new CustomEvent('saved-charity-change',
+                { detail: { charityId: charity.id, saved: false } }));
         });
         return button;
     }
+
+    // A Save button (e.g. in Recommended) saved or unsaved a charity: reload the saved cards and the pie editor's list.
+    // Skipped when they already match, e.g. after a saved card's own button removed it.
+    document.addEventListener('saved-charity-change', async (event) => {
+        const { charityId, saved } = event.detail;
+        if (me?.type !== 'USER' || savedCharities.some(c => c.id === charityId) === saved) return;
+        try {
+            savedCharities = await api('GET', '/api/users/me/saved-charities');
+            addSliceCharities(savedCharities.map(c => ({ charityId: c.id, charityName: c.name })));
+            renderCharities(savedCharities);
+        } catch (e) { toast(errorText(e), false); }
+    });
 
     function donateForm(charity) {
         const form = document.createElement('form');
@@ -858,6 +908,8 @@
         show('charity-hero', me.type === 'CHARITY');
         show('charities-section', me.type !== 'PENDING');
         show('activity-section', me.type !== 'PENDING');
+        // only in the HTML for user accounts (th:if)
+        if ($('recommended-section')) show('recommended-section', me.type === 'USER');
 
         if (me.type === 'USER') {
             $('user-name').textContent = me.data.username;
