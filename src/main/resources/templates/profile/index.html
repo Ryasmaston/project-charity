@@ -240,6 +240,7 @@
                     th:text="${t.createdAt() == null} ? '-' : ${#temporals.format(t.createdAt(), 'd MMM yyyy, HH:mm', 'Europe/London')}">1 Jan 2026</td>
                 <td class="px-6 py-3 font-medium text-stone-900">
                     <span th:text="${t.charityName()}">Charity name</span>
+                    <span th:if="${t.anonymous()}" class="donation-anonymous ml-1 text-xs font-normal text-stone-500">(anonymous)</span>
                     <p th:if="${t.message()}" class="donation-message mt-0.5 text-xs font-normal text-stone-500" th:text="${t.message()}">Message</p>
                 </td>
                 <td class="px-6 py-3 text-right tabular-nums"

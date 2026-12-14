@@ -116,7 +116,7 @@ class UserControllerTest {
         alice.setBalancePence(700);
         Transaction transaction = new Transaction(alice, charity, 300);
         transaction.setId(10L);
-        when(transactionService.donate(1L, 2L, 300, null)).thenReturn(transaction);
+        when(transactionService.donate(1L, 2L, 300, null, false)).thenReturn(transaction);
 
         UserController.DonationResponse result =
                 controller.donate(ALICE_LOGIN, new UserController.DonateRequest(2L, 300));
@@ -142,7 +142,7 @@ class UserControllerTest {
     @Test
     void donateToUnknownCharityReturns404() {
         when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
-        when(transactionService.donate(1L, 99L, 300, null)).thenThrow(new CharityNotFoundException("Charity not found: 99"));
+        when(transactionService.donate(1L, 99L, 300, null, false)).thenThrow(new CharityNotFoundException("Charity not found: 99"));
 
         assertThatThrownBy(() -> controller.donate(ALICE_LOGIN, new UserController.DonateRequest(99L, 300)))
                 .isInstanceOf(ResponseStatusException.class)
@@ -152,7 +152,7 @@ class UserControllerTest {
     @Test
     void donateWithNotEnoughFundsReturns409() {
         when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
-        when(transactionService.donate(1L, 2L, 5000, null)).thenThrow(new InsufficientFundsException("Not enough funds"));
+        when(transactionService.donate(1L, 2L, 5000, null, false)).thenThrow(new InsufficientFundsException("Not enough funds"));
 
         assertThatThrownBy(() -> controller.donate(ALICE_LOGIN, new UserController.DonateRequest(2L, 5000)))
                 .isInstanceOf(ResponseStatusException.class)

@@ -31,6 +31,10 @@ public class Transaction {
     @Column(length = 255)
     private String message;
 
+    // Anonymous donations hide the donor's name from the charity
+    @Column(nullable = false)
+    private boolean anonymous;
+
     public Transaction() {}
 
     public Transaction(User user, Charity charity, Integer amountPence) {
@@ -38,10 +42,15 @@ public class Transaction {
     }
 
     public Transaction(User user, Charity charity, Integer amountPence, String message) {
+        this(user, charity, amountPence, message, false);
+    }
+
+    public Transaction(User user, Charity charity, Integer amountPence, String message, boolean anonymous) {
         this.user = user;
         this.charity = charity;
         this.amountPence = amountPence;
         this.message = message;
+        this.anonymous = anonymous;
         this.createdAt = Instant.now();
     }
 }

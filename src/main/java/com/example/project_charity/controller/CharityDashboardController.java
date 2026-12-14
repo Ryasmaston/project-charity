@@ -41,11 +41,13 @@ public class CharityDashboardController {
         this.clock = clock;
     }
 
-    // One row of the donations table
-    public record DashboardDonation(String username, int amountPence, Instant createdAt, String message) {
+    // One row of the donations table. An anonymous donation never carries the donor's name
+    public record DashboardDonation(String username, int amountPence, Instant createdAt, String message,
+                                    boolean anonymous) {
         static DashboardDonation from(Transaction t) {
-            return new DashboardDonation(t.getUser() == null ? null : t.getUser().getUsername(),
-                    t.getAmountPence() == null ? 0 : t.getAmountPence(), t.getCreatedAt(), t.getMessage());
+            String username = t.isAnonymous() || t.getUser() == null ? null : t.getUser().getUsername();
+            return new DashboardDonation(username, t.getAmountPence() == null ? 0 : t.getAmountPence(),
+                    t.getCreatedAt(), t.getMessage(), t.isAnonymous());
         }
     }
 

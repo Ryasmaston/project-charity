@@ -213,4 +213,30 @@ class TransactionServiceTest {
         assertThat(user.getBalancePence()).isEqualTo(100);
         verify(transactionRepository, never()).save(any());
     }
+
+    // ----- Anonymous donations -----
+
+    @Test
+    void donateCanBeAnonymous() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(charityRepository.findById(2L)).thenReturn(Optional.of(charity));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Transaction result = transactionService.donate(1L, 2L, 30, null, true);
+
+        assertThat(result.isAnonymous()).isTrue();
+        // still recorded against the user, so it shows in their own history and balance
+        assertThat(result.getUser()).isEqualTo(user);
+        assertThat(user.getBalancePence()).isEqualTo(70);
+    }
+
+    @Test
+    void donationsAreNotAnonymousByDefault() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(charityRepository.findById(2L)).thenReturn(Optional.of(charity));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThat(transactionService.donate(1L, 2L, 30).isAnonymous()).isFalse();
+        assertThat(transactionService.donate(1L, 2L, 30, "hi").isAnonymous()).isFalse();
+    }
 }

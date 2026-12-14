@@ -33,6 +33,7 @@ import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
@@ -234,7 +235,7 @@ class UserControllerWebTest {
         User aliceAfter = new User(1L, "auth0|alice", "alice", "alice@example.com", 700);
         Transaction transaction = new Transaction(aliceAfter, charity, 300);
         transaction.setId(10L);
-        when(transactionService.donate(1L, 2L, 300, null)).thenReturn(transaction);
+        when(transactionService.donate(1L, 2L, 300, null, false)).thenReturn(transaction);
 
         mvc.perform(post("/api/users/me/donations").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -264,7 +265,7 @@ class UserControllerWebTest {
                     .andExpect(status().isBadRequest());
         }
 
-        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt(), any());
+        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt(), any(), anyBoolean());
     }
 
     @Test
@@ -277,7 +278,7 @@ class UserControllerWebTest {
                         .content(DONATE_BODY))
                 .andExpect(status().isForbidden());
 
-        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt(), any());
+        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt(), any(), anyBoolean());
     }
 
     @Test
@@ -289,13 +290,13 @@ class UserControllerWebTest {
                         .content(DONATE_BODY))
                 .andExpect(status().isNotFound());
 
-        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt(), any());
+        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt(), any(), anyBoolean());
     }
 
     @Test
     void donateToUnknownCharityReturns404() throws Exception {
         when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
-        when(transactionService.donate(1L, 2L, 300, null)).thenThrow(new CharityNotFoundException("Charity not found: 2"));
+        when(transactionService.donate(1L, 2L, 300, null, false)).thenThrow(new CharityNotFoundException("Charity not found: 2"));
 
         mvc.perform(post("/api/users/me/donations").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -306,7 +307,7 @@ class UserControllerWebTest {
     @Test
     void donateWithNotEnoughFundsReturns409() throws Exception {
         when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
-        when(transactionService.donate(1L, 2L, 300, null)).thenThrow(new InsufficientFundsException("Not enough funds"));
+        when(transactionService.donate(1L, 2L, 300, null, false)).thenThrow(new InsufficientFundsException("Not enough funds"));
 
         mvc.perform(post("/api/users/me/donations").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -428,7 +429,7 @@ class UserControllerWebTest {
         User aliceAfter = new User(1L, "auth0|alice", "alice", "alice@example.com", 700);
         Transaction transaction = new Transaction(aliceAfter, charity, 300, "For the owls");
         transaction.setId(10L);
-        when(transactionService.donate(1L, 2L, 300, "For the owls")).thenReturn(transaction);
+        when(transactionService.donate(1L, 2L, 300, "For the owls", false)).thenReturn(transaction);
 
         mvc.perform(post("/api/users/me/donations").with(asAlice())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -446,7 +447,7 @@ class UserControllerWebTest {
                         .content(body))
                 .andExpect(status().isBadRequest());
 
-        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt(), any());
+        verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt(), any(), anyBoolean());
     }
 
     @Test
@@ -461,5 +462,38 @@ class UserControllerWebTest {
         mvc.perform(get("/api/users/me/donations").with(asAlice()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].message").value("For the owls"));
+    }
+
+    // ----- Anonymous donations -----
+
+    @Test
+    void donateAnonymouslyPassesTheFlagAndReturnsIt() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+        Charity charity = new Charity("auth0|charity", "Save the Owls", 300);
+        charity.setId(2L);
+        User aliceAfter = new User(1L, "auth0|alice", "alice", "alice@example.com", 700);
+        Transaction transaction = new Transaction(aliceAfter, charity, 300, null, true);
+        transaction.setId(10L);
+        when(transactionService.donate(1L, 2L, 300, null, true)).thenReturn(transaction);
+
+        mvc.perform(post("/api/users/me/donations").with(asAlice())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"charityId\": 2, \"amountPence\": 300, \"anonymous\": true}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.anonymous").value(true));
+    }
+
+    @Test
+    void myDonationsShowWhichWereAnonymous() throws Exception {
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+        Charity charity = new Charity("auth0|charity", "Save the Owls", 300);
+        charity.setId(2L);
+        when(transactionService.donationsBy(1L)).thenReturn(List.of(
+                new Transaction(alice, charity, 300, null, true), new Transaction(alice, charity, 100)));
+
+        mvc.perform(get("/api/users/me/donations").with(asAlice()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].anonymous").value(true))
+                .andExpect(jsonPath("$[1].anonymous").value(false));
     }
 }

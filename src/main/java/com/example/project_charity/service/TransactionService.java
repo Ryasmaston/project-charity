@@ -27,9 +27,14 @@ public class TransactionService {
         return donate(userId, charityId, amountPence, null);
     }
 
-    // message is optional: blank means none
     @Transactional
     public Transaction donate(Long userId, Long charityId, int amountPence, String message) {
+        return donate(userId, charityId, amountPence, message, false);
+    }
+
+    // message is optional: blank means none. anonymous hides the donor's name from the charity
+    @Transactional
+    public Transaction donate(Long userId, Long charityId, int amountPence, String message, boolean anonymous) {
         String note = message == null || message.isBlank() ? null : message.trim();
         if (note != null && note.length() > MAX_MESSAGE_LENGTH) {
             throw new IllegalArgumentException("Message must be at most " + MAX_MESSAGE_LENGTH + " characters");
@@ -50,7 +55,7 @@ public class TransactionService {
         if (amountPence <= userBalance) {
             user.setBalancePence(userBalance - amountPence);
             charity.setRaisedPence(charityBalance + amountPence);
-            return transactionRepository.save(new Transaction(user, charity, amountPence, note));
+            return transactionRepository.save(new Transaction(user, charity, amountPence, note, anonymous));
         }
         else {
             throw new InsufficientFundsException("Not enough funds");

@@ -264,4 +264,31 @@ class CharityDashboardControllerWebTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(">Save those bees!<")));
     }
+
+    @Test
+    void anonymousDonationsHideTheDonorsName() throws Exception {
+        Transaction anonymous = donation(alice, 2000);
+        anonymous.setAnonymous(true);
+        anonymous.setMessage("From a friend");
+        when(transactionRepository.findByCharityIdOrderByCreatedAtDesc(7L)).thenReturn(List.of(
+                anonymous, donation(bob, 1250)));
+
+        mvc.perform(get("/dashboard").with(asCharity()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(">Anonymous<")))
+                .andExpect(content().string(containsString(">From a friend<")))
+                .andExpect(content().string(containsString(">bob<")))
+                .andExpect(content().string(not(containsString("alice"))));
+    }
+
+    @Test
+    void dashboardRowOfAnAnonymousDonationCarriesNoUsername() {
+        Transaction anonymous = donation(alice, 2000);
+        anonymous.setAnonymous(true);
+
+        CharityDashboardController.DashboardDonation row = CharityDashboardController.DashboardDonation.from(anonymous);
+
+        org.assertj.core.api.Assertions.assertThat(row.username()).isNull();
+        org.assertj.core.api.Assertions.assertThat(row.anonymous()).isTrue();
+    }
 }

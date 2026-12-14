@@ -77,6 +77,17 @@ class TransactionRepositoryTest {
     }
 
     @Test
+    void savePersistsTheAnonymousFlag() {
+        Transaction saved = transactionRepository.save(new Transaction(alice, charity, 30, null, true));
+        Transaction named = transactionRepository.save(new Transaction(alice, charity, 30));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(transactionRepository.findById(saved.getId()).orElseThrow().isAnonymous()).isTrue();
+        assertThat(transactionRepository.findById(named.getId()).orElseThrow().isAnonymous()).isFalse();
+    }
+
+    @Test
     void savePersistsTheDonationMessage() {
         String message = "m".repeat(255);
         Transaction saved = transactionRepository.save(new Transaction(alice, charity, 30, message));
