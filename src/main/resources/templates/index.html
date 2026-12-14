@@ -322,7 +322,7 @@
 
     function donateForm(charity) {
         const form = document.createElement('form');
-        form.className = 'mt-4 flex gap-2';
+        form.className = 'mt-4 flex flex-wrap gap-2';
 
         const amount = document.createElement('input');
         amount.name = 'amount';
@@ -332,18 +332,27 @@
         amount.step = '0.01';
         amount.required = true;
         amount.placeholder = '£';
-        amount.className = 'w-full min-w-0 rounded-md border border-stone-300 px-3 py-2 text-sm';
+        amount.className = 'min-w-0 flex-1 rounded-md border border-stone-300 px-3 py-2 text-sm';
 
         const button = document.createElement('button');
         button.className = 'rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700';
         button.textContent = 'Donate';
 
-        form.append(amount, button);
+        const message = document.createElement('input');
+        message.name = 'message';
+        message.type = 'text';
+        message.maxLength = 255;
+        message.placeholder = 'Add a message (optional)';
+        message.setAttribute('aria-label', `Message to ${charity.name} (optional)`);
+        message.className = 'w-full rounded-md border border-stone-300 px-3 py-2 text-sm';
+
+        form.append(amount, button, message);
         form.onsubmit = async (ev) => {
             ev.preventDefault();
             button.disabled = true;
             try {
-                await api('POST', '/api/users/me/donations', { charityId: charity.id, amountPence: toPence(amount.value) });
+                await api('POST', '/api/users/me/donations',
+                    { charityId: charity.id, amountPence: toPence(amount.value), message: message.value });
                 toast(`Donated ${gbp(toPence(amount.value))} to ${charity.name}`);
                 await render();
             } catch (e) {
@@ -363,6 +372,12 @@
 
             const what = document.createElement('span');
             what.textContent = d.charityName;
+            if (d.message) {
+                const note = document.createElement('span');
+                note.className = 'block text-xs text-stone-500';
+                note.textContent = d.message;
+                what.append(note);
+            }
 
             const detail = document.createElement('span');
             detail.className = 'text-stone-500 tabular-nums';

@@ -42,10 +42,10 @@ public class CharityDashboardController {
     }
 
     // One row of the donations table
-    public record DashboardDonation(String username, int amountPence, Instant createdAt) {
+    public record DashboardDonation(String username, int amountPence, Instant createdAt, String message) {
         static DashboardDonation from(Transaction t) {
             return new DashboardDonation(t.getUser() == null ? null : t.getUser().getUsername(),
-                    t.getAmountPence() == null ? 0 : t.getAmountPence(), t.getCreatedAt());
+                    t.getAmountPence() == null ? 0 : t.getAmountPence(), t.getCreatedAt(), t.getMessage());
         }
     }
 

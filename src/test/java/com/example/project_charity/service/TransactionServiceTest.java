@@ -164,4 +164,53 @@ class TransactionServiceTest {
 
         assertThat(transactionService.donationsBy(1L)).containsExactly(transaction);
     }
+
+    // ----- Donation messages (spec 10) -----
+
+    @Test
+    void donateSavesTheMessage() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(charityRepository.findById(2L)).thenReturn(Optional.of(charity));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Transaction result = transactionService.donate(1L, 2L, 30, "  Keep up the good work!  ");
+
+        assertThat(result.getMessage()).isEqualTo("Keep up the good work!");
+    }
+
+    @Test
+    void donateWithBlankMessageSavesNoMessage() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(charityRepository.findById(2L)).thenReturn(Optional.of(charity));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThat(transactionService.donate(1L, 2L, 30, "   ").getMessage()).isNull();
+    }
+
+    @Test
+    void donateWithoutMessageSavesNoMessage() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(charityRepository.findById(2L)).thenReturn(Optional.of(charity));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThat(transactionService.donate(1L, 2L, 30).getMessage()).isNull();
+    }
+
+    @Test
+    void donateAllowsA255CharacterMessage() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(charityRepository.findById(2L)).thenReturn(Optional.of(charity));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThat(transactionService.donate(1L, 2L, 30, "a".repeat(255)).getMessage()).hasSize(255);
+    }
+
+    @Test
+    void donateRejectsAMessageOver255Characters() {
+        assertThatThrownBy(() -> transactionService.donate(1L, 2L, 30, "a".repeat(256)))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(user.getBalancePence()).isEqualTo(100);
+        verify(transactionRepository, never()).save(any());
+    }
 }
