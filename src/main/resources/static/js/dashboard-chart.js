@@ -59,7 +59,7 @@
         container.replaceChildren();
         const width = container.clientWidth;
         const height = container.clientHeight;
-        const svg = el('svg', { width, height, viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true' }, container);
+        const svg = el('svg', { width, height, viewBox: `0 0 ${width} ${height}`, 'aria-hidden': 'true', class: 'chart-animate' }, container);
         const plot = { x: PAD.left, y: PAD.top, w: width - PAD.left - PAD.right, h: height - PAD.top - PAD.bottom };
         const { top, ticks } = niceScale(max);
         const yOf = (v) => plot.y + plot.h - (v / top) * plot.h;
@@ -119,6 +119,8 @@
                 const h = Math.max(baseline - yOf(p.raised), 2);
                 const r = Math.min(RADIUS, barWidth / 2, h);
                 el('path', {
+                    class: 'bar', // grows in (static/css/motion.css)
+                    style: `animation-delay: ${Math.min(i * 15, 300)}ms`,
                     fill: COLOUR,
                     d: `M${x},${baseline} V${baseline - h + r} Q${x},${baseline - h} ${x + r},${baseline - h}
                         H${x + barWidth - r} Q${x + barWidth},${baseline - h} ${x + barWidth},${baseline - h + r} V${baseline} Z`,
@@ -143,9 +145,9 @@
         const line = coords.map(([x, y], i) => `${i ? 'L' : 'M'}${x},${y}`).join(' ');
         const baseline = plot.y + plot.h;
 
-        el('path', { d: `${line} L${coords.at(-1)[0]},${baseline} L${coords[0][0]},${baseline} Z`, fill: COLOUR, 'fill-opacity': 0.1 }, svg);
+        el('path', { d: `${line} L${coords.at(-1)[0]},${baseline} L${coords[0][0]},${baseline} Z`, fill: COLOUR, 'fill-opacity': 0.1, class: 'fade' }, svg);
         const crosshair = el('line', { y1: plot.y, y2: baseline, stroke: INK, 'stroke-width': 1, visibility: 'hidden' }, svg);
-        el('path', { d: line, fill: 'none', stroke: COLOUR, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+        el('path', { d: line, class: 'fade', fill: 'none', stroke: COLOUR, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
         const [lastX, lastY] = coords.at(-1);
         el('circle', { cx: lastX, cy: lastY, r: 4, fill: COLOUR, stroke: SURFACE, 'stroke-width': 2 }, svg);
         const focus = el('circle', { r: 4, fill: COLOUR, stroke: SURFACE, 'stroke-width': 2, visibility: 'hidden' }, svg);

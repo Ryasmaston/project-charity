@@ -60,7 +60,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 class HomePageControllerWebTest {
 
-    private static final String PROFILE_LINK = "<a href=\"/profile\" class=\"text-stone-500 hover:text-stone-900\">Profile</a>";
+    private static final String PROFILE_LINK = "<a href=\"/profile\" class=\"block rounded-md px-3 py-2 text-stone-600 hover:bg-stone-100 hover:text-stone-900\">Profile</a>";
 
     @Autowired
     private MockMvc mvc;
@@ -93,7 +93,7 @@ class HomePageControllerWebTest {
                 .andExpect(content().string(containsString("<a href=\"/pies\" class=\"text-stone-500 hover:text-stone-900\">Pies</a>")));
     }
 
-    // The badge links to the top-up form, and shows on every page (Home included) so the links beside it never move
+    // The balance shows in the account menu button on every page (Home included)
     @Test
     void headerGivesAUserTheProfileLinkAndABalanceBadgeInPoundsThatLinksToTopUp() throws Exception {
         when(userRepository.findByAuth0Id("auth0|alice"))
@@ -103,9 +103,8 @@ class HomePageControllerWebTest {
                 .andExpect(model().attribute("navUser", true))
                 .andExpect(model().attribute("navBalancePence", 12500))
                 .andExpect(content().string(containsString(PROFILE_LINK)))
-                .andExpect(content().string(containsString("href=\"/profile#top-up\"")))
                 .andExpect(content().string(containsString(">£125.00</span>")))
-                .andExpect(content().string(containsString("<span class=\"sr-only\">, top up</span>")));
+                .andExpect(content().string(containsString("<span class=\"sr-only\">, account menu</span>")));
     }
 
     // Charity and pending accounts have no profile page or money to spend
@@ -271,9 +270,9 @@ class HomePageControllerWebTest {
 
         assertThat(page).containsSubsequence("id=\"charities-section\"", RECOMMENDED,
                 "Picked from your preferences and refreshed daily.", "<a href=\"/discover\"", "Explore Discover",
-                "href=\"/charities/1\"", "FIRST CHARITY", ">Environment</li>", "Bristol City", "☆ Save",
-                "href=\"/charities/2\"", "SECOND CHARITY", ">Environment</li>", "Bristol City", "★ Saved",
-                "href=\"/charities/3\"", "THIRD CHARITY", ">Environment</li>", "Bristol City", "☆ Save",
+                "href=\"/charities/1\"", "First Charity", ">Environment</li>", "Bristol City", "☆ Save",
+                "href=\"/charities/2\"", "Second Charity", ">Environment</li>", "Bristol City", "★ Saved",
+                "href=\"/charities/3\"", "Third Charity", ">Environment</li>", "Bristol City", "☆ Save",
                 "id=\"activity-section\"");
         assertThat(count(page, "data-charity-id=")).isEqualTo(3);
         assertThat(page).contains("src=\"/js/save-charity.js\"");
@@ -290,8 +289,8 @@ class HomePageControllerWebTest {
 
         String page = homeAs(as("auth0|alice", AccountRoleResolver.ROLE_USER));
 
-        assertThat(page).containsSubsequence(RECOMMENDED, "FOR YOU CHARITY", "FIRST GEM", "SECOND GEM");
-        assertThat(count(page, "FOR YOU CHARITY")).isEqualTo(1);
+        assertThat(page).containsSubsequence(RECOMMENDED, "For You Charity", "First Gem", "Second Gem");
+        assertThat(count(page, "For You Charity")).isEqualTo(1);
         assertThat(count(page, "data-charity-id=")).isEqualTo(3);
     }
 

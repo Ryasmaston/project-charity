@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Account settings · Project Charity</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="/css/motion.css">
+</head>
+<body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
+
+<header th:replace="~{fragments/nav :: header('account')}"></header>
+
+<!-- The email and password the account logs in with (kept in Auth0, see AccountPageController) -->
+<main class="mx-auto w-full max-w-5xl flex-1 space-y-8 px-6 py-10">
+    <section>
+        <h1 class="text-3xl font-semibold text-stone-900">Account settings</h1>
+        <p class="mt-1 text-sm text-stone-500" th:text="${email}">email@example.com</p>
+    </section>
+
+    <p th:if="${message}" role="status" th:text="${message}"
+       class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Saved</p>
+    <p th:if="${error}" role="alert" th:text="${error}"
+       class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Error</p>
+
+    <!-- Username: user accounts only, and works for social logins too (it never goes to Auth0) -->
+    <section th:if="${username != null}" class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-stone-900">Username</h2>
+        <p class="mt-1 text-sm text-stone-500">How you appear on Project Charity.</p>
+        <form method="post" action="/account/username" class="mt-4 flex flex-wrap items-end gap-2">
+            <div class="w-full max-w-sm">
+                <label for="username" class="block text-sm font-medium text-stone-700">New username</label>
+                <input id="username" name="username" type="text" maxlength="50" required autocomplete="username"
+                       th:value="${username}"
+                       class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+            </div>
+            <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+                Save username
+            </button>
+        </form>
+    </section>
+
+    <th:block th:if="${canChangeLogin}">
+        <section class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+            <h2 class="text-lg font-semibold text-stone-900">Email</h2>
+            <p class="mt-1 text-sm text-stone-500">We'll send a link to the new address so you can verify it.</p>
+            <form method="post" action="/account/email" class="mt-4 flex flex-wrap items-end gap-2">
+                <div class="w-full max-w-sm">
+                    <label for="email" class="block text-sm font-medium text-stone-700">New email</label>
+                    <input id="email" name="email" type="email" maxlength="100" required autocomplete="email"
+                           th:value="${email}"
+                           class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+                </div>
+                <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+                    Save email
+                </button>
+            </form>
+        </section>
+
+        <section class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+            <h2 class="text-lg font-semibold text-stone-900">Password</h2>
+            <p class="mt-1 text-sm text-stone-500">At least 8 characters. Use a mix of letters, numbers and symbols.</p>
+            <form method="post" action="/account/password" class="mt-4 space-y-3">
+                <div class="max-w-sm">
+                    <label for="password" class="block text-sm font-medium text-stone-700">New password</label>
+                    <input id="password" name="password" type="password" minlength="8" required autocomplete="new-password"
+                           class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+                </div>
+                <div class="max-w-sm">
+                    <label for="confirm-password" class="block text-sm font-medium text-stone-700">Confirm new password</label>
+                    <input id="confirm-password" name="confirmPassword" type="password" minlength="8" required autocomplete="new-password"
+                           class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
+                </div>
+                <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+                    Change password
+                </button>
+            </form>
+        </section>
+    </th:block>
+
+    <section th:unless="${canChangeLogin}" class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-stone-900">Email and password</h2>
+        <p class="mt-1 text-sm text-stone-500">
+            You sign in with a social account, so change your email or password with that provider.
+        </p>
+    </section>
+</main>
+
+</body>
+</html>

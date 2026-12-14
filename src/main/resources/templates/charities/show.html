@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${charity.name} + ' · Project Charity'">Charity · Project Charity</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="/css/motion.css">
 </head>
 <body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
 
@@ -251,15 +252,35 @@
             <a th:if="${social.facebookUrl}" th:href="${social.facebookUrl}" target="_blank" rel="noopener noreferrer"
                class="text-sm text-emerald-700 hover:underline">View on Facebook</a>
         </div>
+        <!--/* Both embeds show a skeleton (static/css/motion.css) until their content arrives */-->
         <div th:if="${social.facebookPluginUrl}" class="flex justify-center">
-            <iframe th:src="${social.facebookPluginUrl}" th:title="${charity.name} + ' on Facebook'"
-                    width="500" height="600" class="w-full max-w-[500px] rounded-lg border-0"
-                    style="overflow:hidden" scrolling="no" loading="lazy"
-                    allow="encrypted-media; clipboard-write; picture-in-picture; web-share"></iframe>
+            <div class="skeleton w-full max-w-[500px] rounded-lg">
+                <iframe th:src="${social.facebookPluginUrl}" th:title="${charity.name} + ' on Facebook'"
+                        width="500" height="600" class="block w-full rounded-lg border-0"
+                        style="overflow:hidden" scrolling="no" loading="lazy"
+                        onload="this.parentElement.classList.remove('skeleton')"
+                        allow="encrypted-media; clipboard-write; picture-in-picture; web-share"></iframe>
+            </div>
         </div>
         <div th:if="${social.curatorFeedId}">
+            <div id="curator-skeleton" class="grid gap-4 sm:grid-cols-3" aria-hidden="true">
+                <div class="skeleton h-64 rounded-lg"></div>
+                <div class="skeleton h-64 rounded-lg"></div>
+                <div class="skeleton h-64 rounded-lg"></div>
+            </div>
             <div id="curator-feed-default-feed-layout"></div>
             <script th:src="|https://cdn.curator.io/published/${social.curatorFeedId}.js|" async></script>
+            <script>
+                // Remove the skeleton once Curator puts posts in its container (or after 10s, if it never does)
+                (() => {
+                    const feed = document.getElementById('curator-feed-default-feed-layout');
+                    const skeleton = document.getElementById('curator-skeleton');
+                    const done = () => { observer.disconnect(); skeleton.remove(); };
+                    const observer = new MutationObserver(() => feed.childElementCount && done());
+                    observer.observe(feed, { childList: true });
+                    setTimeout(done, 10000);
+                })();
+            </script>
         </div>
     </section>
 

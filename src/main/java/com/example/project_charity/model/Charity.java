@@ -45,6 +45,11 @@ public class Charity {
     @Column(name = "curator_feed_id")
     private String curatorFeedId;
 
+    // The name for display: the register's block capitals in title case (CharityNames). The column keeps the raw name.
+    public String getName() {
+        return CharityNames.display(name);
+    }
+
     public Charity(String auth0Id, String name, Integer raisedPence) {
         this.auth0Id = auth0Id;
         this.name = name;

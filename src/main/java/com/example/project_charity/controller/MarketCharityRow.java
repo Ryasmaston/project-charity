@@ -1,5 +1,6 @@
 package com.example.project_charity.controller;
 
+import com.example.project_charity.model.CharityNames;
 import com.example.project_charity.market.CharityMarketSummary;
 import com.example.project_charity.market.TrustCheckResult;
 import com.example.project_charity.model.CharityCategory;
@@ -31,7 +32,7 @@ public record MarketCharityRow(String name, String profileUrl, List<String> cate
         List<TrustCheckResult> checks = charity.trustChecks();
         long passed = checks.stream().filter(TrustCheckResult::passed).count();
         return new MarketCharityRow(
-                charity.name(),
+                CharityNames.display(charity.name()),
                 "/charities/" + charity.registeredNumber(),
                 categories.stream().limit(CATEGORIES_SHOWN).toList(),
                 MarketFormat.more(categories.size(), CATEGORIES_SHOWN),

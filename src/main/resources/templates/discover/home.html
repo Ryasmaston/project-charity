@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Discover · Project Charity</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="/css/motion.css">
 </head>
 <body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
 
@@ -23,7 +24,7 @@
     <!--/* One box per list: For You and Local Heroes (user accounts only), then Hidden Gems, Small & Growing */-->
     <!--/* Two columns on wide screens, one on phones. More sits centred at the bottom of each box. */-->
     <div class="grid gap-6 md:grid-cols-2">
-        <section th:each="box : ${boxes}" class="flex flex-col rounded-xl border border-stone-200 bg-white shadow-sm">
+        <section th:each="box : ${boxes}" class="lift flex flex-col rounded-xl border border-stone-200 bg-white shadow-sm">
             <div class="border-b border-stone-100 p-5">
                 <h2 class="text-lg font-semibold text-stone-900" th:text="${box.name}">Hidden Gems</h2>
                 <p class="mt-1 text-sm text-stone-500" th:text="${box.description}">Description</p>

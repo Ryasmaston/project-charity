@@ -42,6 +42,9 @@ public class SecurityConfig {
                         .requestMatchers("/images/**", "/error").permitAll()
                         // The profile page belongs to user accounts (it always shows the logged-in user's own profile),
                         // as does the first-login welcome page that sets their causes
+                        .requestMatchers("/profile", "/profile/**", "/welcome").hasAuthority(ROLE_USER)
+                        // Account settings (login email and password) are for user and charity accounts
+                        .requestMatchers("/account", "/account/**").hasAnyAuthority(ROLE_USER, ROLE_CHARITY)
                         .requestMatchers("/profile", "/profile/**", "/welcome", "/giving").hasAuthority(ROLE_USER)
                         // The dashboard belongs to charity accounts (it always shows the logged-in charity's own stats)
                         .requestMatchers("/dashboard", "/dashboard/**").hasAuthority(ROLE_CHARITY)

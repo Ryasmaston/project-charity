@@ -72,6 +72,9 @@ class Auth0ManagementClientTest {
         } else if (path.equals("/api/v2/users") && exchange.getRequestMethod().equals("GET")) {
             status = userApiStatus;
             response = List.of(Map.of("user_id", "auth0|1", "email", "a@example.com"));
+        } else if (path.startsWith("/api/v2/users/") && exchange.getRequestMethod().equals("GET")) {
+            status = userApiStatus;
+            response = Map.of("email", "current@example.com");
         } else {
             status = userApiStatus;
             response = Map.of("user_id", "auth0|1", "echo", body);
@@ -187,6 +190,17 @@ class Auth0ManagementClientTest {
                 Map.entry("email", "changed@example.com"),
                 Map.entry("verify_email", true),
                 Map.entry("connection", "Test-Connection"));
+    }
+
+    @Test
+    void getEmailReadsTheUsersEmailField() {
+        String email = client.getEmail("auth0|abc");
+
+        Recorded r = apiRequests().getFirst();
+        assertThat(r.method()).isEqualTo("GET");
+        assertThat(r.path()).isEqualTo("/api/v2/users/auth0%7Cabc");
+        assertThat(r.query()).contains("fields=email", "include_fields=true");
+        assertThat(email).isEqualTo("current@example.com");
     }
 
     @Test

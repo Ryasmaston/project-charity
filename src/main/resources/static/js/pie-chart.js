@@ -47,6 +47,7 @@ function ringPath(inner, outer) {
 // slices: [{ name, percentage, colour }]. Anything short of 100% shows as a grey "Unassigned" slice.
 function drawDonut(svg, slices, { highlight = null, onHover = null, onClick = null } = {}) {
     svg.replaceChildren();
+    svg.classList.add('pie-animate'); // fades in once: the svg itself is kept across redraws (static/css/motion.css)
     const total = totalOf(slices);
     const parts = slices.map((s, index) => ({ ...s, index }));
     if (total < 100) {

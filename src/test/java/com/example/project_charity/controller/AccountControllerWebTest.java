@@ -121,7 +121,7 @@ class AccountControllerWebTest {
                         .content("{\"type\": \"CHARITY\", \"charityNumber\": 202918}"))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "/api/charities/me"))
-                .andExpect(jsonPath("$.name").value("OXFAM"))
+                .andExpect(jsonPath("$.name").value("Oxfam"))
                 .andExpect(jsonPath("$.charityNumber").value(202918))
                 .andExpect(jsonPath("$.raisedPence").value(0));
 

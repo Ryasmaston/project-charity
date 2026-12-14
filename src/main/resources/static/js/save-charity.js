@@ -19,6 +19,7 @@ document.querySelectorAll('button.save-charity').forEach((button) => {
     button.addEventListener('click', async () => {
         const saving = button.getAttribute('aria-pressed') !== 'true';
         button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
         status.textContent = '';
         try {
             const res = await fetch(`/api/users/me/saved-charities/${button.dataset.charityId}`, {
@@ -36,6 +37,7 @@ document.querySelectorAll('button.save-charity').forEach((button) => {
             status.textContent = 'Something went wrong, please try again';
         } finally {
             button.disabled = false;
+            button.removeAttribute('aria-busy');
         }
     });
 });

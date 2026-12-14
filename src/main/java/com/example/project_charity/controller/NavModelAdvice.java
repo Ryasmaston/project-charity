@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
         PiesPageController.class,
         ProfilePageController.class,
         CharityDashboardController.class,
+        AccountPageController.class,
         GivingPageController.class
 })
 @RequiredArgsConstructor

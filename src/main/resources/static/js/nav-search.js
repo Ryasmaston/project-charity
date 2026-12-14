@@ -24,7 +24,7 @@
 
     function showNote(text) {
         const li = document.createElement('li');
-        li.className = 'px-3 py-2 text-stone-500';
+        li.className = 'px-3 py-2.5 text-center text-stone-500';
         li.textContent = text;
         list.replaceChildren(li);
         list.classList.remove('hidden');
@@ -44,16 +44,41 @@
             a.id = `nav-search-result-${i}`;
             a.setAttribute('role', 'option');
             a.href = `/charities/${result.registeredNumber}`;
-            a.className = 'flex items-baseline justify-between gap-3 px-3 py-2 hover:bg-stone-50 aria-selected:bg-emerald-50';
+            a.className = 'flex items-baseline justify-between gap-3 rounded-md px-3 py-2 text-stone-700 transition-colors hover:bg-stone-100 aria-selected:bg-emerald-50 aria-selected:text-emerald-800';
             const name = document.createElement('span');
+            name.className = 'min-w-0 truncate font-medium';
+            name.title = result.name;
             name.textContent = result.name;
             const number = document.createElement('span');
-            number.className = 'text-xs text-stone-400 tabular-nums';
+            number.className = 'shrink-0 text-xs text-stone-400 tabular-nums';
             number.textContent = result.registeredNumber;
             a.append(name, number);
             li.append(a);
             return li;
         }));
+        list.classList.remove('hidden');
+        input.setAttribute('aria-expanded', 'true');
+        active = -1;
+    }
+
+    // Placeholder rows while a search is in flight (skeleton styles in static/css/motion.css)
+    function showSkeleton() {
+        const rows = [70, 55, 80].map(width => {
+            const li = document.createElement('li');
+            li.className = 'flex items-center justify-between gap-3 px-3 py-2.5';
+            li.setAttribute('aria-hidden', 'true');
+            const name = document.createElement('span');
+            name.className = 'skeleton h-3.5';
+            name.style.width = `${width}%`;
+            const number = document.createElement('span');
+            number.className = 'skeleton h-3 w-12';
+            li.append(name, number);
+            return li;
+        });
+        const note = document.createElement('li');
+        note.className = 'sr-only';
+        note.textContent = 'Searching…';
+        list.replaceChildren(note, ...rows);
         list.classList.remove('hidden');
         input.setAttribute('aria-expanded', 'true');
         active = -1;
@@ -71,7 +96,7 @@
     async function search(query) {
         controller?.abort();
         controller = new AbortController();
-        showNote('Searching…');
+        showSkeleton();
         try {
             const res = await fetch(`/api/charities/search?q=${encodeURIComponent(query)}`,
                 { headers: { Accept: 'application/json' }, signal: controller.signal });
