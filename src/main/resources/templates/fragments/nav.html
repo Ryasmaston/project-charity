@@ -27,7 +27,7 @@
                    role="combobox" aria-autocomplete="list" aria-controls="nav-search-results" aria-expanded="false"
                    class="w-full rounded-md border border-stone-300 px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
             <ul id="nav-search-results" role="listbox" aria-label="Matching charities"
-                class="absolute inset-x-0 top-full z-10 mt-1 hidden max-h-80 overflow-y-auto rounded-md border border-stone-200 bg-white text-sm shadow-lg"></ul>
+                class="absolute inset-x-0 top-full z-10 mt-2 hidden max-h-80 space-y-0.5 overflow-y-auto rounded-lg border border-stone-200 bg-white p-1 text-sm shadow-xl shadow-stone-900/10"></ul>
         </form>
         <div class="flex items-center gap-5 text-sm">
             <a th:replace="~{fragments/nav :: link('/', 'Home', ${active == 'home'})}"></a>
