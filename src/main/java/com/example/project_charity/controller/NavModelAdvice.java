@@ -4,6 +4,7 @@ import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.GiverTierThresholds;
+import com.example.project_charity.service.Milestone;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -50,7 +51,8 @@ public class NavModelAdvice {
         return userRepository.findByAuth0Id(principal.getSubject()).map(User::getBalancePence).orElse(null);
     }
 
-    // The giver tier ring around the balance badge, from everything the user has given. Null for no badge.
+    // The giver tier ring around the balance badge, from what the user has given and done (GiverTierThresholds).
+    // Null for no badge.
     @ModelAttribute("navStanding")
     public GiverTierThresholds.Standing navStanding(@AuthenticationPrincipal OidcUser principal) {
         if (!isUser(principal)) {
@@ -58,7 +60,8 @@ public class NavModelAdvice {
         }
         return userRepository.findByAuth0Id(principal.getSubject())
                 .map(user -> tierThresholds.getIfAvailable(GiverTierThresholds::new)
-                        .standingFor(userRepository.totalGivenPence(user.getId())))
+                        .standingFor(userRepository.totalGivenPence(user.getId()),
+                                Milestone.fromNames(userRepository.milestoneNames(user.getId()))))
                 .orElse(null);
     }
 

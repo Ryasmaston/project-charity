@@ -79,4 +79,23 @@ class UserRepositoryTest {
                 new User(null, "other_user", "repo-test@example.com", 0)))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
+
+    // user_milestones (giver tiers): one row per milestone, and gone with the user
+    @Test
+    void recordingAMilestoneTwiceKeepsOneRow() {
+        userRepository.recordMilestone(saved.getId(), "MADE_PIE");
+        userRepository.recordMilestone(saved.getId(), "MADE_PIE");
+        userRepository.recordMilestone(saved.getId(), "SAVED_CHARITY");
+
+        assertThat(userRepository.milestoneNames(saved.getId())).containsExactlyInAnyOrder("MADE_PIE", "SAVED_CHARITY");
+    }
+
+    @Test
+    void deletingTheUserDeletesTheirMilestones() {
+        userRepository.recordMilestone(saved.getId(), "MADE_PIE");
+        userRepository.delete(saved);
+        userRepository.flush();
+
+        assertThat(userRepository.milestoneNames(saved.getId())).isEmpty();
+    }
 }

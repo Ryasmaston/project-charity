@@ -67,6 +67,48 @@
         </form>
     </section>
 
+    <!-- Getting started: users below Bronze earn it by doing each of these once (docs/specs/giver-tiers.md).
+         Rendered from navStanding (NavModelAdvice); refreshStanding() below ticks steps off after a donation or a new
+         pie, and swaps in a "you're Bronze" message when the last one is done. Steps still to do come first. -->
+    <section id="getting-started" th:if="${navStanding != null and navStanding.gettingStarted()}"
+             class="scroll-mt-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm" aria-labelledby="getting-started-title">
+        <div id="getting-started-body">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <h2 id="getting-started-title" class="text-lg font-semibold">Get started</h2>
+                    <p class="mt-1 text-sm text-stone-500">Try each of these once to earn your Bronze Badge.</p>
+                </div>
+                <span aria-hidden="true" class="tier-bronze rounded-full px-3 py-1 text-sm font-medium text-emerald-700">Bronze</span>
+            </div>
+            <div class="mt-4 flex items-center gap-3">
+                <div class="h-2 flex-1 overflow-hidden rounded-full bg-stone-100" role="progressbar" aria-label="Getting started"
+                     aria-valuemin="0" th:attr="aria-valuemax=${navStanding.steps().size()},aria-valuenow=${navStanding.stepsDone()}">
+                    <div id="getting-started-bar" class="h-full rounded-full bg-emerald-600 transition-all"
+                         th:style="'width: ' + ${navStanding.stepsDone() * 100 / navStanding.steps().size()} + '%'"></div>
+                </div>
+                <p id="getting-started-count" class="text-sm tabular-nums text-stone-500"
+                   th:text="${navStanding.stepsDone()} + ' of ' + ${navStanding.steps().size()} + ' done'">2 of 4 done</p>
+            </div>
+            <ol id="getting-started-steps" class="mt-4 space-y-2 text-sm">
+                <th:block th:each="pass : ${ {false, true} }">
+                    <li th:each="s : ${navStanding.steps()}" th:if="${s.done() == pass}" th:attr="data-step=${s.step().name()}"
+                        class="flex items-start gap-3">
+                        <span th:if="${s.done()}" class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs text-white">✓</span>
+                        <span th:unless="${s.done()}" class="h-6 w-6 shrink-0 rounded-full border-2 border-stone-300"></span>
+                        <span th:if="${s.done()}" class="leading-6 text-stone-400 line-through">
+                            <span th:text="${s.step().label}">Make a pie</span><span class="sr-only">, done</span>
+                        </span>
+                        <div th:unless="${s.done()}">
+                            <a th:href="${s.step().href}" th:text="${s.step().label}"
+                               class="font-medium leading-6 text-emerald-700 hover:underline">Make a pie</a>
+                            <p class="text-stone-500" th:text="${s.step().description}">Split one donation across several charities you choose.</p>
+                        </div>
+                    </li>
+                </th:block>
+            </ol>
+        </div>
+    </section>
+
     <!-- Pies: saved splits of money across several charities (users only) -->
     <section id="pies-section" class="hidden">
         <div class="flex items-baseline justify-between">
@@ -900,6 +942,110 @@
 
     // ---------- Page ----------
 
+    // ----- Getting started (the card is rendered on the server, from navStanding) -----
+
+    let rendered = false; // whether render() has run once, i.e. this render follows something the user did
+
+    // Re-reads the user's steps after something on this page may have completed one (a donation, a new pie).
+    // When the last is done, the card says so and the header badge gets its Bronze ring.
+    async function refreshStanding() {
+        const card = $('getting-started');
+        if (!card || card.dataset.reached) return;
+        let standing;
+        try {
+            standing = await api('GET', '/api/users/me/standing');
+        } catch (e) {
+            return; // the card just stays as it was
+        }
+        if (standing.tier !== 'NONE') {
+            reachedTier(card, standing);
+            return;
+        }
+        const total = standing.steps.length;
+        $('getting-started-bar').style.width = `${standing.stepsDone * 100 / total}%`;
+        $('getting-started-count').textContent = `${standing.stepsDone} of ${total} done`;
+        card.querySelector('[role=progressbar]').setAttribute('aria-valuenow', standing.stepsDone);
+        const ordered = [...standing.steps.filter(s => !s.done), ...standing.steps.filter(s => s.done)];
+        $('getting-started-steps').replaceChildren(...ordered.map(stepItem));
+        donationStepLink();
+    }
+
+    // One step, as the server renders it (index.html, #getting-started-steps)
+    function stepItem(step) {
+        const li = document.createElement('li');
+        li.className = 'flex items-start gap-3';
+        li.dataset.step = step.step;
+        const mark = document.createElement('span');
+        if (step.done) {
+            mark.className = 'grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs text-white';
+            mark.textContent = '✓';
+            const label = document.createElement('span');
+            label.className = 'leading-6 text-stone-400 line-through';
+            const sr = document.createElement('span');
+            sr.className = 'sr-only';
+            sr.textContent = ', done';
+            label.append(step.label, sr);
+            li.append(mark, label);
+        } else {
+            mark.className = 'h-6 w-6 shrink-0 rounded-full border-2 border-stone-300';
+            const text = document.createElement('div');
+            const link = document.createElement('a');
+            link.href = step.href;
+            link.className = 'font-medium leading-6 text-emerald-700 hover:underline';
+            link.textContent = step.label;
+            const description = document.createElement('p');
+            description.className = 'text-stone-500';
+            description.textContent = step.description;
+            text.append(link, description);
+            li.append(mark, text);
+        }
+        return li;
+    }
+
+    // "Make a donation" points at the saved charities below, where there's a Donate button on each; with none saved
+    // yet, it stays on Discover (GettingStartedStep), to find one and donate from its page
+    function donationStepLink() {
+        const link = document.querySelector('#getting-started-steps [data-step=MAKE_DONATION] a');
+        if (link) link.href = savedCharities.length ? '/#charities-section' : '/discover';
+    }
+
+    function reachedTier(card, standing) {
+        card.dataset.reached = 'true';
+        const body = $('getting-started-body');
+        body.className = 'flex flex-wrap items-center justify-between gap-4';
+        const text = document.createElement('div');
+        const title = document.createElement('h2');
+        title.id = 'getting-started-title';
+        title.className = 'text-lg font-semibold';
+        title.textContent = `You're now a ${standing.tierLabel}!`;
+        const next = document.createElement('p');
+        next.className = 'mt-1 text-sm text-stone-500';
+        next.textContent = `Next: ${standing.progress}. See all your giving on `;
+        const giving = document.createElement('a');
+        giving.href = '/giving';
+        giving.className = 'text-emerald-700 hover:underline';
+        giving.textContent = 'Your giving';
+        next.append(giving, '.');
+        text.append(title, next);
+        const ring = document.createElement('span');
+        ring.setAttribute('aria-hidden', 'true');
+        ring.className = `${standing.cssClass} rounded-full px-3 py-1 text-sm font-medium text-emerald-700`;
+        ring.textContent = standing.tierLabel.replace(' giver', '');
+        body.replaceChildren(text, ring);
+        card.setAttribute('role', 'status');
+
+        // The header's balance badge (fragments/nav.html) gets its ring now, not on the next page load
+        const badge = document.querySelector('a[href="/profile#top-up"]');
+        if (badge) {
+            badge.classList.add(standing.cssClass);
+            badge.title = standing.badgeTooltip;
+            const sr = document.createElement('span');
+            sr.className = 'sr-only';
+            sr.textContent = `, ${standing.tierLabel}`;
+            $('nav-balance').after(sr);
+        }
+    }
+
     async function render() {
         me = await loadMe();
 
@@ -932,6 +1078,7 @@
             savedCharities = await api('GET', '/api/users/me/saved-charities');
             knownCharities = [...savedCharities];
             renderCharities(savedCharities);
+            donationStepLink();
         } else if (me.type === 'CHARITY') {
             // Charity accounts can't save charities, so they see the most-supported ones; GET /api/charities is paged
             $('charities-title').textContent = 'Charities';
@@ -941,7 +1088,10 @@
         show('pies-section', me.type === 'USER');
         if (me.type === 'USER') {
             renderPies(await api('GET', '/api/users/me/pies'));
+            // The page loads with the card already up to date; later renders follow an action that may have done a step
+            if (rendered) await refreshStanding();
         }
+        rendered = true;
     }
 
     async function chooseType(body) {

@@ -9,8 +9,8 @@ import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.DonationTimeline;
-import com.example.project_charity.service.GiverTier;
 import com.example.project_charity.service.GiverTierThresholds;
+import com.example.project_charity.service.Milestone;
 import com.example.project_charity.service.GivingPortfolio;
 import com.example.project_charity.service.GivingPortfolio.CauseGiving;
 import com.example.project_charity.service.GivingPortfolio.CharityGiving;
@@ -30,10 +30,13 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
@@ -92,19 +95,22 @@ class GivingPageControllerWebTest {
                 DonationTimeline.of(List.of(t), NOW),
                 List.of(new ScheduleSummary(4L, ScheduleTargetType.CHARITY, "Oxfam", 500, ScheduleFrequency.WEEKLY,
                         1, null, LocalDate.of(2026, 12, 14), ScheduleStatus.ACTIVE, null, List.of())),
-                new GiverTierThresholds().standingFor(1750));
+                new GiverTierThresholds().standingFor(1750, Set.of(Milestone.CHOSE_CAUSES)));
     }
 
     private static GivingPortfolio empty() {
         return new GivingPortfolio(0, 0, 0, 0, List.of(), List.of(), List.of(), List.of(),
-                DonationTimeline.of(List.of(), NOW), List.of(), new GiverTierThresholds().standingFor(0));
+                DonationTimeline.of(List.of(), NOW), List.of(), new GiverTierThresholds().standingFor(0, Set.of()));
     }
 
-    private static GivingPortfolio withStanding(long totalGivenPence) {
+    // Every step and a schedule done: the tier is then down to the money
+    private static final Set<Milestone> ALL = EnumSet.allOf(Milestone.class);
+
+    private static GivingPortfolio withStanding(long totalGivenPence, Set<Milestone> milestones) {
         GivingPortfolio e = empty();
         return new GivingPortfolio(totalGivenPence, e.donationCount(), e.charityCount(), e.monthlyScheduledPence(),
                 e.byCharity(), e.byCause(), e.charitySlices(), e.causeSlices(), e.timeline(), e.upcoming(),
-                new GiverTierThresholds().standingFor(totalGivenPence));
+                new GiverTierThresholds().standingFor(totalGivenPence, milestones));
     }
 
     @Test
@@ -162,42 +168,65 @@ class GivingPageControllerWebTest {
                         "<a href=\"/profile\" class=\"text-stone-500 hover:text-stone-900\">Profile</a>")));
     }
 
-    // Below Bronze: no ring or tier name, just how far there is to go
+    // Below Bronze: no ring or tier name, just the Getting started steps, linking to the home page's card
     @Test
-    void noTierShowsTheWayToBronze() throws Exception {
-        when(givingService.portfolioFor(7L)).thenReturn(portfolio());   // £17.50 given
+    void noTierShowsTheStepsToBronze() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(portfolio());   // causes chosen and £17.50 given: 2 of 4
 
         mvc.perform(get("/giving").with(asAlice()))
                 .andExpect(content().string(containsString("<div id=\"total-given-tile\" class=\"rounded-xl bg-emerald-600 p-6 text-white shadow-sm\">")))
                 .andExpect(content().string(not(containsString("id=\"giver-tier\""))))
-                .andExpect(content().string(containsString("£32.50 to Bronze")));
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<a href=\"/#getting-started\"\\s+class=\"[^\"]*\">2 of 4 steps to Bronze</a>.*")));
+    }
+
+    // Bronze with enough for Silver but no schedule: the progress line links to the schedule form
+    @Test
+    void missingScheduleLinksToTheScheduleForm() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(withStanding(30_000,
+                EnumSet.of(Milestone.CHOSE_CAUSES, Milestone.SAVED_CHARITY, Milestone.MADE_PIE)));
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(content().string(containsString("tier-tile tier-bronze")))
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<a href=\"/profile#schedules\"\\s+class=\"[^\"]*\">Set up a scheduled donation to reach Silver</a>.*")));
+    }
+
+    @Test
+    void moneyAndScheduleMissingAreBothNamed() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(withStanding(21_000,
+                EnumSet.of(Milestone.CHOSE_CAUSES, Milestone.SAVED_CHARITY, Milestone.MADE_PIE)));
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(content().string(containsString("<span>£40.00 and a scheduled donation to Silver</span>")));
     }
 
     @Test
     void tileShowsTheTierRingNameAndProgress() throws Exception {
-        when(givingService.portfolioFor(7L)).thenReturn(withStanding(124_000));   // £1,240: Gold
+        when(givingService.portfolioFor(7L)).thenReturn(withStanding(124_000, ALL));   // £1,240: Gold
 
         mvc.perform(get("/giving").with(asAlice()))
                 .andExpect(content().string(containsString("class=\"rounded-xl bg-emerald-600 p-6 text-white shadow-sm tier-tile tier-gold\"")))
                 .andExpect(content().string(containsString(">Gold giver</p>")))
-                .andExpect(content().string(containsString("£3,760.00 to Diamond")));
+                .andExpect(content().string(containsString("<span>£3,760.00 to Diamond</span>")));
     }
 
     @Test
     void diamondIsTheTopTier() throws Exception {
-        when(givingService.portfolioFor(7L)).thenReturn(withStanding(500_000));
+        when(givingService.portfolioFor(7L)).thenReturn(withStanding(500_000, ALL));
 
         mvc.perform(get("/giving").with(asAlice()))
                 .andExpect(content().string(containsString("tier-tile tier-diamond")))
                 .andExpect(content().string(containsString(">Diamond giver</p>")))
-                .andExpect(content().string(containsString(">Top tier</p>")));
+                .andExpect(content().string(containsString("<span>Top tier</span>")));
     }
 
     // The header's balance badge gets the ring too, named in its tooltip and for screen readers
     @Test
     void headerBadgeShowsTheTier() throws Exception {
         when(givingService.portfolioFor(7L)).thenReturn(empty());
-        when(userRepository.totalGivenPence(7L)).thenReturn(30_000L);   // £300: Silver
+        when(userRepository.totalGivenPence(7L)).thenReturn(30_000L);   // £300 and a schedule: Silver
+        when(userRepository.milestoneNames(7L)).thenReturn(List.of("SET_UP_SCHEDULE"));
 
         mvc.perform(get("/giving").with(asAlice()))
                 .andExpect(content().string(containsString("tier-silver")))
@@ -206,14 +235,17 @@ class GivingPageControllerWebTest {
                 .andExpect(content().string(containsString("@import url(\"/css/tiers.css\");")));
     }
 
+    // Below Bronze: no ring, and the tooltip counts the Getting started steps left
     @Test
     void headerBadgeHasNoRingBelowBronze() throws Exception {
         when(givingService.portfolioFor(7L)).thenReturn(empty());
         when(userRepository.totalGivenPence(7L)).thenReturn(4_999L);
+        when(userRepository.milestoneNames(7L)).thenReturn(List.of("SAVED_CHARITY"));
 
         mvc.perform(get("/giving").with(asAlice()))
                 .andExpect(content().string(containsString("<span id=\"nav-balance\"")))
                 .andExpect(content().string(not(containsString("tier-bronze"))))
+                .andExpect(content().string(containsString("title=\"2 steps to Bronze\"")))
                 .andExpect(content().string(not(containsString(" giver · "))));
     }
 

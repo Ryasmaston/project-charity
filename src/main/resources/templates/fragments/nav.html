@@ -42,11 +42,12 @@
             <th:block th:if="${navCharity}">
                 <a th:replace="~{fragments/nav :: link('/dashboard', 'Dashboard', ${active == 'dashboard'})}"></a>
             </th:block>
-            <!-- The giver tier (navStanding) rings the badge; the tooltip and screen reader text name it -->
+            <!-- The giver tier (navStanding) rings the badge; the tooltip and screen reader text name it.
+                 Below Bronze there's no ring, and the tooltip says how many Getting started steps are left -->
             <a th:if="${navBalancePence != null}" href="/profile#top-up"
                th:with="tier=${navStanding != null} ? ${navStanding.tier()} : null"
                th:classappend="${tier != null and tier.cssClass != null} ? ${tier.cssClass}"
-               th:title="${tier != null and tier.label != null} ? ${tier.label} + ' · £' + ${#numbers.formatDecimal(navStanding.totalGivenPence() / 100.0, 1, 'COMMA', 2, 'POINT')} + ' given'"
+               th:title="${navStanding != null} ? ${navStanding.badgeTooltip()}"
                class="flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 font-medium text-emerald-700 hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">
                 <span id="nav-balance" class="tabular-nums"
                       th:text="'£' + ${#numbers.formatDecimal(navBalancePence / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</span>
