@@ -4,6 +4,7 @@ import com.example.project_charity.config.SecurityConfig;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
+import com.example.project_charity.service.GiverTier;
 import com.example.project_charity.service.GiverTierThresholds;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +62,7 @@ class GiverStandingControllerWebTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tier").value("NONE"))
                 .andExpect(jsonPath("$.tierLabel").doesNotExist())
+                .andExpect(jsonPath("$.tagline").doesNotExist())
                 .andExpect(jsonPath("$.progress").value("2 of 4 steps to Bronze"))
                 .andExpect(jsonPath("$.badgeTooltip").value("2 steps to Bronze"))
                 .andExpect(jsonPath("$.stepsDone").value(2))
@@ -83,6 +85,7 @@ class GiverStandingControllerWebTest {
         mvc.perform(get("/api/users/me/standing").with(asAlice()))
                 .andExpect(jsonPath("$.tier").value("BRONZE"))
                 .andExpect(jsonPath("$.tierLabel").value("Bronze giver"))
+                .andExpect(jsonPath("$.tagline").value(GiverTier.BRONZE.getTagline()))
                 .andExpect(jsonPath("$.cssClass").value("tier-bronze"))
                 .andExpect(jsonPath("$.progress").value("£247.50 and a scheduled donation to Silver"));
     }

@@ -29,17 +29,13 @@
             </div>
             <p id="total-given" class="text-3xl font-semibold tabular-nums"
                th:text="'£' + ${#numbers.formatDecimal(p.totalGivenPence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</p>
-            <!-- What's left for the next tier. Below Bronze it links to the home page's Getting started card;
-                 when only a schedule is missing, to the schedule form -->
+            <!-- What's left for the next tier; the ladder below says what each tier needs and links to where it's done -->
             <p id="tier-progress" class="mt-1 text-xs text-emerald-100">
-                <a th:if="${standing.gettingStarted()}" href="/#getting-started"
-                   class="underline underline-offset-2 hover:text-white" th:text="${standing.progress()}">2 of 4 steps to Bronze</a>
-                <a th:if="${!standing.gettingStarted() and standing.needsSchedule() and standing.toNextPence() == 0}"
-                   href="/profile#schedules" class="underline underline-offset-2 hover:text-white"
-                   th:text="${standing.progress()}">Set up a scheduled donation to reach Silver</a>
-                <span th:unless="${standing.gettingStarted() or (standing.needsSchedule() and standing.toNextPence() == 0)}"
-                      th:text="${standing.progress()}">£260.00 to Diamond</span>
+                <a href="#tiers" class="underline underline-offset-2 hover:text-white"
+                   th:text="${standing.progress()}">£260.00 to Diamond</a>
             </p>
+            <p th:if="${tier.tagline != null}" id="tier-tagline" class="mt-2 text-xs italic text-emerald-50"
+               th:text="${tier.tagline}">You're the golden crust that holds good causes together.</p>
         </div>
         <div class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
             <p class="text-sm text-stone-500">Charities supported</p>
@@ -55,6 +51,59 @@
                th:text="'£' + ${#numbers.formatDecimal(p.monthlyScheduledPence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</p>
             <p class="text-xs text-stone-500">a month, on average</p>
         </div>
+    </section>
+
+    <!-- The tier ladder (GiverTierThresholds.Standing.ladder): every tier, what it needs, what's done and what's next.
+         Status is written out ("Earned", "Next"), not shown by colour alone -->
+    <section id="tiers" class="scroll-mt-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm"
+             th:with="standing=${p.standing()}">
+        <h2 class="text-lg font-semibold text-stone-900">Your tier</h2>
+        <p class="mt-1 text-sm text-stone-500">Each tier is a bigger slice of the pie. Tiers never go down, and Silver and up don't need Bronze's steps.</p>
+        <ol id="tier-ladder" class="mt-5 space-y-3">
+            <li th:each="rung : ${standing.ladder()}" th:attr="data-tier=${rung.tier().name()}"
+                class="rounded-lg border p-4"
+                th:classappend="${rung.next()} ? 'border-emerald-500 bg-emerald-50/40 ring-1 ring-emerald-500'
+                                 : (${rung.earned()} ? 'border-stone-200' : 'border-stone-200 bg-stone-50/60')">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="flex items-start gap-3">
+                        <span aria-hidden="true" class="mt-0.5 shrink-0 rounded-full px-3 py-1 text-sm font-medium text-emerald-700"
+                              th:classappend="${rung.tier().cssClass}" th:text="${rung.tier().name}">Gold</span>
+                        <div>
+                            <h3 class="font-semibold" th:classappend="${rung.earned() or rung.next()} ? 'text-stone-900' : 'text-stone-600'"
+                                th:text="${rung.tier().label}">Gold giver</h3>
+                            <p class="text-sm italic text-stone-500" th:text="${rung.tier().tagline}">You're the golden crust that holds good causes together.</p>
+                        </div>
+                    </div>
+                    <span th:if="${rung.earned()}" class="rung-status inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-medium text-white">
+                        <span aria-hidden="true">✓</span> Earned
+                    </span>
+                    <span th:if="${rung.next()}" class="rung-status rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">Next</span>
+                </div>
+                <ul class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                    <li th:each="req : ${rung.requirements()}" class="flex items-start gap-2">
+                        <span th:if="${req.done()}" aria-hidden="true"
+                              class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-[10px] text-white">✓</span>
+                        <span th:unless="${req.done()}" aria-hidden="true"
+                              class="mt-0.5 h-4 w-4 shrink-0 rounded-full border-2 border-stone-300"></span>
+                        <div class="min-w-0 flex-1">
+                            <a th:if="${!req.done() and req.href() != null}" th:href="${req.href()}"
+                               class="text-emerald-700 hover:underline" th:text="${req.label()}">A scheduled donation</a>
+                            <span th:unless="${!req.done() and req.href() != null}"
+                                  th:classappend="${req.done()} ? 'text-stone-700' : 'text-stone-600'"
+                                  th:text="${req.label()}">£1,000 given</span><span th:if="${req.done()}" class="sr-only">, done</span>
+                            <th:block th:if="${req.money() and !req.done()}">
+                                <div class="mt-1.5 h-1.5 w-full max-w-48 overflow-hidden rounded-full bg-stone-200" role="progressbar"
+                                     th:attr="aria-label=${req.label()},aria-valuemin=0,aria-valuemax=${req.targetPence()},aria-valuenow=${req.givenPence()}">
+                                    <div class="h-full rounded-full bg-emerald-600" th:style="'width: ' + ${req.percent()} + '%'"></div>
+                                </div>
+                                <p class="mt-1 text-xs tabular-nums text-stone-500"
+                                   th:text="${req.progressText()}">£212.50 of £1,000</p>
+                            </th:block>
+                        </div>
+                    </li>
+                </ul>
+            </li>
+        </ol>
     </section>
 
     <!-- Nothing given yet: the sections below would all be empty -->

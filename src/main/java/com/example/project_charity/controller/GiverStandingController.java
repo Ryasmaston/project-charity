@@ -26,11 +26,12 @@ public class GiverStandingController {
     public record StepResponse(String step, String label, String description, String href, boolean done) {
     }
 
-    /** tier: a GiverTier name. tierLabel and cssClass are null below Bronze. */
-    public record StandingResponse(String tier, String tierLabel, String cssClass, String progress, String badgeTooltip,
-                                   int stepsDone, List<StepResponse> steps) {
+    /** tier: a GiverTier name. tierLabel, tagline and cssClass are null below Bronze. */
+    public record StandingResponse(String tier, String tierLabel, String tagline, String cssClass, String progress,
+                                   String badgeTooltip, int stepsDone, List<StepResponse> steps) {
         static StandingResponse from(Standing s) {
-            return new StandingResponse(s.tier().name(), s.tier().getLabel(), s.tier().getCssClass(), s.progress(),
+            return new StandingResponse(s.tier().name(), s.tier().getLabel(), s.tier().getTagline(),
+                    s.tier().getCssClass(), s.progress(),
                     s.badgeTooltip(), s.stepsDone(),
                     s.steps().stream().map(st -> new StepResponse(st.step().name(), st.step().getLabel(),
                             st.step().getDescription(), st.step().getHref(), st.done())).toList());

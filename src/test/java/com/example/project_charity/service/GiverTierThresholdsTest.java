@@ -1,5 +1,7 @@
 package com.example.project_charity.service;
 
+import com.example.project_charity.service.GiverTierThresholds.Requirement;
+import com.example.project_charity.service.GiverTierThresholds.Rung;
 import com.example.project_charity.service.GiverTierThresholds.Standing;
 import com.example.project_charity.service.GiverTierThresholds.StepStatus;
 import org.junit.jupiter.api.Test;
@@ -137,10 +139,93 @@ class GiverTierThresholdsTest {
     }
 
     @Test
-    void namesLabelsAndRingClasses() {
+    void namesLabelsTaglinesAndRingClasses() {
         assertThat(GiverTier.GOLD.getLabel()).isEqualTo("Gold giver");
+        assertThat(GiverTier.SILVER.getTagline()).isEqualTo("Your daily slice: giving is part of your everyday.");
         assertThat(GiverTier.DIAMOND.getCssClass()).isEqualTo("tier-diamond");
         assertThat(GiverTier.NONE.getLabel()).isNull();
+        assertThat(GiverTier.NONE.getTagline()).isNull();
         assertThat(GiverTier.NONE.getCssClass()).isNull();
+        assertThat(GiverTier.values()).filteredOn(t -> t != GiverTier.NONE).allSatisfy(t -> assertThat(t.getTagline()).isNotBlank());
+    }
+
+    // The ladder: Bronze to Diamond, in order. Bronze is the steps; the rest are money and a schedule
+    @Test
+    void ladderListsEveryTierWithWhatItNeeds() {
+        Standing s = thresholds.standingFor(0, Set.of(CHOSE_CAUSES));
+
+        assertThat(s.ladder()).extracting(Rung::tier)
+                .containsExactly(GiverTier.BRONZE, GiverTier.SILVER, GiverTier.GOLD, GiverTier.DIAMOND);
+        Rung bronze = s.ladder().get(0);
+        assertThat(bronze.next()).isTrue();
+        assertThat(bronze.earned()).isFalse();
+        assertThat(bronze.requirements()).extracting(Requirement::label)
+                .containsExactly("Choose your causes", "Save a charity", "Make a donation", "Make a pie");
+        assertThat(bronze.requirements()).extracting(Requirement::done).containsExactly(true, false, false, false);
+        assertThat(bronze.requirements()).extracting(Requirement::href)
+                .containsExactly("/profile#causes", "/discover", "/discover", "/#pies-section");
+        assertThat(bronze.requirements()).noneMatch(Requirement::money);
+
+        Rung gold = s.ladder().get(2);
+        assertThat(gold.earned()).isFalse();
+        assertThat(gold.next()).isFalse();
+        assertThat(gold.requirements()).extracting(Requirement::label).containsExactly("£1,000 given", "A scheduled donation");
+        Requirement schedule = gold.requirements().get(1);
+        assertThat(schedule.done()).isFalse();
+        assertThat(schedule.href()).isEqualTo("/profile#schedules");
+        assertThat(schedule.money()).isFalse();
+    }
+
+    // A Gold giver: Bronze to Gold earned, Diamond next, its money part way
+    @Test
+    void ladderMarksEarnedAndNextTiers() {
+        Standing s = thresholds.standingFor(124_000, with(STEPS, SET_UP_SCHEDULE));
+
+        assertThat(s.ladder()).extracting(Rung::earned).containsExactly(true, true, true, false);
+        assertThat(s.ladder()).extracting(Rung::next).containsExactly(false, false, false, true);
+
+        Requirement money = s.ladder().get(3).requirements().get(0);
+        assertThat(money.money()).isTrue();
+        assertThat(money.done()).isFalse();
+        assertThat(money.givenPence()).isEqualTo(124_000);
+        assertThat(money.targetPence()).isEqualTo(500_000);
+        assertThat(money.percent()).isEqualTo(24);
+        assertThat(money.progressText()).isEqualTo("£1,240.00 of £5,000");
+        assertThat(s.ladder().get(3).requirements().get(1).done()).isTrue();
+
+        // Silver's money is done, and capped at its target
+        Requirement silverMoney = s.ladder().get(1).requirements().get(0);
+        assertThat(silverMoney.done()).isTrue();
+        assertThat(silverMoney.givenPence()).isEqualTo(25_000);
+        assertThat(silverMoney.percent()).isEqualTo(100);
+    }
+
+    // Silver without the Bronze steps: Bronze still shows as earned, with its steps as they are
+    @Test
+    void bronzeIsEarnedThroughAHigherTier() {
+        Standing s = thresholds.standingFor(30_000, EnumSet.of(SET_UP_SCHEDULE));
+
+        assertThat(s.tier()).isEqualTo(GiverTier.SILVER);
+        Rung bronze = s.ladder().get(0);
+        assertThat(bronze.earned()).isTrue();
+        assertThat(bronze.next()).isFalse();
+        assertThat(bronze.requirements()).extracting(Requirement::done).containsExactly(false, false, true, false);
+        assertThat(s.ladder().get(2).next()).isTrue();
+    }
+
+    @Test
+    void diamondHasNoNextRung() {
+        Standing s = thresholds.standingFor(500_000, with(STEPS, SET_UP_SCHEDULE));
+
+        assertThat(s.ladder()).allMatch(Rung::earned).noneMatch(Rung::next);
+    }
+
+    // The ladder follows giving.tiers.* too
+    @Test
+    void ladderUsesTheConfiguredAmounts() {
+        thresholds.setGold(500);
+
+        assertThat(thresholds.standingFor(0, Set.of()).ladder().get(2).requirements().get(0).label())
+                .isEqualTo("£500 given");
     }
 }
