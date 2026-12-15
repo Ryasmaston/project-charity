@@ -1,6 +1,7 @@
 package com.example.project_charity.config;
 
 import com.example.project_charity.security.AccountRoleResolver;
+import com.example.project_charity.security.PendingAccountRedirectFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,6 +15,7 @@ import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.logout.LogoutHandler;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -38,6 +40,8 @@ public class SecurityConfig {
                                          OAuth2UserService<OidcUserRequest, OidcUser> oidcUserService) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
+                // Accounts still choosing a type are kept on the home page until they've chosen
+                .addFilterBefore(new PendingAccountRedirectFilter(), AuthorizationFilter.class)
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/images/**", "/error").permitAll()
                         // The profile page belongs to user accounts (it always shows the logged-in user's own profile),

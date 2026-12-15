@@ -1,0 +1,218 @@
+/* First-login flow: the home page's account type question (index.html #onboarding, for pending accounts) and the
+   welcome page's one-question-at-a-time preferences (welcome.html, fragments/preferences.html in "welcome" mode).
+   These screens have no header: just the question and its options. Motion: static/js/onboarding.js. */
+
+/* The whole screen belongs to the question */
+.setup-main {
+    width: 100%;
+    max-width: 42rem;
+    margin-inline: auto;
+    padding: clamp(2.5rem, 14vh, 9rem) 1.5rem 4rem;
+}
+/* The home page for a pending account: only the onboarding question, and none of motion.css's page entrance */
+.setup-home > :not(#onboarding) { display: none !important; }
+.setup-home > * { animation: none; }
+
+/* The question is the page's headline */
+.step-question {
+    display: block;
+    padding: 0;
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 600;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    color: #1c1917;
+    text-wrap: balance;
+    outline: none;
+}
+.step-hint {
+    margin-top: 1rem;
+    max-width: 46ch;
+    font-size: 1.0625rem;
+    color: #78716c;
+}
+
+/* Progress: one bar per question, its name underneath */
+.step-track {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 5.5rem);
+    gap: .375rem;
+    font-size: .75rem;
+    color: #a8a29e;
+}
+.step-track li::before {
+    content: "";
+    display: block;
+    height: .25rem;
+    margin-bottom: .375rem;
+    border-radius: 999px;
+    background: linear-gradient(#059669, #059669) no-repeat 0 0 / 0% 100%, #e7e5e4;
+    transition: background-size 500ms cubic-bezier(.65, 0, .35, 1);
+}
+.step-track li.is-done::before,
+.step-track li[aria-current]::before { background-size: 100% 100%; }
+.step-track li { transition: color 300ms ease; }
+.step-track li[aria-current] { color: #1c1917; font-weight: 500; }
+.step-track li.is-done { color: #57534e; }
+
+/* The questions: stacked without JS, one at a time with it. html.js is set in welcome.html's <head> and the first
+   question is rendered as current, so the page never paints with all three showing. */
+.onboarding-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+html:not(.js) .onboarding-form fieldset + fieldset { margin-top: 3.5rem; }
+.js .onboarding-form fieldset:not(.is-current) { display: none; }
+
+/* Choices are tags you tap on and off */
+.onboarding-form .pref-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: 2.25rem;
+}
+.onboarding-form .pref-options label {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .5rem 1rem .5rem .875rem;
+    border: 1px solid #d6d3d1;
+    border-radius: 999px;
+    background: #fff;
+    font-size: .9375rem;
+    color: #44403c;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+.onboarding-form .pref-options label::before {
+    content: "";
+    width: .5rem;
+    height: .5rem;
+    border-radius: 999px;
+    background: #d6d3d1;
+    transition: background-color 150ms ease, transform 200ms cubic-bezier(.3, 1.6, .5, 1);
+}
+.onboarding-form .pref-options label:hover { border-color: #a8a29e; }
+.onboarding-form .pref-options label:active { transform: scale(.96); }
+.onboarding-form .pref-options label:has(input:checked) {
+    border-color: #059669;
+    background: #ecfdf5;
+    color: #065f46;
+}
+.onboarding-form .pref-options label:has(input:checked)::before { background: #059669; transform: scale(1.4); }
+.onboarding-form .pref-options label:has(input:focus-visible) { outline: 2px solid #059669; outline-offset: 2px; }
+.onboarding-form .pref-options input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+}
+
+/* Where: the UK / Global switch and the area lists sit below the question */
+.onboarding-form [data-step="where"] [role="group"] { margin-top: 2.25rem; }
+.onboarding-form [data-step="where"] .where-panel .pref-options { margin-top: 0; }
+
+/* Back on the left, Next / Skip / Save on the right */
+.step-nav {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid #e7e5e4;
+}
+.step-back {
+    padding: .625rem .25rem;
+    font-size: .875rem;
+    font-weight: 500;
+    color: #57534e;
+}
+.step-back:hover { color: #1c1917; }
+.step-next {
+    margin-left: auto;
+    padding: .625rem 1.25rem;
+    border: 1px solid #059669;
+    border-radius: .5rem;
+    background: #059669;
+    font-size: .875rem;
+    font-weight: 500;
+    color: #fff;
+}
+.step-next:hover { background: #047857; border-color: #047857; }
+.step-next.is-skip { background: #fff; border-color: #d6d3d1; color: #44403c; }
+.step-next.is-skip:hover { background: #fafaf9; border-color: #a8a29e; }
+.step-back:focus-visible, .step-next:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }
+
+/* Home page: "Are you here to give, or to receive?" */
+.type-choice {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    width: 100%;
+    padding: 1.25rem 1.5rem;
+    border: 1px solid #d6d3d1;
+    border-radius: .75rem;
+    background: #fff;
+    text-align: left;
+    transition: border-color 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+.type-choice:hover { border-color: #059669; background: #f7fdfa; transform: translateX(4px); }
+.type-choice:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }
+
+/* ---- Motion: one sequence per question (static/js/onboarding.js adds .is-entering / .is-leaving) ---- */
+
+/* Entering: question rises out of a mask, hint follows, options drop in one by one, the rest settles last */
+.setup-step.is-entering > .step-kicker {
+    animation: fade-up 500ms cubic-bezier(.16, 1, .3, 1) backwards;
+}
+.setup-step.is-entering .step-question {
+    animation: question-in 700ms cubic-bezier(.16, 1, .3, 1) 60ms backwards;
+}
+.setup-step.is-entering .step-hint {
+    animation: fade-up 600ms cubic-bezier(.16, 1, .3, 1) 140ms backwards;
+}
+.setup-step.is-entering .pref-options > label,
+.setup-step.is-entering .type-choice {
+    animation: option-in 520ms cubic-bezier(.34, 1.4, .64, 1) backwards;
+    animation-delay: calc(260ms + var(--i, 0) * 35ms);
+}
+.setup-step.is-entering > :not(.step-kicker, .step-question, .step-hint, .pref-options, .type-choices),
+.setup-step.is-entering .where-panel > :not(.pref-options) {
+    animation: fade-up 600ms cubic-bezier(.16, 1, .3, 1) 380ms backwards;
+}
+
+@keyframes question-in {
+    from { clip-path: inset(0 0 100% 0); transform: translateY(.45em); opacity: 0; }
+    40% { opacity: 1; }
+    to { clip-path: inset(0 0 -10% 0); }
+}
+@keyframes fade-up {
+    from { opacity: 0; transform: translateY(12px); }
+}
+@keyframes option-in {
+    from { opacity: 0; transform: translateY(14px) scale(.92); }
+}
+
+/* Leaving: everything slides away the way you're going, the question a beat behind its options */
+.setup-step.is-leaving > *,
+.setup-step.is-leaving .pref-options > label,
+.setup-step.is-leaving .type-choice {
+    animation: step-out 300ms cubic-bezier(.7, 0, .84, 0) forwards;
+}
+.setup-step.is-leaving .step-question { animation-delay: 60ms; }
+.setup-step.is-leaving .pref-options,
+.setup-step.is-leaving .type-choices { animation: none; }
+@keyframes step-out {
+    to { opacity: 0; transform: translateX(calc(var(--dir, 1) * -40px)); filter: blur(4px); }
+}
+
+/* The welcome page's progress, greeting and controls arrive with the first question and leave with the last */
+.setup-chrome { animation: fade-up 600ms cubic-bezier(.16, 1, .3, 1) var(--delay, 450ms) backwards; }
+.setup-chrome.is-leaving { animation: step-out 300ms cubic-bezier(.7, 0, .84, 0) forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+    .setup-step.is-entering *, .setup-step.is-leaving *,
+    .setup-chrome, .setup-chrome.is-leaving { animation: none !important; }
+    .step-track li::before { transition: none; }
+}

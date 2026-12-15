@@ -6,13 +6,20 @@
     Used by the profile page and the first-login welcome page. Each page puts its own heading around it.
     from: which page it is on ("profile" or "welcome"), so saving goes back to the right place (ProfilePageController).
     Needs the model from ProfilePageController.addPreferenceModel.
+    On the welcome page each fieldset is a step (data-step), asked one at a time by welcome.html's script,
+    with a question for a legend; the profile shows them all at once with short legends.
 -->
 <th:block th:fragment="form(from, submitLabel)">
-    <form method="post" action="/profile/preferences" class="mt-4 space-y-6">
+    <form method="post" action="/profile/preferences"
+          th:class="${from == 'welcome'} ? 'onboarding-form' : 'mt-4 space-y-6'">
         <input type="hidden" name="from" th:value="${from}">
-        <fieldset>
-            <legend class="text-sm font-semibold text-stone-900">What they do</legend>
-            <div class="mt-2 grid gap-2 sm:grid-cols-2">
+        <fieldset data-step="what" th:classappend="${from == 'welcome'} ? 'setup-step is-current is-entering'">
+            <legend th:if="${from != 'welcome'}" class="text-sm font-semibold text-stone-900">What they do</legend>
+            <th:block th:if="${from == 'welcome'}">
+                <legend class="step-question" tabindex="-1">What causes matter to you?</legend>
+                <p class="step-hint">Pick as many as you like. You can change these any time.</p>
+            </th:block>
+            <div class="pref-options mt-2 grid gap-2 sm:grid-cols-2">
                 <label th:each="category : ${categories}" class="flex items-start gap-2 text-sm">
                     <input type="checkbox" name="categories" th:value="${category.name()}"
                            th:checked="${preferences.what().contains(category)}"
@@ -22,9 +29,13 @@
             </div>
         </fieldset>
 
-        <fieldset>
-            <legend class="text-sm font-semibold text-stone-900">Who they help</legend>
-            <div class="mt-2 grid gap-2 sm:grid-cols-2">
+        <fieldset data-step="who">
+            <legend th:if="${from != 'welcome'}" class="text-sm font-semibold text-stone-900">Who they help</legend>
+            <th:block th:if="${from == 'welcome'}">
+                <legend class="step-question" tabindex="-1">Who would you most like to help?</legend>
+                <p class="step-hint">Charities often focus on particular people. Pick any that feel close to home.</p>
+            </th:block>
+            <div class="pref-options mt-2 grid gap-2 sm:grid-cols-2">
                 <label th:each="beneficiary : ${beneficiaries}" class="flex items-start gap-2 text-sm">
                     <input type="checkbox" name="beneficiaries" th:value="${beneficiary.name()}"
                            th:checked="${preferences.who().contains(beneficiary)}"
@@ -34,8 +45,12 @@
             </div>
         </fieldset>
 
-        <fieldset>
-            <legend class="text-sm font-semibold text-stone-900">Where they work</legend>
+        <fieldset data-step="where">
+            <legend th:if="${from != 'welcome'}" class="text-sm font-semibold text-stone-900">Where they work</legend>
+            <th:block th:if="${from == 'welcome'}">
+                <legend class="step-question" tabindex="-1">Where should your giving go?</legend>
+                <p class="step-hint">Close to home, somewhere you have ties, or wherever the need is greatest.</p>
+            </th:block>
 
             <!-- UK / Global only switches which list is shown: ticks in both lists are saved -->
             <div class="mt-2 flex gap-2 text-sm" role="group" aria-label="Show areas in">
@@ -51,7 +66,7 @@
 
             <!-- UK: England and Wales regions and local authorities -->
             <div id="where-uk" data-panel="uk" class="where-panel area-picker mt-4">
-                <div class="grid gap-2 sm:grid-cols-2">
+                <div class="pref-options grid gap-2 sm:grid-cols-2">
                     <label th:each="region : ${regions}" class="flex items-start gap-2 text-sm">
                         <input type="checkbox" name="areas" th:value="${region.name()}"
                                th:checked="${preferences.where().contains(region.name())}"
@@ -105,7 +120,14 @@
             </div>
         </fieldset>
 
-        <button type="submit"
+        <!-- The welcome page's Back / Next controls: welcome.html's script turns the submit button into Next or Skip
+             until the last step. Without JS every step shows and it simply saves. -->
+        <div th:if="${from == 'welcome'}" class="step-nav setup-chrome">
+            <button type="button" class="step-back" hidden>Back</button>
+            <button type="submit" class="step-next" th:data-final="${submitLabel}"
+                    th:text="${submitLabel}">Save and see charities</button>
+        </div>
+        <button th:unless="${from == 'welcome'}" type="submit"
                 class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
             <th:block th:text="${submitLabel}">Save preferences</th:block>
         </button>

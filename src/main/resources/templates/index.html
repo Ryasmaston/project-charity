@@ -9,13 +9,18 @@
     <!-- Retries failed logo loads in the charity avatars; in <head>, so it is listening before any logo can fail -->
     <script src="/js/charity-avatar.js"></script>
     <link rel="stylesheet" href="/css/motion.css">
+    <link rel="stylesheet" href="/css/onboarding.css">
 </head>
 <body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
 
 <!-- Nav -->
-<header th:replace="~{fragments/nav :: header('home')}"></header>
+<!-- Pending accounts are choosing an account type (NavModelAdvice.navPending): the question fills the screen,
+     with no header and nothing else from the home page -->
+<th:block th:unless="${navPending}">
+    <header th:replace="~{fragments/nav :: header('home')}"></header>
+</th:block>
 
-<main class="mx-auto w-full max-w-5xl flex-1 space-y-10 px-6 py-10">
+<main th:class="${navPending} ? 'setup-main setup-home' : 'mx-auto w-full max-w-5xl flex-1 space-y-10 px-6 py-10'">
 
     <!-- Set when the random charity button couldn't find one (see CharitiesPageController) -->
     <p th:if="${message}" role="status" th:text="${message}"
@@ -24,29 +29,41 @@
     <p th:if="${notice}" role="status" th:text="${notice}"
        class="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Notice</p>
 
-    <!-- First login: choose an account type -->
-    <section id="onboarding" class="hidden">
-        <div class="mx-auto max-w-2xl text-center">
-            <h1 class="text-3xl font-semibold">Welcome to Project Charity</h1>
-            <p class="mt-2 text-stone-500">Are you here to give, or to receive?</p>
-        </div>
-        <div class="mx-auto mt-8 grid max-w-2xl gap-4 sm:grid-cols-2">
-            <button id="choose-user"
-                    class="lift rounded-xl border border-stone-200 bg-white p-6 text-left shadow-sm hover:border-emerald-500">
-                <span class="text-2xl">🙋</span>
-                <span class="mt-3 block font-semibold">I want to donate</span>
-                <span class="mt-1 block text-sm text-stone-500">Get £10 to give to the charities you care about.</span>
-            </button>
-            <form id="choose-charity" class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
-                <span class="text-2xl">🏠</span>
-                <span class="mt-3 block font-semibold">I'm a charity</span>
-                <input name="charityNumber" type="number" required min="1" placeholder="Registered charity number"
-                       class="mt-3 w-full rounded-md border border-stone-300 px-3 py-2 text-sm">
-                <button class="mt-3 w-full rounded-md bg-emerald-600 py-2 text-sm font-medium text-white hover:bg-emerald-700">
-                    Register charity
+    <!-- First login: choose an account type. Donors go on to the welcome page's questions (chooseType below);
+         charities answer one more question here, their registered number. Motion: static/js/onboarding.js. -->
+    <section id="onboarding" th:class="${navPending} ? '' : 'hidden'">
+        <div id="onboarding-type" class="onboarding-step setup-step is-entering">
+            <p class="step-kicker text-base font-medium text-emerald-700">Welcome to Project Charity</p>
+            <h1 class="step-question mt-3" tabindex="-1">Are you here to give, or to receive?</h1>
+            <div class="type-choices mt-10 space-y-3">
+                <button id="choose-user" type="button" class="type-choice">
+                    <span class="text-2xl" aria-hidden="true">🙋</span>
+                    <span>
+                        <span class="block font-semibold text-stone-900">I want to donate</span>
+                        <span class="mt-1 block text-sm text-stone-500">Get £10 to give to the charities you care about.</span>
+                    </span>
                 </button>
-            </form>
+                <button id="choose-charity-start" type="button" class="type-choice">
+                    <span class="text-2xl" aria-hidden="true">🏠</span>
+                    <span>
+                        <span class="block font-semibold text-stone-900">I'm a charity</span>
+                        <span class="mt-1 block text-sm text-stone-500">Receive donations from people who share your cause.</span>
+                    </span>
+                </button>
+            </div>
         </div>
+
+        <form id="choose-charity" class="onboarding-step setup-step hidden">
+            <label for="charity-number" class="step-question" tabindex="-1">What's your registered charity number?</label>
+            <p class="step-hint">We'll check it with the Charity Commission and link your account to your charity.</p>
+            <input id="charity-number" name="charityNumber" type="number" required min="1" inputmode="numeric"
+                   placeholder="e.g. 1089464"
+                   class="mt-8 w-full max-w-xs rounded-lg border border-stone-300 bg-white px-4 py-3 text-lg tabular-nums focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/30">
+            <div class="step-nav">
+                <button id="choose-charity-back" type="button" class="step-back">Back</button>
+                <button class="step-next">Register charity</button>
+            </div>
+        </form>
     </section>
 
     <!-- Hero: user -->
@@ -248,13 +265,10 @@
     </section>
 </main>
 
-<footer class="border-t border-stone-200 py-6 text-center text-xs text-stone-400">
-    Project Charity · MVP
-</footer>
-
 <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 hidden -translate-x-1/2 rounded-lg px-4 py-2 text-sm text-white shadow-lg"></div>
 
 <script src="/js/pie-chart.js"></script>
+<script src="/js/onboarding.js"></script>
 <script th:if="${navUser}" src="/js/save-charity.js" defer></script>
 <script>
     const $ = (id) => document.getElementById(id);
@@ -1133,22 +1147,61 @@
         rendered = true;
     }
 
+    // Makes the account; false (after saying why) if it couldn't
     async function chooseType(body) {
         try {
             await api('POST', '/api/account/type', body);
-            // A new user picks the causes they care about first (or skips): see ProfilePageController.welcome
-            if (body.type === 'USER') {
-                location.assign('/welcome');
-                return;
-            }
-            await render();
-        } catch (e) { toast(errorText(e), false); }
+            return true;
+        } catch (e) {
+            toast(errorText(e), false);
+            return false;
+        }
     }
 
-    $('choose-user').onclick = () => chooseType({ type: 'USER' });
-    $('choose-charity').onsubmit = (ev) => {
+    // Onboarding: each question leaves before the next arrives (static/js/onboarding.js)
+    let onboardingBusy = false;
+    async function onboardingStep(from, to, dir) {
+        if (onboardingBusy) return;
+        onboardingBusy = true;
+        await setupFlow.leave($(from), dir);
+        $(from).classList.add('hidden');
+        $(to).classList.remove('hidden');
+        setupFlow.enter($(to), dir);
+        $(to).querySelector('.step-question').focus({ preventScroll: true });
+        onboardingBusy = false;
+    }
+    if (!$('onboarding').classList.contains('hidden')) setupFlow.enter($('onboarding-type'));
+
+    $('choose-charity-start').onclick = () => onboardingStep('onboarding-type', 'choose-charity', 1);
+    $('choose-charity-back').onclick = () => onboardingStep('choose-charity', 'onboarding-type', -1);
+
+    // A new user picks the causes they care about next: see ProfilePageController.welcome
+    $('choose-user').onclick = async () => {
+        if (onboardingBusy) return;
+        onboardingBusy = true;
+        const [created] = await Promise.all([chooseType({ type: 'USER' }), setupFlow.leave($('onboarding-type'))]);
+        if (created) {
+            location.assign('/welcome');
+            return;
+        }
+        setupFlow.enter($('onboarding-type'), -1);
+        onboardingBusy = false;
+    };
+
+    // A new charity goes to the home page proper, which now has the full header
+    $('choose-charity').onsubmit = async (ev) => {
         ev.preventDefault();
-        chooseType({ type: 'CHARITY', charityNumber: Number(ev.target.charityNumber.value) });
+        if (onboardingBusy) return;
+        onboardingBusy = true;
+        const submit = ev.target.querySelector('.step-next');
+        submit.setAttribute('aria-busy', 'true');
+        if (await chooseType({ type: 'CHARITY', charityNumber: Number(ev.target.charityNumber.value) })) {
+            await setupFlow.leave($('choose-charity'));
+            location.assign('/');
+            return;
+        }
+        submit.removeAttribute('aria-busy');
+        onboardingBusy = false;
     };
 
     $('top-up').onsubmit = async (ev) => {

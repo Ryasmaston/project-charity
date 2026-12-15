@@ -6,36 +6,119 @@
     <title>Welcome · Project Charity</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="/css/motion.css">
+    <link rel="stylesheet" href="/css/onboarding.css">
+    <!-- Before first paint: with JS only the first question shows (onboarding.css), so the others never flash up -->
+    <script>document.documentElement.classList.add('js');</script>
 </head>
-<body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
+<body class="min-h-dvh bg-stone-50 text-stone-800 antialiased">
 
-<header th:replace="~{fragments/nav :: header('welcome')}"></header>
-
-<!-- First login: a new user lands here right after choosing "I want to donate" (see index.html, chooseType) -->
-<main class="mx-auto w-full max-w-3xl flex-1 space-y-6 px-6 py-10">
-    <section>
-        <h1 class="text-3xl font-semibold text-stone-900">
-            Welcome, <span th:text="${user.username}">username</span>!
-        </h1>
-        <p class="mt-2 text-stone-600">
-            Tell us what you care about and we'll suggest charities you might not have found.
-            You can change this any time on your profile.
+<!-- First login: a new user lands here right after choosing "I want to donate" (see index.html, chooseType).
+     No header: the screen is just the questions, asked one at a time (What, then Who, then Where) by the script
+     below, with motion from static/js/onboarding.js. -->
+<main class="setup-main">
+    <div class="setup-chrome flex items-center justify-between gap-6" style="--delay: 0ms">
+        <!-- Filled in by the script; without JS all three questions show at once, so there's no progress to show -->
+        <ol class="step-track" aria-label="Your progress" hidden>
+            <li>Causes</li>
+            <li>People</li>
+            <li>Places</li>
+        </ol>
+        <p class="ml-auto shrink-0 text-sm">
+            <a href="/" class="text-stone-500 underline-offset-2 hover:text-stone-900 hover:underline">Skip for now</a>
         </p>
-    </section>
+    </div>
+
+    <h1 class="setup-chrome mt-14 text-base font-medium text-emerald-700" style="--delay: 0ms">
+        Welcome, <span th:text="${user.username}">username</span>!
+    </h1>
 
     <p th:if="${error}" role="alert" th:text="${error}"
-       class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Error</p>
+       class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Error</p>
 
-    <section class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
-        <h2 class="text-lg font-semibold text-stone-900">Causes you care about</h2>
-        <p class="mt-1 text-sm text-stone-500">Pick as many or as few as you like.</p>
+    <div class="mt-3">
         <th:block th:replace="~{fragments/preferences :: form('welcome', 'Save and see charities')}"></th:block>
-    </section>
-
-    <p class="text-sm">
-        <a href="/" class="text-stone-500 underline-offset-2 hover:text-stone-900 hover:underline">Skip for now</a>
-    </p>
+    </div>
 </main>
+
+<script src="/js/onboarding.js"></script>
+<script>
+    // One question at a time. The submit button reads Next, or Skip while a question has nothing ticked;
+    // on the last question it saves, or goes home if nothing was picked anywhere.
+    (() => {
+        const form = document.querySelector('.onboarding-form');
+        const steps = [...form.querySelectorAll('fieldset[data-step]')];
+        const chrome = [...document.querySelectorAll('.setup-chrome')];
+        const track = document.querySelector('.step-track');
+        const marks = [...track.children];
+        const next = form.querySelector('.step-next');
+        const back = form.querySelector('.step-back');
+        const finalLabel = next.dataset.final;
+        const answered = (step) => step.querySelector('input[type=checkbox]:checked') !== null;
+        let current = 0;
+        let busy = false;
+
+        const updateNext = () => {
+            const last = current === steps.length - 1;
+            const anyAnswered = steps.some(answered);
+            const skip = last ? !anyAnswered : !answered(steps[current]);
+            next.textContent = last
+                ? (anyAnswered ? finalLabel : 'Skip and finish')
+                : (skip ? 'Skip this question' : 'Next');
+            next.classList.toggle('is-skip', skip);
+        };
+
+        const show = (index, dir) => {
+            current = index;
+            steps.forEach((step, i) => step.classList.toggle('is-current', i === index));
+            marks.forEach((mark, i) => {
+                mark.classList.toggle('is-done', i < index);
+                if (i === index) mark.setAttribute('aria-current', 'step');
+                else mark.removeAttribute('aria-current');
+            });
+            track.setAttribute('aria-label', `Question ${index + 1} of ${steps.length}`);
+            back.hidden = index === 0;
+            updateNext();
+            setupFlow.enter(steps[index], dir);
+        };
+
+        // The current question leaves, then the next one arrives
+        const go = async (index) => {
+            if (busy) return;
+            busy = true;
+            const dir = index < current ? -1 : 1;
+            await setupFlow.leave(steps[current], dir);
+            window.scrollTo({ top: 0 });
+            show(index, dir);
+            steps[index].querySelector('.step-question').focus({ preventScroll: true });
+            busy = false;
+        };
+
+        // Leaving the page: the last question and everything around it go together
+        const finish = async (then) => {
+            busy = true;
+            chrome.forEach(el => el.classList.add('is-leaving'));
+            await setupFlow.leave(steps[current]);
+            then();
+        };
+
+        form.addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            if (busy) return;
+            if (current < steps.length - 1) go(current + 1);
+            else if (steps.some(answered)) finish(() => form.submit());
+            else finish(() => location.assign('/'));
+        });
+        form.addEventListener('change', updateNext);
+        back.addEventListener('click', () => go(current - 1));
+        // Enter in an area filter would otherwise submit the form
+        form.querySelectorAll('input[type=search]').forEach(input =>
+            input.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ev.preventDefault(); }));
+
+        steps.forEach(step => step.classList.add('setup-step'));
+        track.hidden = false;
+        show(0, 1);
+    })();
+</script>
 
 </body>
 </html>
