@@ -13,8 +13,19 @@
 
 <main class="mx-auto w-full max-w-5xl flex-1 space-y-8 px-6 py-10">
     <section>
-        <h1 class="text-3xl font-semibold text-stone-900" th:text="${user.username}">username</h1>
-        <p class="mt-1 text-sm text-stone-500" th:text="${user.email}">email@example.com</p>
+        <h1 class="text-3xl font-semibold text-stone-900">Your profile</h1>
+        <p class="mt-1 text-sm text-stone-500">Saved charities, scheduled donations and preferences can be changed here.</p>
+    </section>
+
+    <section class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h2 class="text-xl font-semibold text-stone-900" th:text="${user.username}">username</h2>
+            <p class="mt-1 text-sm text-stone-500" th:text="${user.email}">email@example.com</p>
+        </div>
+        <a href="/account"
+           class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:border-emerald-500">
+            Account settings
+        </a>
     </section>
 
     <p th:if="${message}" role="status" th:text="${message}"
