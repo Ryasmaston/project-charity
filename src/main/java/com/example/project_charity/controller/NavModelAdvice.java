@@ -22,7 +22,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
         ProfilePageController.class,
         CharityDashboardController.class,
         AccountPageController.class,
-        GivingPageController.class
+        GivingPageController.class,
+        AboutPageController.class
 })
 @RequiredArgsConstructor
 public class NavModelAdvice {
