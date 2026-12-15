@@ -37,6 +37,13 @@ public class NavModelAdvice {
         return isUser(principal);
     }
 
+    // Accounts that haven't chosen a type yet see only the account type question on the home page (no header),
+    // so they finish setting up before going anywhere else
+    @ModelAttribute("navPending")
+    public boolean navPending(@AuthenticationPrincipal OidcUser principal) {
+        return hasRole(principal, AccountRoleResolver.ROLE_PENDING);
+    }
+
     // Charity accounts get the Dashboard link
     @ModelAttribute("navCharity")
     public boolean navCharity(@AuthenticationPrincipal OidcUser principal) {

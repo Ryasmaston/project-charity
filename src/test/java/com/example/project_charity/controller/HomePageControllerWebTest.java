@@ -47,6 +47,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -86,7 +87,7 @@ class HomePageControllerWebTest {
 
     @Test
     void homePageRendersWithHomeMarkedAsTheCurrentPage() throws Exception {
-        mvc.perform(get("/").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
+        mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
                 .andExpect(status().isOk())
                 .andExpect(view().name("index"))
                 .andExpect(content().string(containsString("<a href=\"/\" class=\"font-medium text-stone-900\" aria-current=\"page\">Home</a>")))
@@ -118,9 +119,15 @@ class HomePageControllerWebTest {
         verify(userRepository, never()).findByAuth0Id(any());
     }
 
+    // Pending accounts are choosing an account type: the question fills the screen, with no header to wander off by
     @Test
-    void headerHasNoProfileLinkForPendingAccounts() throws Exception {
+    void pendingAccountsSeeOnlyTheAccountTypeQuestion() throws Exception {
         mvc.perform(get("/").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
+                .andExpect(model().attribute("navPending", true))
+                .andExpect(content().string(containsString("<main class=\"setup-main setup-home\">")))
+                .andExpect(content().string(not(containsString("<header"))))
+                .andExpect(content().string(not(containsString(">Discover</a>"))))
+                .andExpect(content().string(not(containsString("id=\"nav-search\""))))
                 .andExpect(content().string(not(containsString(PROFILE_LINK))));
         verify(userRepository, never()).findByAuth0Id(any());
     }
@@ -162,10 +169,21 @@ class HomePageControllerWebTest {
                 .andExpect(content().string(not(containsString("role=\"status\""))));
     }
 
+    // A pending account can't reach other pages by URL before choosing a type, but the APIs onboarding uses still work
+    @Test
+    void pendingAccountsAreSentHomeFromOtherPages() throws Exception {
+        mvc.perform(get("/discover").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
+                .andExpect(redirectedUrl("/"));
+        mvc.perform(get("/profile").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
+                .andExpect(redirectedUrl("/"));
+        mvc.perform(get("/api/account/choose-type").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
+                .andExpect(status().is(not(302)));
+    }
+
     // Charity search lives in the header now, and the charities list page is gone
     @Test
     void headerHasCharitySearchAndNoCharitiesLink() throws Exception {
-        mvc.perform(get("/").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
+        mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
                 .andExpect(content().string(containsString("id=\"nav-search\"")))
                 .andExpect(content().string(containsString("id=\"nav-search-results\"")))
                 .andExpect(content().string(containsString("src=\"/js/nav-search.js\"")))
