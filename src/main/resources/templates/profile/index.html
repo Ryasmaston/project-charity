@@ -13,8 +13,19 @@
 
 <main class="mx-auto w-full max-w-5xl flex-1 space-y-8 px-6 py-10">
     <section>
-        <h1 class="text-3xl font-semibold text-stone-900" th:text="${user.username}">username</h1>
-        <p class="mt-1 text-sm text-stone-500" th:text="${user.email}">email@example.com</p>
+        <h1 class="text-3xl font-semibold text-stone-900">Your profile</h1>
+        <p class="mt-1 text-sm text-stone-500">Saved charities, scheduled donations and preferences can be changed here.</p>
+    </section>
+
+    <section class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h2 class="text-xl font-semibold text-stone-900" th:text="${user.username}">username</h2>
+            <p class="mt-1 text-sm text-stone-500" th:text="${user.email}">email@example.com</p>
+        </div>
+        <a href="/account"
+           class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:border-emerald-500">
+            Account settings
+        </a>
     </section>
 
     <p th:if="${message}" role="status" th:text="${message}"
@@ -28,8 +39,11 @@
            th:text="'£' + ${#numbers.formatDecimal(balancePence / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</p>
         <form method="post" action="/profile/top-up" class="mt-6 flex flex-wrap items-center gap-2">
             <label for="amount" class="sr-only">Amount to add, in pounds</label>
-            <input id="amount" name="amount" type="number" min="0.01" th:max="${maxTopUp / 100.0}" step="0.01" value="10.00" required
-                   class="w-36 rounded-lg border border-emerald-400 bg-white px-3 py-2 text-stone-900">
+            <div class="relative">
+                <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-stone-500">£</span>
+                <input id="amount" name="amount" type="number" min="0.01" th:max="${maxTopUp / 100.0}" step="0.01" value="10.00" required
+                       class="w-36 rounded-lg border-0 bg-white py-2 pl-7 pr-3 text-stone-900 focus:outline-none focus:ring-2 focus:ring-white/60">
+            </div>
             <button type="submit"
                     class="rounded-lg bg-white px-4 py-2 font-medium text-emerald-700 hover:bg-emerald-50">
                 Top up
@@ -139,9 +153,13 @@
                         </select>
                     </label>
                     <label class="text-sm">
-                        <span class="text-stone-600">Amount each time (£)</span>
-                        <input name="amount" type="number" min="0.01" th:max="${maxScheduleAmount / 100.0}" step="0.01" value="5.00" required
-                               class="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 tabular-nums">
+                        <span class="text-stone-600">Amount each time</span>
+                        <span class="relative mt-1 block">
+                            <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-stone-500">£</span>
+                            <input name="amount" type="number" min="0.01" th:max="${maxScheduleAmount / 100.0}" step="0.01" value="5.00" required
+                                   aria-label="Amount each time, in pounds"
+                                   class="w-full rounded-lg border border-stone-300 bg-white py-2 pl-7 pr-3 tabular-nums">
+                        </span>
                     </label>
                     <label class="text-sm">
                         <span class="text-stone-600">How often</span>
@@ -221,7 +239,7 @@
     </section>
 
     <!-- Transaction history -->
-    <section class="rounded-xl border border-stone-200 bg-white shadow-sm">
+    <section id="history" class="scroll-mt-6 rounded-xl border border-stone-200 bg-white shadow-sm">
         <h2 class="px-6 pt-6 text-lg font-semibold text-stone-900">Transaction history</h2>
         <p th:if="${#lists.isEmpty(transactions)}" class="p-6 text-sm text-stone-500">
             You haven't donated anything yet.

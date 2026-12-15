@@ -79,9 +79,13 @@
             </div>
         </div>
         <form id="top-up" class="mt-6 flex flex-wrap gap-2">
-            <input name="amount" type="number" min="0.01" max="100" step="0.01" required placeholder="£"
-                   class="w-36 rounded-md border-0 px-3 py-2 text-sm text-stone-800">
-            <button class="rounded-md bg-white px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50">
+            <label for="top-up-amount" class="sr-only">Amount to add, in pounds</label>
+            <div class="relative">
+                <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-stone-500">£</span>
+                <input id="top-up-amount" name="amount" type="number" min="0.01" max="100" step="0.01" required
+                       class="w-36 rounded-lg border-0 bg-white py-2 pl-7 pr-3 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-white/60">
+            </div>
+            <button class="rounded-lg bg-white px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50">
                 Top up
             </button>
         </form>
@@ -134,7 +138,8 @@
         <div class="flex items-baseline justify-between">
             <div>
                 <h2 class="text-xl font-semibold">Your pies</h2>
-                <p class="text-sm text-stone-500">Split one donation across several charities, in the proportions you choose.</p>
+                <p class="text-sm text-stone-500">Pies are where you split one donation across several charities, in the slices you choose.<br>
+                    Want some inspiration? <a href="/pies" class="text-emerald-700 hover:underline">Explore Pies</a> to see how others have donated.</p>
             </div>
             <button id="new-pie" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:border-emerald-500">
                 + New pie
@@ -215,10 +220,7 @@
 
     <!-- Charities to support: a user's saved charities; charity accounts see the most-supported charities -->
     <section id="charities-section" class="hidden">
-        <div class="flex items-baseline justify-between">
-            <h2 id="charities-title" class="text-xl font-semibold" tabindex="-1">Charities</h2>
-            <a href="/charities/random" class="text-sm text-emerald-700 hover:underline">Show me a random charity</a>
-        </div>
+        <h2 id="charities-title" class="text-xl font-semibold" tabindex="-1">Charities</h2>
         <div id="charity-grid" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
     </section>
 
@@ -226,8 +228,9 @@
          Rendered here, shown by render() with the sections above so the page doesn't shift as they load. -->
     <section id="recommended-section" th:if="${navUser}" class="hidden">
         <h2 class="text-xl font-semibold">Recommended charities</h2>
-        <p class="text-sm text-stone-500">Picked from your preferences and refreshed daily. Want more recommendations?
-            <a href="/discover" class="text-emerald-700 hover:underline">Explore Discover</a></p>
+        <p class="text-sm text-stone-500">Picked from your preferences and refreshed daily.<br>
+            Want more recommendations? Make sure to <a href="/discover" class="text-emerald-700 hover:underline">Explore Discover</a>,
+            or <a href="/charities/random" class="text-emerald-700 hover:underline">find a random charity</a>.</p>
 
         <a th:if="${needsCauses}" href="/profile"
            class="mt-4 block rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500 hover:border-emerald-500">Tell us the causes you care about to get recommendations</a>
@@ -259,8 +262,22 @@
 
     <!-- Recent activity: a user's own donations (charities see a placeholder for now) -->
     <section id="activity-section" class="hidden">
-        <h2 id="activity-title" class="text-xl font-semibold">Your recent donations</h2>
-        <ul id="activity-list" class="mt-4 hidden divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white"></ul>
+        <h2 id="activity-title" class="text-xl font-semibold">Recent donations</h2>
+        <p id="activity-subtitle" class="hidden text-sm text-stone-500">Your 10 most recent donations.<br>
+            View more transactions in your <a href="/profile#history" class="text-emerald-700 hover:underline">Profile</a></p>
+        <!-- Same layout as the Transaction history table on the profile page (profile/index.html) -->
+        <div id="activity-table" class="mt-4 hidden rounded-xl border border-stone-200 bg-white shadow-sm">
+            <table class="w-full text-sm">
+                <thead>
+                <tr class="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
+                    <th class="px-6 py-3 font-semibold">Date</th>
+                    <th class="px-6 py-3 font-semibold">Charity</th>
+                    <th class="px-6 py-3 text-right font-semibold">Amount</th>
+                </tr>
+                </thead>
+                <tbody id="activity-list"></tbody>
+            </table>
+        </div>
         <div id="activity-empty" class="mt-4 rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500"></div>
     </section>
 </main>
@@ -448,6 +465,19 @@
         } catch (e) { toast(errorText(e), false); }
     });
 
+    // Wraps an amount input with a fixed "£" inside its left edge, like the top-up box above
+    function poundsField(input, wrapperClass = '') {
+        const wrapper = document.createElement('div');
+        wrapper.className = `relative ${wrapperClass}`;
+        const symbol = document.createElement('span');
+        symbol.setAttribute('aria-hidden', 'true');
+        symbol.className = 'pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-stone-500';
+        symbol.textContent = '£';
+        input.classList.add('pl-7');
+        wrapper.append(symbol, input);
+        return wrapper;
+    }
+
     function donateForm(charity) {
         const form = document.createElement('form');
         form.className = 'mt-4 flex flex-wrap gap-2';
@@ -459,8 +489,8 @@
         amount.max = '100';
         amount.step = '0.01';
         amount.required = true;
-        amount.placeholder = '£';
-        amount.className = 'min-w-0 flex-1 rounded-md border border-stone-300 px-3 py-2 text-sm';
+        amount.setAttribute('aria-label', `Pounds to donate to ${charity.name}`);
+        amount.className = 'w-full rounded-md border border-stone-300 py-2 pr-3 text-sm';
 
         const button = document.createElement('button');
         button.className = 'rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700';
@@ -480,9 +510,9 @@
         anonymous.type = 'checkbox';
         anonymous.name = 'anonymous';
         anonymous.className = 'h-4 w-4 rounded border-stone-300';
-        anonymousLabel.append(anonymous, "Donate anonymously (the charity won't see your name)");
+        anonymousLabel.append(anonymous, "Donate anonymously");
 
-        form.append(amount, button, message, anonymousLabel);
+        form.append(poundsField(amount, 'min-w-0 flex-1'), button, message, anonymousLabel);
         form.onsubmit = async (ev) => {
             ev.preventDefault();
             button.disabled = true;
@@ -502,33 +532,47 @@
     function renderActivity(donations) {
         const list = $('activity-list');
         list.replaceChildren();
+        // Rows match the Transaction history table on the profile page (profile/index.html)
         for (const d of donations.slice(0, 10)) {
-            const row = document.createElement('li');
-            row.className = 'flex items-center justify-between px-5 py-3 text-sm';
+            const row = document.createElement('tr');
+            row.className = 'border-b border-stone-100 last:border-0';
 
-            const what = document.createElement('span');
-            what.textContent = d.charityName;
+            const when = document.createElement('td');
+            when.className = 'px-6 py-3 tabular-nums text-stone-500';
+            // e.g. "1 Jan 2026, 14:05", the same as the profile page's 'd MMM yyyy, HH:mm' in Europe/London
+            when.textContent = d.createdAt
+                ? new Date(d.createdAt).toLocaleString('en-GB', {
+                    day: 'numeric', month: 'short', year: 'numeric',
+                    hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London',
+                })
+                : '-';
+
+            const what = document.createElement('td');
+            what.className = 'px-6 py-3 font-medium text-stone-900';
+            const name = document.createElement('span');
+            name.textContent = d.charityName;
+            what.append(name);
             if (d.anonymous) {
                 const tag = document.createElement('span');
-                tag.className = 'ml-1 text-xs text-stone-500';
+                tag.className = 'ml-1 text-xs font-normal text-stone-500';
                 tag.textContent = '(anonymous)';
                 what.append(tag);
             }
             if (d.message) {
-                const note = document.createElement('span');
-                note.className = 'block text-xs text-stone-500';
+                const note = document.createElement('p');
+                note.className = 'mt-0.5 text-xs font-normal text-stone-500';
                 note.textContent = d.message;
                 what.append(note);
             }
 
-            const detail = document.createElement('span');
-            detail.className = 'text-stone-500 tabular-nums';
-            detail.textContent = `${gbp(d.amountPence)} · ${new Date(d.createdAt).toLocaleDateString()}`;
+            const amount = document.createElement('td');
+            amount.className = 'px-6 py-3 text-right tabular-nums';
+            amount.textContent = gbp(d.amountPence);
 
-            row.append(what, detail);
+            row.append(when, what, amount);
             list.append(row);
         }
-        show('activity-list', donations.length > 0);
+        show('activity-table', donations.length > 0);
         show('activity-empty', donations.length === 0);
         $('activity-empty').textContent = 'No donations yet. Pick a charity above to get started.';
     }
@@ -665,13 +709,12 @@
         amount.max = '100';
         amount.step = '0.01';
         amount.required = true;
-        amount.placeholder = '£';
         amount.setAttribute('aria-label', `Pounds to donate through ${pie.name}`);
-        amount.className = 'w-full min-w-0 rounded-md border border-stone-300 px-3 py-2 text-sm';
+        amount.className = 'w-full rounded-md border border-stone-300 py-2 pr-3 text-sm';
         const button = document.createElement('button');
         button.className = 'shrink-0 rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700';
         button.textContent = 'Donate via pie';
-        fields.append(amount, button);
+        fields.append(poundsField(amount, 'min-w-0 flex-1'), button);
 
         // Shows how the amount will be split as the user types
         const preview = document.createElement('p');
@@ -1115,13 +1158,15 @@
             $('user-balance').textContent = gbp(me.data.balancePence);
             // the header's balance badge (fragments/nav.html), so it keeps up after a donation or top-up
             if ($('nav-balance')) $('nav-balance').textContent = gbp(me.data.balancePence);
-            $('activity-title').textContent = 'Your recent donations';
+            $('activity-title').textContent = 'Recent donations';
+            show('activity-subtitle');
             renderActivity(await api('GET', '/api/users/me/donations'));
         } else if (me.type === 'CHARITY') {
             $('charity-name').textContent = me.data.name;
             $('charity-raised').textContent = gbp(me.data.raisedPence);
             $('activity-title').textContent = 'Recent donations received';
-            show('activity-list', false);
+            show('activity-subtitle', false);
+            show('activity-table', false);
             show('activity-empty');
             $('activity-empty').textContent = "Nothing here yet. Donations you receive will show up here soon.";
         }

@@ -132,12 +132,12 @@ class HomePageControllerWebTest {
         verify(userRepository, never()).findByAuth0Id(any());
     }
 
-    // The random charity button moved here from the old charities list page
+    // The random charity link lives in the Recommended charities intro
     @Test
-    void homePageHasRandomCharityButton() throws Exception {
+    void homePageHasRandomCharityLink() throws Exception {
         mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
                 .andExpect(content().string(containsString("href=\"/charities/random\"")))
-                .andExpect(content().string(containsString("Show me a random charity")));
+                .andExpect(content().string(containsString("find a random charity")));
     }
 
     @Test
