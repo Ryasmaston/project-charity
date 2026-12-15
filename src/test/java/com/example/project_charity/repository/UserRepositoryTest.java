@@ -90,6 +90,18 @@ class UserRepositoryTest {
         assertThat(userRepository.milestoneNames(saved.getId())).containsExactlyInAnyOrder("MADE_PIE", "SAVED_CHARITY");
     }
 
+    // When each milestone was reached, for the tier history
+    @Test
+    void milestonesReachedHaveTheirDates() {
+        java.time.Instant before = java.time.Instant.now().minusSeconds(60);
+        userRepository.recordMilestone(saved.getId(), "MADE_PIE");
+
+        assertThat(userRepository.milestonesReached(saved.getId())).singleElement().satisfies(m -> {
+            assertThat(m.getMilestone()).isEqualTo("MADE_PIE");
+            assertThat(m.getReachedAt()).isAfter(before);
+        });
+    }
+
     @Test
     void deletingTheUserDeletesTheirMilestones() {
         userRepository.recordMilestone(saved.getId(), "MADE_PIE");

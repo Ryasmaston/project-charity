@@ -6,7 +6,10 @@ import com.example.project_charity.service.GiverTierThresholds.Standing;
 import com.example.project_charity.service.GiverTierThresholds.StepStatus;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static com.example.project_charity.service.Milestone.CHOSE_CAUSES;
@@ -121,6 +124,81 @@ class GiverTierThresholdsTest {
         assertThat(top.toNextPence()).isZero();
         assertThat(top.needsSchedule()).isFalse();
         assertThat(top.progress()).isEqualTo("Top tier");
+    }
+
+    // ----- Tier history: when each tier was first earned -----
+
+    private static Instant day(int month, int day) {
+        return Instant.parse(String.format("2026-%02d-%02dT10:00:00Z", month, day));
+    }
+
+    private static GiverTierThresholds.Gift gift(Instant at, long pence) {
+        return new GiverTierThresholds.Gift(at, pence);
+    }
+
+    // Bronze is earned when the last of its four steps is done: here the first donation, on 5 March
+    @Test
+    void bronzeIsEarnedWhenTheLastStepIsDone() {
+        Map<GiverTier, Instant> earned = thresholds.earnedDates(
+                List.of(gift(day(3, 5), 500), gift(day(3, 1), 0 + 100)),   // given out of order
+                Map.of(CHOSE_CAUSES, day(1, 10), SAVED_CHARITY, day(2, 2), MADE_PIE, day(3, 3)));
+
+        assertThat(earned).containsOnlyKeys(GiverTier.BRONZE);
+        assertThat(earned.get(GiverTier.BRONZE)).isEqualTo(day(3, 3));   // the first donation was 1 March
+    }
+
+    @Test
+    void nothingEarnedHasNoDates() {
+        assertThat(thresholds.earnedDates(List.of(gift(day(1, 1), 50_000)), Map.of(CHOSE_CAUSES, day(1, 1)))).isEmpty();
+    }
+
+    // Silver: when the running total passes £250 and a schedule exists, whichever comes later
+    @Test
+    void silverIsEarnedWhenTheMoneyAndTheScheduleAreBothThere() {
+        Map<Milestone, Instant> steps = Map.of(CHOSE_CAUSES, day(1, 1), SAVED_CHARITY, day(1, 1), MADE_PIE, day(1, 1));
+
+        // £150 then £100: £250 on 1 May; the schedule came first
+        Map<Milestone, Instant> withSchedule = new java.util.HashMap<>(steps);
+        withSchedule.put(SET_UP_SCHEDULE, day(2, 1));
+        Map<GiverTier, Instant> money = thresholds.earnedDates(
+                List.of(gift(day(4, 1), 15_000), gift(day(5, 1), 10_000)), withSchedule);
+        assertThat(money.get(GiverTier.SILVER)).isEqualTo(day(5, 1));
+        assertThat(money).doesNotContainKey(GiverTier.GOLD);
+
+        // The money came first; the schedule on 6 June
+        withSchedule.put(SET_UP_SCHEDULE, day(6, 6));
+        Map<GiverTier, Instant> schedule = thresholds.earnedDates(List.of(gift(day(4, 1), 30_000)), withSchedule);
+        assertThat(schedule.get(GiverTier.SILVER)).isEqualTo(day(6, 6));
+        assertThat(schedule.get(GiverTier.BRONZE)).isEqualTo(day(4, 1));
+    }
+
+    // Each tier on its own date as the total grows
+    @Test
+    void eachTierHasItsOwnDate() {
+        Map<GiverTier, Instant> earned = thresholds.earnedDates(
+                List.of(gift(day(1, 2), 30_000), gift(day(2, 2), 80_000), gift(day(3, 2), 400_000)),
+                Map.of(CHOSE_CAUSES, day(1, 1), SAVED_CHARITY, day(1, 1), MADE_PIE, day(1, 1), SET_UP_SCHEDULE, day(1, 1)));
+
+        assertThat(earned).containsExactly(
+                Map.entry(GiverTier.BRONZE, day(1, 2)),
+                Map.entry(GiverTier.SILVER, day(1, 2)),
+                Map.entry(GiverTier.GOLD, day(2, 2)),     // £300 + £800 = £1,100
+                Map.entry(GiverTier.DIAMOND, day(3, 2))); // + £4,000 = £5,100
+    }
+
+    // Silver without Bronze's steps earns Bronze on the same day, as the ladder shows
+    @Test
+    void reachingAHigherTierEarnsTheLowerOnesThen() {
+        Map<GiverTier, Instant> earned = thresholds.earnedDates(
+                List.of(gift(day(4, 4), 30_000)), Map.of(SET_UP_SCHEDULE, day(4, 1)));
+
+        assertThat(earned.get(GiverTier.SILVER)).isEqualTo(day(4, 4));
+        assertThat(earned.get(GiverTier.BRONZE)).isEqualTo(day(4, 4));
+
+        // Bronze's steps done later don't move its date: tiers are earned once
+        Map<GiverTier, Instant> later = thresholds.earnedDates(List.of(gift(day(4, 4), 30_000)),
+                Map.of(SET_UP_SCHEDULE, day(4, 1), CHOSE_CAUSES, day(9, 9), SAVED_CHARITY, day(9, 9), MADE_PIE, day(9, 9)));
+        assertThat(later.get(GiverTier.BRONZE)).isEqualTo(day(4, 4));
     }
 
     // giving.tiers.* properties change the amounts (in pounds)

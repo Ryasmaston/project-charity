@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -77,10 +78,22 @@ public class GivingService {
                         .sorted(Comparator.comparing(ScheduleSummary::nextRunOn))
                         .limit(UPCOMING_SHOWN)
                         .toList(),
-                tierThresholds.standingFor(totalGiven, Milestone.fromNames(userRepository.milestoneNames(userId))));
+                tierThresholds.standingFor(totalGiven, Milestone.fromNames(userRepository.milestoneNames(userId))),
+                tierThresholds.earnedDates(
+                        donations.stream().map(t -> new GiverTierThresholds.Gift(t.getCreatedAt(), t.getAmountPence())).toList(),
+                        milestonesReached(userId)));
     }
 
     // Largest total first (then A-Z), with each charity's number of donations and latest one
+    // When each known milestone was reached; names no longer in Milestone are skipped
+    private Map<Milestone, Instant> milestonesReached(Long userId) {
+        Map<Milestone, Instant> reached = new EnumMap<>(Milestone.class);
+        for (UserRepository.MilestoneReached m : userRepository.milestonesReached(userId)) {
+            Milestone.fromNames(List.of(m.getMilestone())).forEach(known -> reached.put(known, m.getReachedAt()));
+        }
+        return reached;
+    }
+
     private static List<CharityGiving> byCharity(List<Transaction> donations) {
         Map<Long, List<Transaction>> grouped = new LinkedHashMap<>();
         donations.forEach(t -> grouped.computeIfAbsent(t.getCharity().getId(), id -> new ArrayList<>()).add(t));

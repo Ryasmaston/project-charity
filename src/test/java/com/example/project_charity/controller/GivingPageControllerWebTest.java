@@ -9,6 +9,7 @@ import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.DonationTimeline;
+import com.example.project_charity.service.GiverTier;
 import com.example.project_charity.service.GiverTierThresholds;
 import com.example.project_charity.service.Milestone;
 import com.example.project_charity.service.GivingPortfolio;
@@ -32,6 +33,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -96,22 +98,27 @@ class GivingPageControllerWebTest {
                 DonationTimeline.of(List.of(t), NOW),
                 List.of(new ScheduleSummary(4L, ScheduleTargetType.CHARITY, "Oxfam", 500, ScheduleFrequency.WEEKLY,
                         1, null, LocalDate.of(2026, 12, 14), ScheduleStatus.ACTIVE, null, List.of())),
-                new GiverTierThresholds().standingFor(1750, Set.of(Milestone.CHOSE_CAUSES)));
+                new GiverTierThresholds().standingFor(1750, Set.of(Milestone.CHOSE_CAUSES)), Map.of());
     }
 
     private static GivingPortfolio empty() {
         return new GivingPortfolio(0, 0, 0, 0, List.of(), List.of(), List.of(), List.of(),
-                DonationTimeline.of(List.of(), NOW), List.of(), new GiverTierThresholds().standingFor(0, Set.of()));
+                DonationTimeline.of(List.of(), NOW), List.of(), new GiverTierThresholds().standingFor(0, Set.of()), Map.of());
     }
 
     // Every step and a schedule done: the tier is then down to the money
     private static final Set<Milestone> ALL = EnumSet.allOf(Milestone.class);
 
     private static GivingPortfolio withStanding(long totalGivenPence, Set<Milestone> milestones) {
+        return withStanding(totalGivenPence, milestones, List.of(), Map.of());
+    }
+
+    private static GivingPortfolio withStanding(long totalGivenPence, Set<Milestone> milestones,
+                                                List<CauseGiving> byCause, Map<GiverTier, Instant> earned) {
         GivingPortfolio e = empty();
         return new GivingPortfolio(totalGivenPence, e.donationCount(), e.charityCount(), e.monthlyScheduledPence(),
-                e.byCharity(), e.byCause(), e.charitySlices(), e.causeSlices(), e.timeline(), e.upcoming(),
-                new GiverTierThresholds().standingFor(totalGivenPence, milestones));
+                e.byCharity(), byCause, e.charitySlices(), e.causeSlices(), e.timeline(), e.upcoming(),
+                new GiverTierThresholds().standingFor(totalGivenPence, milestones), earned);
     }
 
     @Test
@@ -272,13 +279,86 @@ class GivingPageControllerWebTest {
                 .containsPattern("<a href=\"/profile#schedules\"\\s+class=\"[^\"]*\">A scheduled donation</a>");
     }
 
+    // Tier history: each earned tier says when, in UK time
+    @Test
+    void earnedTiersShowWhenTheyWereEarned() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(withStanding(124_000, ALL, List.of(), Map.of(
+                GiverTier.BRONZE, Instant.parse("2026-11-03T10:00:00Z"),
+                GiverTier.SILVER, Instant.parse("2026-11-20T23:30:00Z"),   // November is GMT, so still the 20th
+                GiverTier.GOLD, Instant.parse("2026-12-09T08:00:00Z"))));
+
+        String html = mvc.perform(get("/giving").with(asAlice())).andReturn().getResponse().getContentAsString();
+
+        assertThat(rung(html, "BRONZE")).containsPattern("Earned<span\\s+class=\"earned-on\"> 3 Nov 2026</span>");
+        assertThat(rung(html, "SILVER")).contains("> 20 Nov 2026</span>");
+        assertThat(rung(html, "GOLD")).contains("> 9 Dec 2026</span>");
+        assertThat(rung(html, "DIAMOND")).doesNotContain("earned-on");
+    }
+
+    // Summer dates are in British Summer Time: 23:30 UTC is the next day in London
+    @Test
+    void earnedDatesUseUkTime() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(withStanding(124_000, ALL, List.of(), Map.of(
+                GiverTier.BRONZE, Instant.parse("2026-07-01T23:30:00Z"))));
+
+        String html = mvc.perform(get("/giving").with(asAlice())).andReturn().getResponse().getContentAsString();
+
+        assertThat(rung(html, "BRONZE")).contains("> 2 Jul 2026</span>");
+    }
+
+    // The share card: offered once there's a tier, with the tier, the username and the top causes. Never an amount.
+    @Test
+    void shareCardCarriesTheTierUsernameAndCausesButNoAmount() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(withStanding(124_000, ALL, List.of(
+                new CauseGiving("Animals", 500), new CauseGiving("Not classified", 9_000),
+                new CauseGiving("Poverty", 300), new CauseGiving("Health", 200), new CauseGiving("Arts", 100)), Map.of()));
+
+        String html = mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(content().string(containsString("id=\"share-tier\"")))
+                .andExpect(content().string(containsString("<script src=\"/js/share-card.js\"></script>")))
+                .andReturn().getResponse().getContentAsString();
+
+        String dialog = html.substring(html.indexOf("<dialog"), html.indexOf("</dialog>"));
+        assertThat(dialog)
+                .contains("data-tier=\"GOLD\"")
+                .contains("data-label=\"Gold giver\"")
+                .contains("data-tagline=\"The golden crust: you hold good causes together.\"")
+                .contains("data-username=\"alice\"")
+                // the three biggest causes, without "Not classified"
+                .contains("data-causes=\"Animals|Poverty|Health\"")
+                .contains("id=\"share-show-causes\"")
+                .doesNotContain("£");
+    }
+
+    @Test
+    void noShareCardBelowBronze() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(empty());
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(content().string(not(containsString("id=\"share-tier\""))))
+                .andExpect(content().string(not(containsString("<dialog"))))
+                .andExpect(content().string(not(containsString("<script src=\"/js/share-card.js\""))));
+    }
+
+    // With no classified causes, there's nothing to offer to show
+    @Test
+    void noCausesOptionWithoutCauses() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(withStanding(124_000, ALL));
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(content().string(containsString("data-username=\"alice\"")))
+                .andExpect(content().string(not(containsString("data-causes="))))
+                .andExpect(content().string(not(containsString("id=\"share-show-causes\""))));
+    }
+
     // One rung of the ladder's HTML, from its data-tier to the next rung
     private static String rung(String html, String tier) {
         int at = html.indexOf("data-tier=\"" + tier + "\"");
         assertThat(at).as("rung " + tier).isNotNegative();
         int start = html.lastIndexOf("<li", at);
-        int end = html.indexOf("data-tier=", at + 1);
-        end = end < 0 ? -1 : html.lastIndexOf("<li", end);
+        int listEnd = html.indexOf("</ol>", at);
+        int next = html.indexOf("data-tier=", at + 1);
+        int end = next < 0 || next > listEnd ? listEnd : html.lastIndexOf("<li", next);
         return html.substring(start, end < 0 ? html.indexOf("</ol>", start) : end);
     }
 
