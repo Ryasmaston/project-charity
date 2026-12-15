@@ -221,7 +221,7 @@
     </section>
 
     <!-- Transaction history -->
-    <section class="rounded-xl border border-stone-200 bg-white shadow-sm">
+    <section id="history" class="scroll-mt-6 rounded-xl border border-stone-200 bg-white shadow-sm">
         <h2 class="px-6 pt-6 text-lg font-semibold text-stone-900">Transaction history</h2>
         <p th:if="${#lists.isEmpty(transactions)}" class="p-6 text-sm text-stone-500">
             You haven't donated anything yet.
