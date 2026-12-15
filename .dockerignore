@@ -1,0 +1,12 @@
+target/
+.git/
+.github/
+.idea/
+.claude/
+docs/
+application.yml
+.env
+.env.*
+*.log
+HELP.md
+.DS_Store

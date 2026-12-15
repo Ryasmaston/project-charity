@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 import java.util.concurrent.Executor;
 
 /**
- * Runs the market import daily at 04:30 London time (after the register import) when market.import.enabled is true,
+ * Runs the market import on market.import.cron ("-", i.e. off, by default) when market.import.enabled is true,
  * and once in the background at startup when market.import.on-startup-if-empty is true and there is no market data
  * yet. Both are false by default and in tests; application-dev.properties turns them on.
  */
