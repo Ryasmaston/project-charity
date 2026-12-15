@@ -190,6 +190,17 @@ class HomePageControllerWebTest {
                 .andExpect(content().string(not(containsString("href=\"/charities\""))));
     }
 
+    // The Slice logo is the home link, in place of the old "PC" square
+    @Test
+    void headerHomeLinkIsTheSliceLogo() throws Exception {
+        mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
+                .andExpect(content().string(stringContainsInOrder(
+                        "<a href=\"/\" class=\"flex items-center\">",
+                        "<img src=\"/images/slice-logo.png\" alt=\"Slice\"",
+                        "</a>")))
+                .andExpect(content().string(not(containsString(">PC</span>"))));
+    }
+
     // Getting started (docs/specs/giver-tiers.md): users below Bronze see the steps, those still to do first
     @Test
     void userBelowBronzeSeesTheGettingStartedStepsStillToDoFirst() throws Exception {
