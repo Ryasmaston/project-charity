@@ -195,7 +195,7 @@ class HomePageControllerWebTest {
     void headerHomeLinkIsTheSliceLogo() throws Exception {
         mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
                 .andExpect(content().string(stringContainsInOrder(
-                        "<a href=\"/\" class=\"flex items-center\">",
+                        "<a href=\"/\" class=\"flex flex-1 items-center justify-center\">",
                         "<img src=\"/images/slice-logo.png\" alt=\"Slice\"",
                         "</a>")))
                 .andExpect(content().string(not(containsString(">PC</span>"))));
