@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
@@ -168,7 +169,12 @@ class GivingPageControllerWebTest {
                         "<a href=\"/profile\" class=\"block rounded-md px-3 py-2 text-stone-600 hover:bg-stone-100 hover:text-stone-900\">Profile</a>")));
     }
 
-    // Below Bronze: no ring or tier name, just the Getting started steps, linking to the home page's card
+    // The tile's progress line, which links to the tier ladder further down
+    private static org.hamcrest.Matcher<String> progressLink(String text) {
+        return matchesPattern("(?s).*<a href=\"#tiers\"\\s+class=\"[^\"]*\">" + java.util.regex.Pattern.quote(text) + "</a>.*");
+    }
+
+    // Below Bronze: no ring or tier name, just the Getting started steps
     @Test
     void noTierShowsTheStepsToBronze() throws Exception {
         when(givingService.portfolioFor(7L)).thenReturn(portfolio());   // causes chosen and £17.50 given: 2 of 4
@@ -176,20 +182,19 @@ class GivingPageControllerWebTest {
         mvc.perform(get("/giving").with(asAlice()))
                 .andExpect(content().string(containsString("<div id=\"total-given-tile\" class=\"rounded-xl bg-emerald-600 p-6 text-white shadow-sm\">")))
                 .andExpect(content().string(not(containsString("id=\"giver-tier\""))))
-                .andExpect(content().string(matchesPattern(
-                        "(?s).*<a href=\"/#getting-started\"\\s+class=\"[^\"]*\">2 of 4 steps to Bronze</a>.*")));
+                .andExpect(content().string(progressLink("2 of 4 steps to Bronze")))
+                .andExpect(content().string(not(containsString("id=\"tier-tagline\""))));
     }
 
-    // Bronze with enough for Silver but no schedule: the progress line links to the schedule form
+    // Bronze with enough for Silver but no schedule
     @Test
-    void missingScheduleLinksToTheScheduleForm() throws Exception {
+    void missingScheduleIsNamed() throws Exception {
         when(givingService.portfolioFor(7L)).thenReturn(withStanding(30_000,
                 EnumSet.of(Milestone.CHOSE_CAUSES, Milestone.SAVED_CHARITY, Milestone.MADE_PIE)));
 
         mvc.perform(get("/giving").with(asAlice()))
                 .andExpect(content().string(containsString("tier-tile tier-bronze")))
-                .andExpect(content().string(matchesPattern(
-                        "(?s).*<a href=\"/profile#schedules\"\\s+class=\"[^\"]*\">Set up a scheduled donation to reach Silver</a>.*")));
+                .andExpect(content().string(progressLink("Set up a scheduled donation to reach Silver")));
     }
 
     @Test
@@ -198,7 +203,7 @@ class GivingPageControllerWebTest {
                 EnumSet.of(Milestone.CHOSE_CAUSES, Milestone.SAVED_CHARITY, Milestone.MADE_PIE)));
 
         mvc.perform(get("/giving").with(asAlice()))
-                .andExpect(content().string(containsString("<span>£40.00 and a scheduled donation to Silver</span>")));
+                .andExpect(content().string(progressLink("£40.00 and a scheduled donation to Silver")));
     }
 
     @Test
@@ -208,7 +213,9 @@ class GivingPageControllerWebTest {
         mvc.perform(get("/giving").with(asAlice()))
                 .andExpect(content().string(containsString("class=\"rounded-xl bg-emerald-600 p-6 text-white shadow-sm tier-tile tier-gold\"")))
                 .andExpect(content().string(containsString(">Gold giver</p>")))
-                .andExpect(content().string(containsString("<span>£3,760.00 to Diamond</span>")));
+                .andExpect(content().string(progressLink("£3,760.00 to Diamond")))
+                .andExpect(content().string(containsString(
+                        ">The golden crust: you hold good causes together.</p>")));
     }
 
     @Test
@@ -218,7 +225,61 @@ class GivingPageControllerWebTest {
         mvc.perform(get("/giving").with(asAlice()))
                 .andExpect(content().string(containsString("tier-tile tier-diamond")))
                 .andExpect(content().string(containsString(">Diamond giver</p>")))
-                .andExpect(content().string(containsString("<span>Top tier</span>")));
+                .andExpect(content().string(progressLink("Top tier")));
+    }
+
+    // The tier ladder, for a Gold giver: Bronze to Gold earned, Diamond next, with its money bar
+    @Test
+    void ladderShowsEarnedAndNextTiers() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(withStanding(124_000, ALL));   // £1,240: Gold
+
+        String html = mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(content().string(containsString("<section id=\"tiers\"")))
+                .andExpect(content().string(containsString("Tiers never go down")))
+                .andReturn().getResponse().getContentAsString();
+
+        String gold = rung(html, "GOLD");
+        assertThat(gold).contains("Earned").doesNotContain(">Next<")
+                .contains(">Gold giver</h3>").contains("The golden crust: you hold good causes together.");
+        String diamond = rung(html, "DIAMOND");
+        assertThat(diamond).contains(">Next<").doesNotContain("Earned")
+                .contains("border-emerald-500")
+                .contains("£5,000 given")
+                .contains(">£1,240.00 of £5,000</p>")
+                .contains("aria-valuenow=\"124000\"").contains("aria-valuemax=\"500000\"")
+                .contains("width: 24%")
+                // the schedule is done, so it's ticked, not linked
+                .contains("A scheduled donation</span><span class=\"sr-only\">, done</span>")
+                .doesNotContain("/profile#schedules");
+    }
+
+    // Below Bronze: Bronze is next, its steps link to where they're done; higher tiers are neither earned nor next
+    @Test
+    void ladderShowsTheWayToBronzeEvenBeforeAnyGiving() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(empty());
+
+        String html = mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(content().string(containsString("<section id=\"tiers\"")))
+                .andReturn().getResponse().getContentAsString();
+
+        String bronze = rung(html, "BRONZE");
+        assertThat(bronze).contains(">Next<")
+                .containsPattern("<a href=\"/discover\"\\s+class=\"[^\"]*\">Save a charity</a>")
+                .containsPattern("<a href=\"/profile#causes\"\\s+class=\"[^\"]*\">Choose your causes</a>");
+        String silver = rung(html, "SILVER");
+        assertThat(silver).doesNotContain(">Next<").doesNotContain("Earned")
+                .contains(">£0.00 of £250</p>")
+                .containsPattern("<a href=\"/profile#schedules\"\\s+class=\"[^\"]*\">A scheduled donation</a>");
+    }
+
+    // One rung of the ladder's HTML, from its data-tier to the next rung
+    private static String rung(String html, String tier) {
+        int at = html.indexOf("data-tier=\"" + tier + "\"");
+        assertThat(at).as("rung " + tier).isNotNegative();
+        int start = html.lastIndexOf("<li", at);
+        int end = html.indexOf("data-tier=", at + 1);
+        end = end < 0 ? -1 : html.lastIndexOf("<li", end);
+        return html.substring(start, end < 0 ? html.indexOf("</ol>", start) : end);
     }
 
     // The header's balance badge gets the ring too, named in its tooltip and for screen readers
@@ -244,7 +305,8 @@ class GivingPageControllerWebTest {
 
         mvc.perform(get("/giving").with(asAlice()))
                 .andExpect(content().string(containsString("<span id=\"nav-balance\"")))
-                .andExpect(content().string(not(containsString("tier-bronze"))))
+                // the badge has no ring (the tier ladder further down has its own Bronze pill)
+                .andExpect(content().string(not(matchesPattern("(?s).*href=\"/profile#top-up\"[^>]*tier-bronze.*"))))
                 .andExpect(content().string(containsString("title=\"2 steps to Bronze\"")))
                 .andExpect(content().string(not(containsString(" giver · "))));
     }

@@ -5,8 +5,10 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -34,15 +36,49 @@ public class GiverTierThresholds {
     }
 
     /**
+     * One thing a tier needs, for the tier ladder on Your giving.
+     *
+     * @param href        where it's done; null when there's nowhere to send the user (money given)
+     * @param givenPence  for a money requirement: how much of it is given, capped at the target
+     * @param targetPence for a money requirement: the amount needed; 0 for any other requirement
+     */
+    public record Requirement(String label, boolean done, String href, long givenPence, long targetPence) {
+
+        public boolean money() {
+            return targetPence > 0;
+        }
+
+        /** A money requirement's progress, e.g. "£212.50 of £1,000"; null for any other requirement */
+        public String progressText() {
+            return money() ? Money.format(givenPence) + " of " + String.format(Locale.UK, "£%,d", targetPence / 100) : null;
+        }
+
+        /** How far along a money requirement is, 0 to 100 */
+        public int percent() {
+            return money() ? (int) (givenPence * 100 / targetPence) : (done ? 100 : 0);
+        }
+    }
+
+    /**
+     * One tier on the ladder.
+     *
+     * @param earned the user's tier is this one or higher
+     * @param next   this is the tier the user is working towards
+     */
+    public record Rung(GiverTier tier, boolean earned, boolean next, List<Requirement> requirements) {
+    }
+
+    /**
      * Where a user stands: their tier, and what's missing for the next one.
      *
      * @param nextTier      null at the top tier
      * @param toNextPence   how much more to give for the next tier; 0 when the money's there, or the next is Bronze
      * @param needsSchedule the next tier needs a scheduled donation, and the user hasn't set one up
      * @param steps         all four Getting started steps, in order, each done or not
+     * @param ladder        every tier from Bronze to Diamond, with what each needs and what's done
      */
     public record Standing(GiverTier tier, long totalGivenPence, GiverTier nextTier, long toNextPence,
-                           boolean needsSchedule, List<StepStatus> steps) {
+                           boolean needsSchedule, List<StepStatus> steps, List<Rung> ladder) {
 
         public boolean topTier() {
             return nextTier == null;
@@ -123,7 +159,24 @@ public class GiverTierThresholds {
             toNext = Math.max(0, poundsFor(next) * 100 - totalGivenPence);
             needsSchedule = !hasSchedule;
         }
-        return new Standing(tier, totalGivenPence, next, toNext, needsSchedule, steps);
+        return new Standing(tier, totalGivenPence, next, toNext, needsSchedule, steps,
+                ladder(tier, next, totalGivenPence, hasSchedule, steps));
+    }
+
+    private List<Rung> ladder(GiverTier tier, GiverTier next, long totalGivenPence, boolean hasSchedule,
+                              List<StepStatus> steps) {
+        List<Rung> rungs = new ArrayList<>();
+        rungs.add(new Rung(GiverTier.BRONZE, tier.compareTo(GiverTier.BRONZE) >= 0, next == GiverTier.BRONZE,
+                steps.stream().map(s -> new Requirement(s.step().getLabel(), s.done(), s.step().getHref(), 0, 0))
+                        .toList()));
+        for (GiverTier rung : List.of(GiverTier.SILVER, GiverTier.GOLD, GiverTier.DIAMOND)) {
+            long target = poundsFor(rung) * 100;
+            rungs.add(new Rung(rung, tier.compareTo(rung) >= 0, next == rung, List.of(
+                    new Requirement(String.format(Locale.UK, "£%,d given", poundsFor(rung)), totalGivenPence >= target, null,
+                            Math.min(totalGivenPence, target), target),
+                    new Requirement("A scheduled donation", hasSchedule, "/profile#schedules", 0, 0))));
+        }
+        return rungs;
     }
 
     private long poundsFor(GiverTier tier) {
