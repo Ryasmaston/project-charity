@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${cause.name} + ' · Project Charity'">Cause · Project Charity</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Retries failed logo loads in the charity avatars; in <head>, so it is listening before any logo can fail -->
+    <script src="/js/charity-avatar.js"></script>
     <link rel="stylesheet" href="/css/motion.css">
 </head>
 <body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">

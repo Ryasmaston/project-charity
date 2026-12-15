@@ -37,7 +37,7 @@ public class MarketDataStore {
                          Long latestIncome, Long latestExpenditure, Long previousIncome, BigDecimal incomeChangePct,
                          String incomeBand, Boolean insolvent, Boolean inAdministration, String reportingStatus,
                          boolean classic, boolean inGoodStanding, Instant importedAt, boolean giftAid,
-                         boolean filesOnTime, boolean hasKeyPolicies) {
+                         boolean filesOnTime, boolean hasKeyPolicies, String website) {
     }
 
     record ClassificationRecord(long registeredNumber, int code) {
@@ -62,8 +62,8 @@ public class MarketDataStore {
             INSERT INTO charity_market_data (registered_number, name, date_of_registration, latest_year_end,
               latest_income, latest_expenditure, previous_income, income_change_pct, income_band, insolvent,
               in_administration, reporting_status, classic, in_good_standing, imported_at, gift_aid, files_on_time,
-              has_key_policies)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              has_key_policies, website)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (registered_number) DO NOTHING""";
 
     private static final String INSERT_CLASSIFICATION =
@@ -237,7 +237,8 @@ public class MarketDataStore {
                 c.registeredNumber(), c.name(), c.dateOfRegistration(), c.latestYearEnd(), c.latestIncome(),
                 c.latestExpenditure(), c.previousIncome(), c.incomeChangePct(), c.incomeBand(), c.insolvent(),
                 c.inAdministration(), c.reportingStatus(), c.classic(), c.inGoodStanding(),
-                Timestamp.from(c.importedAt()), c.giftAid(), c.filesOnTime(), c.hasKeyPolicies()});
+                Timestamp.from(c.importedAt()), c.giftAid(), c.filesOnTime(), c.hasKeyPolicies(),
+                c.website()});
     }
 
     int insertClassifications(Iterator<ClassificationRecord> rows) {

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+    A charity's avatar, a rounded square showing its initials (CharityInitials). Decorative: the name is always beside it.
+    charityNumber: its registered number, or null. With one, its logo (GET /charities/{number}/logo, found on its
+    website by CharityLogoService) covers the initials. While there's no logo the request 404s: the image hides, so the
+    initials show through, and static/js/charity-avatar.js (which every page using this loads in its head) tries it
+    again a couple of times before removing it. Without a number, just the initials.
+    size: the size and rounding classes, e.g. 'h-10 w-10 rounded-xl' (home cards), 'h-8 w-8 rounded-lg text-xs'
+    (Discover rows), 'h-20 w-20 rounded-2xl text-2xl' (charity page). The logo takes the same rounding (rounded-[inherit]).
+    Square, not a circle, so square logos keep their corners. index.html's charityAvatar() builds the same avatar for
+    the cards it draws in JavaScript.
+-->
+<span th:fragment="avatar(initials, charityNumber, size)"
+      th:class="'relative grid shrink-0 place-items-center overflow-hidden bg-emerald-50 font-semibold text-emerald-700 ' + ${size}"
+      aria-hidden="true"><span th:text="${initials}">AB</span><img th:if="${charityNumber != null}"
+      th:src="|/charities/${charityNumber}/logo|" alt="" loading="lazy" data-charity-logo
+      class="absolute inset-0 h-full w-full rounded-[inherit] bg-white object-contain ring-1 ring-black/5 ring-inset"></span>
+
+</body>
+</html>

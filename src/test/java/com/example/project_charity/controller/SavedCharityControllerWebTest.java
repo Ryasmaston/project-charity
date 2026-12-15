@@ -84,6 +84,7 @@ class SavedCharityControllerWebTest {
                 .andExpect(jsonPath("$[0].raisedPence").value(1250))
                 .andExpect(jsonPath("$[1].charityNumber").isEmpty())
                 .andExpect(jsonPath("$[1].raisedPence").value(0))
+                .andExpect(jsonPath("$[1].initials").value("DC"))
                 .andExpect(jsonPath("$..auth0Id").doesNotExist());
     }
 

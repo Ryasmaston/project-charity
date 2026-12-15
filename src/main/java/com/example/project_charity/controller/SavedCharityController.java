@@ -32,9 +32,9 @@ public class SavedCharityController {
     private final UserRepository userRepository;
 
     // A record, not the entity, so the charity's auth0Id doesn't leak
-    public record SavedCharityResponse(Long id, String name, Long charityNumber, int raisedPence) {
+    public record SavedCharityResponse(Long id, String name, String initials, Long charityNumber, int raisedPence) {
         static SavedCharityResponse from(Charity c) {
-            return new SavedCharityResponse(c.getId(), c.getName(), c.getCharityNumber(),
+            return new SavedCharityResponse(c.getId(), c.getName(), c.getInitials(), c.getCharityNumber(),
                     c.getRaisedPence() == null ? 0 : c.getRaisedPence());
         }
     }

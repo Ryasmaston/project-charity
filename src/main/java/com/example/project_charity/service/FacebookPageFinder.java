@@ -6,14 +6,8 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.InetAddress;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -31,18 +25,12 @@ public class FacebookPageFinder {
 
     private static final Logger log = LoggerFactory.getLogger(FacebookPageFinder.class);
 
-    private static final Duration TIMEOUT = Duration.ofSeconds(3);
     private static final int MAX_BYTES = 1_000_000;
-    private static final int MAX_REDIRECTS = 5;
 
     private static final Pattern FACEBOOK_LINK = Pattern.compile(
             "(?:https?:)?//(?:www\\.|m\\.|en-gb\\.)?facebook\\.com/[A-Za-z0-9.\\-]+", Pattern.CASE_INSENSITIVE);
 
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(TIMEOUT)
-            // Redirects are followed by hand, so each hop's address is checked
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
+    private final SafeWebFetcher fetcher = new SafeWebFetcher();
 
     @Cacheable("facebookPage")
     public Optional<String> find(String website) {
@@ -76,53 +64,12 @@ public class FacebookPageFinder {
     }
 
     private Optional<String> fetchHomepage(URI uri) throws IOException, InterruptedException {
-        for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
-            if (!isPublicWebAddress(uri)) {
-                return Optional.empty();
-            }
-            HttpRequest request = HttpRequest.newBuilder(uri)
-                    .timeout(TIMEOUT)
-                    .header("User-Agent", "Mozilla/5.0 (compatible; ProjectCharity/1.0)")
-                    .header("Accept", "text/html")
-                    .GET().build();
-            HttpResponse<InputStream> response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            int status = response.statusCode();
-            if (status >= 300 && status < 400) {
-                response.body().close();
-                Optional<String> location = response.headers().firstValue("Location");
-                if (location.isEmpty()) {
-                    return Optional.empty();
-                }
-                uri = uri.resolve(location.get());
-                continue;
-            }
-            try (InputStream body = response.body()) {
-                if (status != 200) {
-                    return Optional.empty();
-                }
-                return Optional.of(new String(body.readNBytes(MAX_BYTES), StandardCharsets.UTF_8));
-            }
-        }
-        return Optional.empty();
+        return fetcher.get(uri, "text/html", MAX_BYTES)
+                .map(page -> new String(page.body(), StandardCharsets.UTF_8));
     }
 
     /** Only http(s) to addresses on the public internet: never this server, its network or cloud metadata. */
     static boolean isPublicWebAddress(URI uri) {
-        String scheme = uri.getScheme();
-        if (uri.getHost() == null || scheme == null
-                || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))) {
-            return false;
-        }
-        try {
-            for (InetAddress address : InetAddress.getAllByName(uri.getHost())) {
-                if (address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress()
-                        || address.isAnyLocalAddress() || address.isMulticastAddress()) {
-                    return false;
-                }
-            }
-            return true;
-        } catch (IOException e) {
-            return false;
-        }
+        return SafeWebFetcher.isPublicWebAddress(uri);
     }
 }

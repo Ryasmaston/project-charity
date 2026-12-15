@@ -1,5 +1,6 @@
 package com.example.project_charity.service;
 
+import com.example.project_charity.model.CharityInitials;
 import lombok.Builder;
 
 import java.util.List;
@@ -66,6 +67,11 @@ public record CharityProfile(
 
     public boolean hasWhereItWorks() {
         return !areasInUk.isEmpty() || !countriesByContinent.isEmpty() || areaOfBenefit != null;
+    }
+
+    /** For the circle by the name in the page header. */
+    public String initials() {
+        return CharityInitials.of(name);
     }
 
     private static <T> List<T> orEmpty(List<T> list) {

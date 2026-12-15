@@ -9,6 +9,7 @@ import com.example.project_charity.model.CharityBeneficiary;
 import com.example.project_charity.model.CharityCategory;
 import com.example.project_charity.model.OperatingArea;
 import com.example.project_charity.model.OperatingArea.Kind;
+import com.example.project_charity.repository.CharityLogoRepository;
 import com.example.project_charity.service.OperatingAreaCatalog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.math.BigDecimal;
@@ -57,6 +59,12 @@ class MarketDataServiceDatabaseTest {
     @Autowired
     private TestEntityManager entityManager;
 
+    @Autowired
+    private CharityLogoRepository charityLogoRepository;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
     /** DELTA DOGS's row in charities */
     private Charity deltaWithCharitiesRow;
 
@@ -93,7 +101,7 @@ class MarketDataServiceDatabaseTest {
         return new CharityRecord(number, name, null, null, income, income == null ? null : income / 2, null,
                 change == null ? null : new BigDecimal(change), MarketDataMapper.incomeBand(income), false, false,
                 inGoodStanding ? "Submission Received" : "Submission Overdue", classic, inGoodStanding, IMPORTED,
-                false, false, false);
+                false, false, false, null);
     }
 
     private List<Long> search(MarketFilter filter) {
@@ -250,5 +258,16 @@ class MarketDataServiceDatabaseTest {
                 ALPHA, List.of(CharityCategory.ANIMALS),
                 ECHO, List.of(CharityCategory.ENVIRONMENT)));
         assertThat(service.causesOf(List.of())).isEmpty();
+    }
+
+    // The website the logo lookup starts from (CharityLogoService), as the market import stored it
+    @Test
+    void charityLogoRepositoryReadsTheImportedWebsite() {
+        jdbc.update("UPDATE charity_market_data SET website = 'https://www.alpha.org.uk' WHERE registered_number = ?",
+                ALPHA);
+
+        assertThat(charityLogoRepository.findWebsite(ALPHA)).contains("https://www.alpha.org.uk");
+        assertThat(charityLogoRepository.findWebsite(BRAVO)).isEmpty();
+        assertThat(charityLogoRepository.findWebsite(1L)).isEmpty();
     }
 }

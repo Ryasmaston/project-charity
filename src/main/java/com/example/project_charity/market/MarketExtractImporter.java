@@ -12,6 +12,7 @@ import com.example.project_charity.market.MarketExtractRows.PolicyRow;
 import com.example.project_charity.model.CharityBeneficiary;
 import com.example.project_charity.model.CharityCategory;
 import com.example.project_charity.model.OperatingArea;
+import com.example.project_charity.service.CharityProfileService;
 import com.example.project_charity.service.OperatingAreaCatalog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -272,7 +273,8 @@ public class MarketExtractImporter {
                 MarketExtractRows.pounds(row.latestExpenditure()), previous == null ? null : previous.income(),
                 MarketDataMapper.incomeChangePct(latest, previous, today), MarketDataMapper.incomeBand(latestIncome),
                 row.insolvent(), row.inAdministration(), row.reportingStatus(), classic, inGoodStanding, now,
-                Boolean.TRUE.equals(row.giftAid()), years != null && years.filedOnTime(), hasKeyPolicies);
+                Boolean.TRUE.equals(row.giftAid()), years != null && years.filedOnTime(), hasKeyPolicies,
+                CharityProfileService.toLink(row.website()));
     }
 
     private static boolean isMainCharityCode(ClassificationRow row) {
