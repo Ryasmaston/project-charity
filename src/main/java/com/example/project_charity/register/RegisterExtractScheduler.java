@@ -8,7 +8,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Loads the name index at startup. If the table is still empty (first run), imports the register
- * extract in the background; search falls back to the API until it's done. Refreshes daily.
+ * extract in the background; search falls back to the API until it's done. Refreshes on
+ * charity-commission.extract-cron, which is "-" (off) by default.
  * charity-commission.extract-enabled=false turns off downloading (tests).
  */
 @Component
