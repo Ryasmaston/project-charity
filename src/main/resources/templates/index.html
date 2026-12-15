@@ -465,6 +465,19 @@
         } catch (e) { toast(errorText(e), false); }
     });
 
+    // Wraps an amount input with a fixed "£" inside its left edge, like the top-up box above
+    function poundsField(input, wrapperClass = '') {
+        const wrapper = document.createElement('div');
+        wrapper.className = `relative ${wrapperClass}`;
+        const symbol = document.createElement('span');
+        symbol.setAttribute('aria-hidden', 'true');
+        symbol.className = 'pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-stone-500';
+        symbol.textContent = '£';
+        input.classList.add('pl-7');
+        wrapper.append(symbol, input);
+        return wrapper;
+    }
+
     function donateForm(charity) {
         const form = document.createElement('form');
         form.className = 'mt-4 flex flex-wrap gap-2';
@@ -476,8 +489,8 @@
         amount.max = '100';
         amount.step = '0.01';
         amount.required = true;
-        amount.placeholder = '£';
-        amount.className = 'min-w-0 flex-1 rounded-md border border-stone-300 px-3 py-2 text-sm';
+        amount.setAttribute('aria-label', `Pounds to donate to ${charity.name}`);
+        amount.className = 'w-full rounded-md border border-stone-300 py-2 pr-3 text-sm';
 
         const button = document.createElement('button');
         button.className = 'rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700';
@@ -499,7 +512,7 @@
         anonymous.className = 'h-4 w-4 rounded border-stone-300';
         anonymousLabel.append(anonymous, "Donate anonymously");
 
-        form.append(amount, button, message, anonymousLabel);
+        form.append(poundsField(amount, 'min-w-0 flex-1'), button, message, anonymousLabel);
         form.onsubmit = async (ev) => {
             ev.preventDefault();
             button.disabled = true;
@@ -696,13 +709,12 @@
         amount.max = '100';
         amount.step = '0.01';
         amount.required = true;
-        amount.placeholder = '£';
         amount.setAttribute('aria-label', `Pounds to donate through ${pie.name}`);
-        amount.className = 'w-full min-w-0 rounded-md border border-stone-300 px-3 py-2 text-sm';
+        amount.className = 'w-full rounded-md border border-stone-300 py-2 pr-3 text-sm';
         const button = document.createElement('button');
         button.className = 'shrink-0 rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700';
         button.textContent = 'Donate via pie';
-        fields.append(amount, button);
+        fields.append(poundsField(amount, 'min-w-0 flex-1'), button);
 
         // Shows how the amount will be split as the user types
         const preview = document.createElement('p');
