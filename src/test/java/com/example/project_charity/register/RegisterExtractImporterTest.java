@@ -55,8 +55,11 @@ class RegisterExtractImporterTest {
 
     @Test
     void reimportUpdatesRowsInPlaceKeepingIdLoginAndRaisedPence() throws IOException {
+        // Oxfam may already be there (a curated pie uses it, R__curated_pies.sql), so this sets the row up either way
         Long id = jdbc.queryForObject("INSERT INTO charities (auth0_id, name, charity_number, latest_income, points) "
-                + "VALUES ('auth0|oxfam', 'Old Oxfam Name', 202918, 1, 450) RETURNING id", Long.class);
+                + "VALUES ('auth0|oxfam', 'Old Oxfam Name', 202918, 1, 450) "
+                + "ON CONFLICT (charity_number) DO UPDATE SET auth0_id = EXCLUDED.auth0_id, name = EXCLUDED.name, "
+                + "latest_income = EXCLUDED.latest_income, points = EXCLUDED.points RETURNING id", Long.class);
 
         importer.importFrom(fixtureZip());
         importer.importFrom(fixtureZip());

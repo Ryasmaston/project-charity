@@ -66,7 +66,8 @@ public class PieService {
         validateSlices(slices);
         if (copiedFromPieId != null) {
             Pie original = getPublicPie(copiedFromPieId);
-            if (original.getUser().getId().equals(userId)) {
+            // Curated pies have no owner, so anyone can copy them
+            if (original.getUser() != null && original.getUser().getId().equals(userId)) {
                 throw new InvalidPieException("This pie is already yours");
             }
         }
@@ -124,6 +125,11 @@ public class PieService {
             case POPULAR -> pieRepository.findPublicMostCopied(Limit.of(limit));
             case NEW -> pieRepository.findPublicNewest(Limit.of(limit));
         };
+    }
+
+    // Project Charity's own pies, one per common cause, for the Curated tab
+    public List<Pie> curatedPies() {
+        return pieRepository.findCurated();
     }
 
     // Anyone logged in can see a public pie. A private one looks like it doesn't exist.
