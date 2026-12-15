@@ -76,7 +76,7 @@ public class CharityProfileService {
     @Autowired
     public CharityProfileService(CharityCommissionClient client, ClassicCharityPolicy policy,
                                  CharityNameIndex nameIndex) {
-        this(client, policy, nameIndex, RandomGenerator.getDefault());
+        this(client, policy, nameIndex, new java.util.Random()); // not RandomGenerator.getDefault(): needs jdk.random, missing from the slim JRE image
     }
 
     // Tests pass a seeded generator
