@@ -5,17 +5,17 @@
 <!--
     The site header, shared by every page. Use it with:
         <header th:replace="~{fragments/nav :: header('markets')}"></header>
-    The argument is the current page (home, markets, pies, profile or dashboard): its link is highlighted. Pages without a
+    The argument is the current page (home, markets, pies, profile, dashboard or about): its link is highlighted. Pages without a
     nav link of their own (such as a charity's page) pass something else, e.g. 'charities'.
 
     The search box finds charities on the register as you type (static/js/nav-search.js).
 
     navUser, navCharity, navBalancePence and navStanding (the giver tier, static/css/tiers.css) come from NavModelAdvice.
-    Your giving, Profile, Dashboard, Account settings and Log out live in the account menu on the right. Dashboard is
-    only for charity accounts; Your giving, Profile, Top up and the balance only for user accounts (charity and pending
-    accounts have no profile page or money to spend; their menu button says "Account"). Balances are kept in pence and
-    shown in pounds. #nav-balance (the menu button for users) holds just the amount (e.g. "£12.50"), for the pages' JS
-    to update after a donation. The giver tier rings the menu button.
+    About, Your giving, Profile, Dashboard, Account settings and Log out live in the account menu on the right. About is
+    for every account; Dashboard is only for charity accounts; Your giving, Profile, Top up and the balance only for user
+    accounts (charity and pending accounts have no profile page or money to spend; their menu button says "Account").
+    Balances are kept in pence and shown in pounds. #nav-balance (the menu button for users) holds just the amount
+    (e.g. "£12.50"), for the pages' JS to update after a donation. The giver tier rings the menu button.
 -->
 <header th:fragment="header(active)" class="border-b border-stone-200 bg-white">
     <!-- The giver tier rings. Not a <link> element: the selector of this file's link(...) fragment would match it -->
@@ -62,6 +62,8 @@
                     </svg>
                 </summary>
                 <div class="absolute right-0 top-full z-10 mt-2 w-44 rounded-lg border border-stone-200 bg-white p-1 shadow-xl shadow-stone-900/10">
+                    <!-- About, for every account -->
+                    <a th:replace="~{fragments/nav :: menuLink('/about', 'About', ${active == 'about'})}"></a>
                     <!-- User account links -->
                     <th:block th:if="${navUser}">
                         <a th:replace="~{fragments/nav :: menuLink('/giving', 'Your giving', ${active == 'giving'})}"></a>
