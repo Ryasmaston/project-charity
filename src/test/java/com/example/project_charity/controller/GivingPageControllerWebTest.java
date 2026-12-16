@@ -152,6 +152,19 @@ class GivingPageControllerWebTest {
     }
 
     @Test
+    void recentDonationsShowTheDonorsMessage() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(portfolio());
+        when(givingService.recentDonationsFor(7L)).thenReturn(List.of(
+                new GivingService.RecentDonation("Oxfam", 202918L, 1250, Instant.parse("2026-12-01T10:00:00Z"), "Keep it up"),
+                new GivingService.RecentDonation("Local Friends", null, 500, Instant.parse("2026-11-20T10:00:00Z"), null)));
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"recent-donations\"")))
+                .andExpect(content().string(containsString("“Keep it up”")));
+    }
+
+    @Test
     void nothingGivenShowsTheEmptyState() throws Exception {
         when(givingService.portfolioFor(7L)).thenReturn(empty());
 

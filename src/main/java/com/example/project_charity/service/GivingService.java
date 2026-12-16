@@ -31,6 +31,12 @@ public class GivingService {
     // Same as the pie charts' colours (static/js/pie-chart.js): beyond that, the smallest go into "Other"
     static final int MAX_SLICES = 8;
     static final int UPCOMING_SHOWN = 5;
+    static final int RECENT_SHOWN = 10;
+
+    /** One donation in the "Recent donations" list. charityNumber is null for a charity not on the register. */
+    public record RecentDonation(String charityName, Long charityNumber, long amountPence, Instant createdAt,
+                                 String message) {
+    }
 
     private final TransactionService transactionService;
     private final ScheduledDonationService scheduledDonationService;
@@ -82,6 +88,17 @@ public class GivingService {
                 tierThresholds.earnedDates(
                         donations.stream().map(t -> new GiverTierThresholds.Gift(t.getCreatedAt(), t.getAmountPence())).toList(),
                         milestonesReached(userId)));
+    }
+
+    // The user's latest donations, newest first, with the message they added (if any)
+    @Transactional(readOnly = true)
+    public List<RecentDonation> recentDonationsFor(Long userId) {
+        return transactionService.donationsBy(userId).stream()
+                .filter(t -> t.getCharity() != null && t.getAmountPence() != null)
+                .limit(RECENT_SHOWN)
+                .map(t -> new RecentDonation(t.getCharity().getName(), t.getCharity().getCharityNumber(),
+                        t.getAmountPence(), t.getCreatedAt(), t.getMessage()))
+                .toList();
     }
 
     // The Gift Aid charities can claim on the user's donations: 25% of the eligible ones

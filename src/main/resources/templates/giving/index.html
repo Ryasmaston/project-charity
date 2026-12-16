@@ -317,6 +317,35 @@
             </tbody>
         </table>
     </section>
+
+    <!-- The latest donations one by one, newest first, with the message the user added (GivingService.recentDonationsFor) -->
+    <section th:unless="${#lists.isEmpty(recentDonations)}" id="recent-donations" class="rounded-xl border border-stone-200 bg-white shadow-sm">
+        <h2 class="px-6 pt-6 text-lg font-semibold text-stone-900">Recent donations</h2>
+        <table class="mt-3 w-full text-sm">
+            <thead>
+            <tr class="border-y border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
+                <th class="px-6 py-3 font-semibold">Date</th>
+                <th class="px-6 py-3 font-semibold">Charity</th>
+                <th class="px-6 py-3 text-right font-semibold">Amount</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="d : ${recentDonations}" class="border-b border-stone-100 last:border-0">
+                <td class="whitespace-nowrap px-6 py-3 align-top tabular-nums text-stone-500"
+                    th:text="${d.createdAt() == null} ? '-' : ${#temporals.format(d.createdAt(), 'd MMM yyyy', 'Europe/London')}">1 Dec 2026</td>
+                <td class="px-6 py-3 align-top">
+                    <a th:if="${d.charityNumber() != null}" th:href="@{/charities/{n}(n=${d.charityNumber()})}"
+                       th:text="${d.charityName()}" class="font-medium text-stone-900 hover:underline">Charity</a>
+                    <span th:unless="${d.charityNumber() != null}" th:text="${d.charityName()}" class="font-medium text-stone-900">Charity</span>
+                    <p th:if="${d.message() != null}" class="donation-message mt-0.5 text-xs italic text-stone-500"
+                       th:text="'“' + ${d.message()} + '”'">“Keep up the good work”</p>
+                </td>
+                <td class="px-6 py-3 text-right align-top tabular-nums"
+                    th:text="'£' + ${#numbers.formatDecimal(d.amountPence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
 </main>
 
 
