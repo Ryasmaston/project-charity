@@ -373,6 +373,30 @@
             status.className = 'mt-2 text-sm ' + (ok ? 'text-emerald-800' : 'text-red-700');
         }
 
+        // A success banner after a donation: hard to miss, with a link to see it on Your giving
+        function thank(donation) {
+            status.replaceChildren();
+            status.className = 'mt-4 flex items-start gap-3 rounded-lg bg-emerald-600 p-4 text-white shadow-sm';
+            const tick = document.createElement('span');
+            tick.setAttribute('aria-hidden', 'true');
+            tick.className = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-base font-bold text-emerald-700';
+            tick.textContent = '✓';
+            const body = document.createElement('div');
+            const heading = document.createElement('p');
+            heading.className = 'text-base font-semibold';
+            heading.textContent = 'Thank you!';
+            const detail = document.createElement('p');
+            detail.className = 'text-sm text-emerald-50';
+            detail.textContent = `You donated ${gbp(donation.amountPence)} to ${donation.charityName}.`;
+            const link = document.createElement('a');
+            link.href = '/giving';
+            link.className = 'mt-1 inline-block text-sm font-medium underline underline-offset-2 hover:text-emerald-100';
+            link.textContent = 'See it in Your giving';
+            body.append(heading, detail, link);
+            status.append(tick, body);
+            status.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
         form.addEventListener('submit', async (ev) => {
             ev.preventDefault();
             button.disabled = true;
