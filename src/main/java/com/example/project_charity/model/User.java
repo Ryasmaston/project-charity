@@ -6,13 +6,13 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
+
 @Data
 @NoArgsConstructor
-@AllArgsConstructor
 @Entity
 @Table(name = "users")
 public class User {
@@ -33,6 +33,15 @@ public class User {
     // Balance in pence (GBP). The column is still called points from before the site used money.
     @Column(name = "points")
     private Integer balancePence;
+
+    // When the user declared they're a UK taxpayer for Gift Aid. Null means no declaration.
+    @Column(name = "gift_aid_declared_at")
+    private Instant giftAidDeclaredAt;
+
+    public User(Long id, String auth0Id, String username, String email, Integer balancePence) {
+        this(auth0Id, username, email, balancePence);
+        this.id = id;
+    }
 
     public User(String auth0Id, String username, String email, Integer balancePence) {
         this.auth0Id = auth0Id;
