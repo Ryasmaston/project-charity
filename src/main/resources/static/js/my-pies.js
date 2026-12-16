@@ -186,12 +186,14 @@ async function deletePie(pie) {
 // ----- Editor -----
 
 // pie: one of your pies, to edit. draft: a new pie to start from, e.g. a copy of someone else's:
-// { title, name, slices, copiedFromPieId, source }. Neither: a blank new pie.
+// { title, name, slices, copiedFromPieId, source, details }. Neither: a blank new pie.
 function openEditor(pie = null, draft = null) {
     const start = pie ?? draft;
     editor = {
         id: pie?.id ?? null,
         copiedFromPieId: draft?.copiedFromPieId ?? null,
+        // A suggested pie's charities, by id: { charityNumber, activities, tags, latestIncome } (renderPreview)
+        details: draft?.details ?? null,
         slices: start
             ? start.slices
                 .filter(s => knownCharities.some(c => c.id === s.charityId))
@@ -307,13 +309,117 @@ function renderEditorRows() {
         row.append(swatch, select, range, number, percent, remove);
         rows.append(row);
     });
+    renderPreview();
     updateEditor();
+}
+
+// £1.2m, £850k: a charity's size at a glance
+function compactPounds(pounds) {
+    if (pounds >= 1e6) return `£${(pounds / 1e6).toLocaleString('en-GB', { maximumFractionDigits: 1 })}m`;
+    if (pounds >= 1e3) return `£${Math.round(pounds / 1e3)}k`;
+    return `£${pounds}`;
+}
+
+// A suggested pie's charities, each with what it does and a link to its page, in the editor's order. Charities
+// the user picked themselves (other dropdown choices, + Add charity) have no details and aren't shown.
+function renderPreview() {
+    const list = $('pie-editor-preview-list');
+    list.replaceChildren();
+    const details = editor.details ?? {};
+    editor.slices.forEach((slice, i) => {
+        const d = details[slice.charityId];
+        if (!d) return;
+        const card = document.createElement('li');
+        card.className = 'flex flex-col gap-2 rounded-lg border border-stone-200 p-3 text-sm transition-colors';
+        card.dataset.slice = i;
+        card.addEventListener('mouseenter', () => setHighlight(i));
+        card.addEventListener('mouseleave', () => setHighlight(null));
+
+        const head = document.createElement('div');
+        head.className = 'flex items-start gap-2';
+        const swatch = document.createElement('span');
+        swatch.className = 'mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full';
+        swatch.style.background = slice.colour;
+        const link = document.createElement('a');
+        link.href = `/charities/${d.charityNumber}`;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.className = 'font-medium text-stone-900 hover:text-emerald-700 hover:underline';
+        link.textContent = `${charityName(slice.charityId)} ↗`;
+        link.title = "Open the charity's page in a new tab";
+        const share = document.createElement('span');
+        share.className = 'preview-share ml-auto shrink-0 tabular-nums text-stone-500';
+        share.textContent = `${slice.percentage}%`;
+        head.append(swatch, link, share);
+        card.append(head);
+
+        const meta = document.createElement('div');
+        meta.className = 'flex flex-wrap items-center gap-1.5 text-xs text-stone-500';
+        if (d.latestIncome) {
+            const income = document.createElement('span');
+            income.textContent = `${compactPounds(d.latestIncome)} a year`;
+            meta.append(income);
+        }
+        for (const tag of d.tags ?? []) {
+            const chip = document.createElement('span');
+            chip.className = 'rounded-full bg-stone-100 px-2 py-0.5 text-stone-600';
+            chip.textContent = tag;
+            meta.append(chip);
+        }
+        if (meta.children.length) card.append(meta);
+
+        if (d.activities) {
+            const about = document.createElement('p');
+            about.className = 'line-clamp-3 text-stone-700';
+            about.textContent = d.activities;
+            card.append(about);
+            if (d.activities.length > 160) {
+                const more = document.createElement('button');
+                more.type = 'button';
+                more.className = 'self-start text-xs text-emerald-700 hover:underline';
+                more.textContent = 'Show more';
+                more.onclick = () => {
+                    const open = about.classList.toggle('line-clamp-3') === false;
+                    more.textContent = open ? 'Show less' : 'Show more';
+                };
+                card.append(more);
+            }
+        }
+
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'mt-auto self-start text-xs text-stone-500 hover:text-red-700';
+        remove.textContent = 'Remove from pie';
+        remove.setAttribute('aria-label', `Remove ${charityName(slice.charityId)} from the pie`);
+        remove.onclick = () => removeAndRebalance(i);
+        card.append(remove);
+        list.append(card);
+    });
+    show('pie-editor-preview', list.children.length > 0);
+}
+
+// Drops a slice and scales the rest back up to 100%, keeping their proportions (whole percents, largest remainder)
+function removeAndRebalance(index) {
+    editor.slices.splice(index, 1);
+    editor.highlight = null;
+    const total = totalOf(editor.slices);
+    if (editor.slices.length && total > 0) {
+        const exact = editor.slices.map(s => s.percentage * 100 / total);
+        editor.slices.forEach((s, i) => { s.percentage = Math.max(1, Math.floor(exact[i])); });
+        const byRemainder = exact.map((x, i) => i).sort((a, b) => (exact[b] % 1) - (exact[a] % 1));
+        for (let k = 0; totalOf(editor.slices) < 100; k = (k + 1) % byRemainder.length) {
+            editor.slices[byRemainder[k]].percentage++;
+        }
+    }
+    renderEditorRows();
 }
 
 function setHighlight(index) {
     if (!editor) return;
     editor.highlight = index;
     [...$('pie-editor-rows').children].forEach((row, i) => row.classList.toggle('bg-stone-100', i === index));
+    [...$('pie-editor-preview-list').children].forEach(card =>
+        card.classList.toggle('bg-stone-100', Number(card.dataset.slice) === index));
     drawEditorChart();
 }
 
@@ -332,6 +438,10 @@ function updateEditor() {
     const total = totalOf(editor.slices);
     const named = $('pie-name').value.trim().length > 0;
     drawEditorChart();
+    // The preview's shares follow the sliders, which don't re-render it
+    for (const card of $('pie-editor-preview-list').children) {
+        card.querySelector('.preview-share').textContent = `${editor.slices[Number(card.dataset.slice)].percentage}%`;
+    }
 
     $('pie-editor-total').textContent = `${total}%`;
     const status = $('pie-editor-status');
@@ -358,7 +468,50 @@ function updateEditor() {
     show('pie-editor-no-charities', savedCharities.length === 0);
 }
 
-$('new-pie').onclick = () => openEditor();
+$('new-pie').onclick = () => {
+    if ($('pie-generator')) show('pie-generator', false);
+    openEditor();
+};
+
+// ----- Suggested pies (experimental; the form is only on the page while the generator is on) -----
+
+if ($('pie-generator')) {
+    $('describe-pie').onclick = () => {
+        if (editor) closeEditor();
+        show('pie-generator');
+        $('pie-generator-text').focus();
+    };
+    $('pie-generator-cancel').onclick = () => show('pie-generator', false);
+    $('pie-generator').onsubmit = async (ev) => {
+        ev.preventDefault();
+        const description = $('pie-generator-text').value.trim();
+        if (description.length < 20) {
+            toast('Say a little more: at least 20 characters', false);
+            return;
+        }
+        const submit = $('pie-generator-submit');
+        submit.disabled = true;
+        submit.textContent = 'Thinking…';
+        try {
+            const draft = await api('POST', '/api/users/me/pies/generate', { description });
+            const taken = myPies.some(p => p.name.toLowerCase() === draft.name.toLowerCase());
+            addSliceCharities(draft.slices);
+            show('pie-generator', false);
+            openEditor(null, {
+                title: 'Suggested pie',
+                name: taken ? `${draft.name} (suggested)`.slice(0, 50) : draft.name,
+                slices: draft.slices,
+                details: Object.fromEntries(draft.slices.map(s => [s.charityId, s])),
+                source: 'Suggested from your description (experimental). Check the charities and change anything before you save.',
+            });
+        } catch (e) {
+            toast(apiMessage(e), false);
+        } finally {
+            submit.disabled = false;
+            submit.textContent = 'Suggest a pie';
+        }
+    };
+}
 $('pie-cancel').onclick = closeEditor;
 $('pie-name').oninput = () => updateEditor();
 

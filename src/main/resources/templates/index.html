@@ -141,9 +141,12 @@
                 <p class="text-sm text-stone-500">Pies are where you split one donation across several charities, in the slices you choose.<br>
                     Want some inspiration? <a href="/pies" class="text-emerald-700 hover:underline">Explore Pies</a> to see how others have donated.</p>
             </div>
-            <button id="new-pie" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:border-emerald-500">
-                + New pie
-            </button>
+            <div class="flex shrink-0 gap-2">
+                <th:block th:replace="~{pies/fragments :: describePieButton}"></th:block>
+                <button id="new-pie" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:border-emerald-500">
+                    + New pie
+                </button>
+            </div>
         </div>
 
         <th:block th:replace="~{pies/fragments :: myPies}"></th:block>

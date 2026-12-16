@@ -1,0 +1,5 @@
+# Downloaded extracts and the embeddings CSV are large and rebuilt by embed_charities.py
+extract/
+*.csv
+.venv/
+__pycache__/

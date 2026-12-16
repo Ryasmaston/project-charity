@@ -12,6 +12,7 @@ import com.example.project_charity.service.PublicPieSort;
 import com.example.project_charity.service.UserPreferences;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Controller;
@@ -40,6 +41,10 @@ public class PiesPageController {
     private final UserRepository userRepository;
     private final CategoryPreferenceService categoryPreferenceService;
 
+    // Experimental: shows "Describe a pie" in Your pies (PieGeneratorController)
+    @Value("${pie-generator.enabled:false}")
+    private boolean pieGeneratorEnabled;
+
     // Curated (Project Charity's own pies) is the default. Popular and New are pies users shared.
     // An unknown ?view= (e.g. edited in the address bar) shows Curated rather than an error page.
     @GetMapping("/pies")
@@ -63,6 +68,7 @@ public class PiesPageController {
         model.addAttribute("view", sort.map(PublicPieSort::param).orElse(CURATED));
         model.addAttribute("pies", shown);
         model.addAttribute("canCopy", canCopy(principal));
+        model.addAttribute("pieGenerator", pieGeneratorEnabled);
         return "pies/index";
     }
 
