@@ -100,7 +100,7 @@ class PiesPageControllerWebTest {
                 .andExpect(content().string(containsString("by <span>alice</span>")))
                 .andExpect(content().string(containsString("copied 2 times")))
                 .andExpect(content().string(containsString("data-percentage=\"60\"")))
-                .andExpect(content().string(containsString("href=\"/?draft=pie:5\"")))
+                .andExpect(content().string(containsString("href=\"/pies?draft=pie:5\"")))
                 .andExpect(content().string(not(containsString("alice@example.com"))))
                 // the shared header: Pies is current, and other pages than Home and Profile show the balance badge
                 .andExpect(content().string(containsString("<a href=\"/pies\" class=\"font-medium text-stone-900\" aria-current=\"page\">Pies</a>")))
@@ -136,7 +136,31 @@ class PiesPageControllerWebTest {
         mvc.perform(get("/pies").param("view", "popular").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("canCopy", false))
-                .andExpect(content().string(not(containsString("Copy to my pies"))));
+                .andExpect(content().string(not(containsString("Copy to my pies"))))
+                // charity accounts have no pies of their own
+                .andExpect(content().string(not(containsString("id=\"pies-section\""))))
+                .andExpect(content().string(not(containsString("src=\"/js/my-pies.js\""))))
+                .andExpect(content().string(containsString("Other people&#39;s pies")));
+    }
+
+    // The home page's "Your pies" (pies/fragments :: myPies, filled in by /js/my-pies.js) comes first, then everyone else's
+    @Test
+    void usersSeeTheirOwnPiesAboveOtherPeoplesPies() throws Exception {
+        when(pieService.publicPies(PublicPieSort.POPULAR, PiesPageController.PAGE_LIMIT)).thenReturn(List.of(alicesPie()));
+
+        String html = mvc.perform(get("/pies").param("view", "popular").with(as("auth0|bob", AccountRoleResolver.ROLE_USER)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).containsSubsequence(
+                "<h1", "Pies</h1>", "See your pies, be inspired by what others have shared, or copy one to make it yours!",
+                "id=\"pies-section\"", "Your pies</h2>", "Here are your current pies.", "id=\"new-pie\"",
+                "id=\"pie-editor\"", "id=\"pie-list\"",
+                "id=\"other-pies\"", "Other people&#39;s pies</h2>", "See what pies are popular and new with our users today.",
+                "href=\"/pies?view=popular#other-pies\"", "Monthly &lt;giving&gt;",
+                "src=\"/js/page-utils.js\"", "src=\"/js/my-pies.js\"");
+        // the old link to the home page's section is gone; Copy opens the editor here
+        assertThat(html).doesNotContain("Your pies →").contains("data-draft=\"pie:5\"");
     }
 
     @Test
@@ -178,7 +202,7 @@ class PiesPageControllerWebTest {
                 .andExpect(content().string(containsString("by <span>Project Charity</span>")))
                 .andExpect(content().string(containsString("About Furry Friends.")))
                 .andExpect(content().string(containsString(">Animals</span>")))
-                .andExpect(content().string(containsString("href=\"/?draft=pie:31\"")))
+                .andExpect(content().string(containsString("href=\"/pies?draft=pie:31\"")))
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(html.indexOf("Beating Disease")).isLessThan(html.indexOf("Mind Matters"));
