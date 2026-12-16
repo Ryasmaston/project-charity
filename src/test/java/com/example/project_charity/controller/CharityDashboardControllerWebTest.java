@@ -170,6 +170,14 @@ class CharityDashboardControllerWebTest {
                 .andExpect(content().string(not(containsString("href=\"/profile\""))));
     }
 
+    // Charities have no home page, so the header's first link is their dashboard, marked as the current page
+    @Test
+    void headerLinksToTheDashboardInPlaceOfHome() throws Exception {
+        mvc.perform(get("/dashboard").with(asCharity()))
+                .andExpect(content().string(containsString("<a href=\"/dashboard\" class=\"font-medium text-stone-900\" aria-current=\"page\">Dashboard</a>")))
+                .andExpect(content().string(not(containsString(">Home</a>"))));
+    }
+
     @Test
     void showsEmptyStateAndHidesPublicLinkWithoutCharityNumber() throws Exception {
         bees.setCharityNumber(null);

@@ -34,6 +34,12 @@
                 <a href="#tiers" class="underline underline-offset-2 hover:text-white"
                    th:text="${standing.progress()}">£260.00 to Diamond</a>
             </p>
+            <!-- Gift Aid on top (Account settings, #gift-aid) -->
+            <p th:if="${giftAidPence > 0}" id="gift-aid" class="mt-1 text-xs text-emerald-50"
+               th:text="'+£' + ${#numbers.formatDecimal(giftAidPence / 100.0, 1, 'COMMA', 2, 'POINT')} + ' Gift Aid for charities'">+£0.00 Gift Aid</p>
+            <p th:if="${!giftAidDeclared and p.hasGiven()}" id="add-gift-aid" class="mt-1 text-xs text-emerald-100">
+                <a href="/account#gift-aid" class="underline underline-offset-2 hover:text-white">Add 25% with Gift Aid</a>
+            </p>
             <p th:if="${tier.tagline != null}" id="tier-tagline" class="mt-2 text-xs italic text-emerald-50"
                th:text="${tier.tagline}">The golden crust: you hold good causes together.</p>
         </div>
