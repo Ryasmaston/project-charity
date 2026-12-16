@@ -55,7 +55,9 @@ public class TransactionService {
         if (amountPence <= userBalance) {
             user.setBalancePence(userBalance - amountPence);
             charity.setRaisedPence(charityBalance + amountPence);
-            return transactionRepository.save(new Transaction(user, charity, amountPence, note, anonymous));
+            Transaction donation = new Transaction(user, charity, amountPence, note, anonymous);
+            donation.setGiftAid(user.getGiftAidDeclaredAt() != null && !anonymous);
+            return transactionRepository.save(donation);
         }
         else {
             throw new InsufficientFundsException("Not enough funds");

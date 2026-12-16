@@ -31,4 +31,9 @@ public final class Money {
     public static String format(long pence) {
         return NumberFormat.getCurrencyInstance(Locale.UK).format(BigDecimal.valueOf(pence, 2));
     }
+
+    // Gift Aid adds 25% of a donation (basic-rate tax on the gross amount), rounded down to the penny
+    public static long giftAid(long pence) {
+        return pence / 4;
+    }
 }
