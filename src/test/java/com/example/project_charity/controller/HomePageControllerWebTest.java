@@ -246,7 +246,7 @@ class HomePageControllerWebTest {
     // The shared footer (templates/fragments/footer.html) that every page with the header uses
     @Test
     void pageHasTheSharedFooter() throws Exception {
-        mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
+        mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
                 .andExpect(content().string(matchesPattern(
                         "(?s).*<footer[^>]*>.*A Makers Bootcamp project from Aaron, Ryan, Sam and Scott\\..*</footer>.*")));
     }
