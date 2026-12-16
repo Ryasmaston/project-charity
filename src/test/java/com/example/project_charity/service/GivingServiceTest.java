@@ -286,4 +286,13 @@ class GivingServiceTest {
     void allocationOfNothingIsEmpty() {
         assertThat(GivingService.allocation(List.of())).isEmpty();
     }
+
+    @Test
+    void giftAidIsAQuarterOfTheEligibleDonations() {
+        Transaction giftAided = donation(oxfam, 2000, "2026-06-01T10:00:00Z");
+        giftAided.setGiftAid(true);
+        given(giftAided, donation(rspca, 5000, "2026-07-01T10:00:00Z"));
+
+        assertThat(service.giftAidPenceFor(7L)).isEqualTo(500);
+    }
 }

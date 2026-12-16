@@ -44,6 +44,11 @@ public class HomePageController {
 
     @GetMapping("/")
     public String home(@AuthenticationPrincipal OidcUser principal, Model model) {
+        // Charity accounts go straight to their dashboard: the home page is for givers
+        if (principal != null && principal.getAuthorities().stream()
+                .anyMatch(a -> AccountRoleResolver.ROLE_CHARITY.equals(a.getAuthority()))) {
+            return "redirect:/dashboard";
+        }
         // Recommended charities are for user accounts only (navUser): charity and pending accounts can't save
         boolean userAccount = principal != null && principal.getAuthorities().stream()
                 .anyMatch(a -> AccountRoleResolver.ROLE_USER.equals(a.getAuthority()));

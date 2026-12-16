@@ -239,4 +239,15 @@ class TransactionServiceTest {
         assertThat(transactionService.donate(1L, 2L, 30).isAnonymous()).isFalse();
         assertThat(transactionService.donate(1L, 2L, 30, "hi").isAnonymous()).isFalse();
     }
+
+    @Test
+    void donationsAreMarkedForGiftAidOnlyWhenDeclaredAndNotAnonymous() {
+        user.setGiftAidDeclaredAt(java.time.Instant.parse("2026-01-01T00:00:00Z"));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(charityRepository.findById(2L)).thenReturn(Optional.of(charity));
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThat(transactionService.donate(1L, 2L, 10, null, false).isGiftAid()).isTrue();
+        assertThat(transactionService.donate(1L, 2L, 10, null, true).isGiftAid()).isFalse();
+    }
 }

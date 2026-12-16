@@ -78,6 +78,28 @@
         </section>
     </th:block>
 
+    <!-- Gift Aid: user accounts only. Donations made while declared are marked for Gift Aid, except anonymous ones -->
+    <section th:if="${username != null}" id="gift-aid" class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-stone-900">Gift Aid</h2>
+        <p class="mt-1 text-sm text-stone-500">
+            If you pay UK Income Tax or Capital Gains Tax, charities can claim an extra 25p for every £1 you give.
+            It doesn't cost you anything. Anonymous donations can't have Gift Aid, because the charity needs to know who gave.
+        </p>
+        <form method="post" action="/account/gift-aid" class="mt-4 space-y-3">
+            <label class="flex items-start gap-2 text-sm text-stone-700">
+                <input type="checkbox" name="declared" value="true" th:checked="${giftAidDeclaredOn != null}"
+                       class="mt-0.5 h-4 w-4 rounded border-stone-300 accent-emerald-600">
+                <span>I'm a UK taxpayer and want Gift Aid added to my donations from now on.
+                    I understand that if I pay less tax than the Gift Aid claimed on my donations, I must pay the difference.</span>
+            </label>
+            <p th:if="${giftAidDeclaredOn != null}" id="gift-aid-declared-on" class="text-xs text-stone-500"
+               th:text="'Declared on ' + ${giftAidDeclaredOn}">Declared on 1 Jan 2026</p>
+            <button type="submit" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+                Save
+            </button>
+        </form>
+    </section>
+
     <section th:unless="${canChangeLogin}" class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
         <h2 class="text-lg font-semibold text-stone-900">Email and password</h2>
         <p class="mt-1 text-sm text-stone-500">

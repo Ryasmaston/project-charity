@@ -3,6 +3,7 @@ package com.example.project_charity.controller;
 import com.example.project_charity.auth0.Auth0ManagementClient;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
+import com.example.project_charity.service.DonationTimeline;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -18,6 +19,9 @@ import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.Clock;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.Optional;
 
 // Account settings for user and charity accounts: the email and password they log in with.
@@ -34,11 +38,15 @@ public class AccountPageController {
     static final int MAX_USERNAME = 50;
 
     private final Auth0ManagementClient auth0Client;
-    private final UserRepository userRepository;
+    private static final DateTimeFormatter DECLARED_ON = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.UK);
 
-    public AccountPageController(Auth0ManagementClient auth0Client, UserRepository userRepository) {
+    private final UserRepository userRepository;
+    private final Clock clock;
+
+    public AccountPageController(Auth0ManagementClient auth0Client, UserRepository userRepository, Clock clock) {
         this.auth0Client = auth0Client;
         this.userRepository = userRepository;
+        this.clock = clock;
     }
 
     @GetMapping("/account")
@@ -46,9 +54,29 @@ public class AccountPageController {
         model.addAttribute("email", currentEmail(principal));
         model.addAttribute("canChangeLogin", canChangeLogin(principal));
         // Only user accounts have a username (charities go by their registered name)
-        userRepository.findByAuth0Id(principal.getSubject())
-                .ifPresent(u -> model.addAttribute("username", u.getUsername()));
+        userRepository.findByAuth0Id(principal.getSubject()).ifPresent(u -> {
+            model.addAttribute("username", u.getUsername());
+            model.addAttribute("giftAidDeclaredOn", u.getGiftAidDeclaredAt() == null ? null
+                    : DECLARED_ON.format(u.getGiftAidDeclaredAt().atZone(DonationTimeline.ZONE)));
+        });
         return "account/index";
+    }
+
+    // Gift Aid declaration: user accounts only. Donations made while it's on are marked for Gift Aid
+    // (TransactionService.donate); turning it off doesn't change donations already made.
+    @PostMapping("/account/gift-aid")
+    public String giftAid(@AuthenticationPrincipal OidcUser principal,
+                          @RequestParam(defaultValue = "false") boolean declared, RedirectAttributes redirect) {
+        User user = userRepository.findByAuth0Id(principal.getSubject())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Only user accounts can declare Gift Aid"));
+        if (!declared) {
+            user.setGiftAidDeclaredAt(null);
+        } else if (user.getGiftAidDeclaredAt() == null) {
+            user.setGiftAidDeclaredAt(clock.instant());
+        }
+        userRepository.save(user);
+        redirect.addFlashAttribute("message", declared ? "Gift Aid declaration saved" : "Gift Aid declaration withdrawn");
+        return "redirect:/account";
     }
 
     // The username is ours alone (users.username), so unlike email and password it isn't sent to Auth0
