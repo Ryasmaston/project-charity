@@ -58,7 +58,7 @@ class AboutPageControllerWebTest {
         mvc.perform(get("/about").with(as(AccountRoleResolver.ROLE_USER)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(stringContainsInOrder(List.of(
-                        ">What is Slice?</h2>", ">How to use Slice</h2>", ">Who built Slice</h2>"))));
+                        ">What is Slice?</h2>", ">How it works</h2>", ">Meet the team</h2>"))));
     }
 
     @ParameterizedTest
