@@ -11,53 +11,115 @@
 
 <header th:replace="~{fragments/nav :: header('pies')}"></header>
 
-<main class="mx-auto w-full max-w-5xl flex-1 space-y-8 px-6 py-10">
-    <section class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-            <h1 class="text-3xl font-semibold text-stone-900">Pies</h1>
-            <p class="mt-1 text-sm text-stone-500">
-                Ready-made pies, and pies other people have shared. Copy one to make it yours!
-            </p>
-        </div>
-        <a th:if="${canCopy}" href="/#pies-section" class="text-sm text-emerald-700 hover:underline">Your pies →</a>
+<main class="mx-auto w-full max-w-5xl flex-1 space-y-10 px-6 py-10">
+    <section>
+        <h1 class="text-3xl font-semibold text-stone-900">Pies</h1>
+        <p class="mt-1 text-sm text-stone-500">
+            See your pies, be inspired by what others have shared, or copy one to make it yours!
+        </p>
     </section>
 
-    <!-- Tabs: Curated (Project Charity's own pies, the default), then pies users shared -->
-    <nav class="flex gap-2 text-sm" aria-label="Pie lists">
-        <a href="/pies?view=curated"
-           th:classappend="${view == 'curated'} ? 'bg-emerald-600 text-white' : 'bg-white text-stone-600 hover:text-stone-900'"
-           th:attr="aria-current=${view == 'curated'} ? 'page' : null"
-           class="rounded-full border border-stone-200 px-4 py-1.5 font-medium">Curated</a>
-        <a href="/pies?view=popular"
-           th:classappend="${view == 'popular'} ? 'bg-emerald-600 text-white' : 'bg-white text-stone-600 hover:text-stone-900'"
-           th:attr="aria-current=${view == 'popular'} ? 'page' : null"
-           class="rounded-full border border-stone-200 px-4 py-1.5 font-medium">Popular</a>
-        <a href="/pies?view=new"
-           th:classappend="${view == 'new'} ? 'bg-emerald-600 text-white' : 'bg-white text-stone-600 hover:text-stone-900'"
-           th:attr="aria-current=${view == 'new'} ? 'page' : null"
-           class="rounded-full border border-stone-200 px-4 py-1.5 font-medium">New</a>
-    </nav>
+    <!-- Your pies (user accounts only): the same section as the home page's, filled in by /js/my-pies.js -->
+    <section th:if="${canCopy}" id="pies-section" class="scroll-mt-6" aria-labelledby="your-pies-title">
+        <div class="flex items-baseline justify-between gap-4">
+            <div>
+                <h2 id="your-pies-title" class="text-xl font-semibold text-stone-900">Your pies</h2>
+                <p class="text-sm text-stone-500">Here are your current pies.</p>
+            </div>
+            <button id="new-pie" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:border-emerald-500">
+                + New pie
+            </button>
+        </div>
 
-    <p class="text-sm text-stone-500"
-       th:text="${view == 'curated'} ? 'Pies we\'ve put together for common causes. Copy one to make it yours, and change it however you like.'
-                : (${view == 'new'} ? 'Most recently shared first.' : 'Most copied first.')">Most copied first.</p>
+        <th:block th:replace="~{pies/fragments :: myPies}"></th:block>
+    </section>
 
-    <div th:if="${#lists.isEmpty(pies)}"
-         class="rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500"
-         th:text="${view == 'curated'} ? 'No curated pies yet.'
-                  : 'No one has shared a pie yet. Share one of yours from the home page and it will show up here.'">
-        No one has shared a pie yet. Share one of yours from the home page and it will show up here.
-    </div>
+    <!-- Other people's pies. Tabs: Curated (Project Charity's own pies, the default), then pies users shared.
+         The tab links land back on this section. -->
+    <section id="other-pies" class="scroll-mt-6 space-y-4" aria-labelledby="other-pies-title">
+        <div>
+            <h2 id="other-pies-title" class="text-xl font-semibold text-stone-900">Other people&#39;s pies</h2>
+            <p class="text-sm text-stone-500">See what pies are popular and new with our users today.</p>
+        </div>
 
-    <div th:unless="${#lists.isEmpty(pies)}" class="grid gap-4 md:grid-cols-2">
-        <th:block th:each="pie : ${pies}">
-            <article th:replace="~{pies/fragments :: card(${pie}, ${canCopy})}"></article>
-        </th:block>
-    </div>
+        <nav class="flex gap-2 text-sm" aria-label="Pie lists">
+            <a href="/pies?view=curated#other-pies"
+               th:classappend="${view == 'curated'} ? 'bg-emerald-600 text-white' : 'bg-white text-stone-600 hover:text-stone-900'"
+               th:attr="aria-current=${view == 'curated'} ? 'page' : null"
+               class="rounded-full border border-stone-200 px-4 py-1.5 font-medium">Curated</a>
+            <a href="/pies?view=popular#other-pies"
+               th:classappend="${view == 'popular'} ? 'bg-emerald-600 text-white' : 'bg-white text-stone-600 hover:text-stone-900'"
+               th:attr="aria-current=${view == 'popular'} ? 'page' : null"
+               class="rounded-full border border-stone-200 px-4 py-1.5 font-medium">Popular</a>
+            <a href="/pies?view=new#other-pies"
+               th:classappend="${view == 'new'} ? 'bg-emerald-600 text-white' : 'bg-white text-stone-600 hover:text-stone-900'"
+               th:attr="aria-current=${view == 'new'} ? 'page' : null"
+               class="rounded-full border border-stone-200 px-4 py-1.5 font-medium">New</a>
+        </nav>
+
+        <p class="text-sm text-stone-500"
+           th:text="${view == 'curated'} ? 'Pies we\'ve put together for common causes. Copy one to make it yours, and change it however you like.'
+                    : (${view == 'new'} ? 'Most recently shared first.' : 'Most copied first.')">Most copied first.</p>
+
+        <div th:if="${#lists.isEmpty(pies)}"
+             class="rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500"
+             th:text="${view == 'curated'} ? 'No curated pies yet.'
+                      : 'No one has shared a pie yet. Share one of yours and it will show up here.'">
+            No one has shared a pie yet. Share one of yours and it will show up here.
+        </div>
+
+        <div th:unless="${#lists.isEmpty(pies)}" class="grid gap-4 md:grid-cols-2">
+            <th:block th:each="pie : ${pies}">
+                <article th:replace="~{pies/fragments :: card(${pie}, ${canCopy})}"></article>
+            </th:block>
+        </div>
+    </section>
 </main>
 <footer th:replace="~{fragments/footer :: footer}"></footer>
 
+<div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 hidden -translate-x-1/2 rounded-lg px-4 py-2 text-sm text-white shadow-lg"></div>
 
 <th:block th:replace="~{pies/fragments :: scripts}"></th:block>
+<th:block th:if="${canCopy}">
+    <script src="/js/page-utils.js"></script>
+    <script src="/js/my-pies.js"></script>
+    <script>
+        // "Your pies": savedCharities, knownCharities, renderPies and openDraft come from /js/my-pies.js
+        async function loadMyPies() {
+            const [saved, pies] = await Promise.all([
+                api('GET', '/api/users/me/saved-charities'),
+                api('GET', '/api/users/me/pies'),
+            ]);
+            savedCharities = saved;
+            knownCharities = [...saved];
+            renderPies(pies);
+        }
+
+        // After a pie donation, save or delete: the user's pies, and the header's balance badge (fragments/nav.html)
+        async function afterPiesChange() {
+            await loadMyPies();
+            if ($('nav-balance')) $('nav-balance').textContent = gbp((await api('GET', '/api/users/me')).balancePence);
+        }
+
+        // "Copy to my pies" opens the editor above, filled in, without leaving the page. Elsewhere (e.g. a pie's own
+        // page) the same link comes here as /pies?draft=pie:5, which is opened once the user's pies have loaded.
+        for (const link of document.querySelectorAll('a[data-draft]')) {
+            link.addEventListener('click', (ev) => {
+                ev.preventDefault();
+                openDraft(link.dataset.draft);
+            });
+        }
+
+        const draft = new URLSearchParams(location.search).get('draft');
+        if (draft) {
+            const url = new URL(location.href);
+            url.searchParams.delete('draft');
+            history.replaceState(null, '', url.pathname + url.search + url.hash); // so a reload doesn't open it again
+        }
+        loadMyPies()
+            .then(() => draft && openDraft(draft))
+            .catch(() => toast("Couldn't load your pies", false));
+    </script>
+</th:block>
 </body>
 </html>
