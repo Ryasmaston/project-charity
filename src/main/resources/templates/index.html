@@ -226,6 +226,9 @@
         <div id="activity-empty" class="mt-4 rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500"></div>
     </section>
 </main>
+<th:block th:unless="${navPending}">
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
+</th:block>
 
 <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 hidden -translate-x-1/2 rounded-lg px-4 py-2 text-sm text-white shadow-lg"></div>
 
