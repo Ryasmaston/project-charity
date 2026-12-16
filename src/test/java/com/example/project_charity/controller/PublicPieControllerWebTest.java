@@ -2,6 +2,7 @@ package com.example.project_charity.controller;
 
 import com.example.project_charity.config.SecurityConfig;
 import com.example.project_charity.model.Charity;
+import com.example.project_charity.model.CharityCategory;
 import com.example.project_charity.model.Pie;
 import com.example.project_charity.model.PieSlice;
 import com.example.project_charity.model.PieVisibility;
@@ -83,6 +84,10 @@ class PublicPieControllerWebTest {
                 .andExpect(jsonPath("$[0].mine").value(false))
                 .andExpect(jsonPath("$[0].copyCount").value(4))
                 .andExpect(jsonPath("$[0].slices[0].charityName").value("Oxfam"))
+                // only curated pies have these
+                .andExpect(jsonPath("$[0].description").doesNotExist())
+                .andExpect(jsonPath("$[0].cause").doesNotExist())
+                .andExpect(jsonPath("$[0].forYou").value(false))
                 .andExpect(jsonPath("$..auth0Id").doesNotExist())
                 .andExpect(jsonPath("$..email").doesNotExist())
                 .andExpect(jsonPath("$..raisedPence").doesNotExist());
@@ -138,6 +143,24 @@ class PublicPieControllerWebTest {
     @Test
     void loggedOutVisitorsAreSentToLogIn() throws Exception {
         mvc.perform(get("/api/pies/public")).andExpect(status().is3xxRedirection());
+    }
+
+    // A curated pie: no owner, with its cause's short name and description. The home page's copy draft reads this.
+    @Test
+    void aCuratedPieHasNoOwnerAndCarriesItsCauseAndDescription() throws Exception {
+        Pie curated = alicesPie();
+        curated.setUser(null);
+        curated.setCuratedKey("animals");
+        curated.setCategory(CharityCategory.OVERSEAS_AID);
+        curated.setDescription("Emergency aid worldwide.");
+        when(pieService.getPublicPie(5L)).thenReturn(curated);
+
+        mvc.perform(get("/api/pies/5").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ownerName").doesNotExist())
+                .andExpect(jsonPath("$.mine").value(false))
+                .andExpect(jsonPath("$.cause").value("Overseas Aid"))
+                .andExpect(jsonPath("$.description").value("Emergency aid worldwide."));
     }
 
     private Pie alicesPie() {

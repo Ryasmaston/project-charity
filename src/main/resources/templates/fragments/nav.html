@@ -5,25 +5,24 @@
 <!--
     The site header, shared by every page. Use it with:
         <header th:replace="~{fragments/nav :: header('markets')}"></header>
-    The argument is the current page (home, markets, pies, profile or dashboard): its link is highlighted. Pages without a
+    The argument is the current page (home, markets, pies, profile, dashboard or about): its link is highlighted. Pages without a
     nav link of their own (such as a charity's page) pass something else, e.g. 'charities'.
 
     The search box finds charities on the register as you type (static/js/nav-search.js).
 
     navUser, navCharity, navBalancePence and navStanding (the giver tier, static/css/tiers.css) come from NavModelAdvice.
-    Your giving, Profile, Dashboard, Account settings and Log out live in the account menu on the right. Dashboard is
-    only for charity accounts; Your giving, Profile, Top up and the balance only for user accounts (charity and pending
-    accounts have no profile page or money to spend; their menu button says "Account"). Balances are kept in pence and
-    shown in pounds. #nav-balance (the menu button for users) holds just the amount (e.g. "£12.50"), for the pages' JS
-    to update after a donation. The giver tier rings the menu button.
+    About, Your giving, Profile, Dashboard, Account settings and Log out live in the account menu on the right. About is
+    for every account; Dashboard is only for charity accounts; Your giving, Profile, Top up and the balance only for user
+    accounts (charity and pending accounts have no profile page or money to spend; their menu button says "Account").
+    Balances are kept in pence and shown in pounds. #nav-balance (the menu button for users) holds just the amount
+    (e.g. "£12.50"), for the pages' JS to update after a donation. The giver tier rings the menu button.
 -->
 <header th:fragment="header(active)" class="border-b border-stone-200 bg-white">
     <!-- The giver tier rings. Not a <link> element: the selector of this file's link(...) fragment would match it -->
     <style>@import url("/css/tiers.css");</style>
     <nav class="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-        <a href="/" class="flex items-center gap-2">
-            <span class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-600 text-sm font-bold text-white">PC</span>
-            <span class="font-semibold">Project Charity</span>
+        <a href="/" class="flex flex-1 items-center justify-center">
+            <img src="/images/slice-logo.png" alt="Slice" class="h-14 w-auto -my-3 opacity-90">
         </a>
         <form role="search" class="relative mx-6 max-w-xs flex-1" autocomplete="off">
             <label for="nav-search" class="sr-only">Search charities</label>
@@ -33,10 +32,13 @@
             <ul id="nav-search-results" role="listbox" aria-label="Matching charities"
                 class="absolute inset-x-0 top-full z-10 mt-2 hidden max-h-80 space-y-0.5 overflow-y-auto rounded-lg border border-stone-200 bg-white p-1 text-sm shadow-xl shadow-stone-900/10"></ul>
         </form>
-        <div class="flex items-center gap-5 text-sm">
-            <!-- Charities have no home page (it redirects to the dashboard), so their first link is the dashboard -->
-            <th:block th:unless="${navCharity}"><a th:replace="~{fragments/nav :: link('/', 'Home', ${active == 'home'})}"></a></th:block>
-            <th:block th:if="${navCharity}"><a th:replace="~{fragments/nav :: link('/dashboard', 'Dashboard', ${active == 'dashboard'})}"></a></th:block>
+        <div class="flex flex-1 items-center justify-end gap-5 text-sm">
+            <th:block th:unless="${navCharity}">
+                <a th:replace="~{fragments/nav :: link('/', 'Home', ${active == 'home'})}"></a>
+            </th:block>
+            <th:block th:if="${navCharity}">
+                <a th:replace="~{fragments/nav :: link('/dashboard', 'Dashboard', ${active == 'dashboard'})}"></a>
+            </th:block>
             <a th:replace="~{fragments/nav :: link('/discover', 'Discover', ${active == 'discover'})}"></a>
             <a th:replace="~{fragments/nav :: link('/pies', 'Pies', ${active == 'pies'})}"></a>
             <!-- Account menu: a <details> so it opens without JS -->
@@ -65,6 +67,8 @@
                     </svg>
                 </summary>
                 <div class="absolute right-0 top-full z-10 mt-2 w-44 rounded-lg border border-stone-200 bg-white p-1 shadow-xl shadow-stone-900/10">
+                    <!-- About, for every account -->
+                    <a th:replace="~{fragments/nav :: menuLink('/about', 'About', ${active == 'about'})}"></a>
                     <!-- User account links -->
                     <th:block th:if="${navUser}">
                         <a th:replace="~{fragments/nav :: menuLink('/giving', 'Your giving', ${active == 'giving'})}"></a>

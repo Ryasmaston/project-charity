@@ -17,18 +17,18 @@
     <section class="flex flex-wrap items-start justify-between gap-4">
         <div>
             <h1 class="text-3xl font-semibold text-stone-900">Discover</h1>
-            <p class="mt-1 text-sm text-stone-500">Unsure who to donate to? Want to find smaller charities? Start here.</p>
+            <p class="mt-1 text-sm text-stone-500">Unsure who to donate to? Want to find smaller charities? Want to make an impact? Start here…</p>
             <p class="mt-2 text-sm"><a href="/discover/methodology" class="font-medium text-emerald-700 hover:underline">How do we measure this?</a></p>
         </div>
-        <a href="/discover/search" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">Advanced search</a>
+        <a href="/discover/search" class="rounded-lg bg-emerald-600 px-5 py-2.5 text-base font-medium text-white hover:bg-emerald-700">Advanced search</a>
     </section>
 
     <!--/* One box per list: For You and Local Heroes (user accounts only), then Hidden Gems, Small & Growing */-->
-    <!--/* Two columns on wide screens, one on phones. More sits centred at the bottom of each box. */-->
-    <div class="grid gap-6 md:grid-cols-2">
+    <!--/* One column: each box full width, one under another. More sits centred at the bottom of each box. */-->
+    <div class="grid gap-6">
         <section th:each="box : ${boxes}" class="lift flex flex-col rounded-xl border border-stone-200 bg-white shadow-sm">
             <div class="border-b border-stone-100 p-5">
-                <h2 class="text-lg font-semibold text-stone-900" th:text="${box.name}">Hidden Gems</h2>
+                <h2 class="text-xl font-semibold text-stone-900" th:text="${box.name}">Hidden Gems</h2>
                 <p class="mt-1 text-sm text-stone-500" th:text="${box.description}">Description</p>
             </div>
             <p th:if="${box.needsPreferences}" class="p-5 text-sm">
@@ -47,9 +47,9 @@
 
     <section class="space-y-3">
         <h2 class="text-lg font-semibold text-stone-900">Causes</h2>
-        <ul class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             <li th:each="cause : ${causes}"><a th:href="@{/discover/causes/{slug}(slug=${cause.key})}" th:text="${cause.value}"
-                   class="block rounded-full bg-emerald-50 px-3 py-2 text-center text-sm text-emerald-700 hover:bg-emerald-100">Animals</a></li>
+                   class="block rounded-full bg-emerald-50 px-4 py-3 text-center text-base font-medium text-emerald-700 hover:bg-emerald-100">Animals</a></li>
         </ul>
     </section>
 

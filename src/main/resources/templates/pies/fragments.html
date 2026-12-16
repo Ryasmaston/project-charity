@@ -10,6 +10,11 @@
     <div class="flex items-start gap-5">
         <svg viewBox="0 0 42 42" role="img" class="pie-chart h-24 w-24 shrink-0 -rotate-90"></svg>
         <div class="min-w-0 flex-1">
+            <!-- Curated pies (no owner) carry their cause, and say when it's one the user chose -->
+            <div th:if="${pie.cause != null}" class="mb-1 flex flex-wrap items-center gap-1.5 text-xs font-medium">
+                <span class="rounded-full bg-stone-100 px-2 py-0.5 text-stone-600" th:text="${pie.cause}">Animals</span>
+                <span th:if="${pie.forYou}" class="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-800">Matches your causes</span>
+            </div>
             <h3 class="font-semibold">
                 <a th:href="@{/pies/{id}(id=${pie.id})}" th:text="${pie.name}" class="hover:underline">Pie name</a>
             </h3>
@@ -18,6 +23,8 @@
                 · <span th:text="${pie.copyCount == 0 ? 'not copied yet'
                                   : (pie.copyCount == 1 ? 'copied once' : 'copied ' + pie.copyCount + ' times')}">copied 3 times</span>
             </p>
+            <p th:if="${pie.description != null}" class="mt-1 text-sm text-stone-600" th:text="${pie.description}">
+                Rescue, rehoming and care for animals across the UK.</p>
             <ul class="pie-legend mt-2 space-y-1 text-sm">
                 <li th:each="slice : ${pie.slices}" class="flex items-center gap-2 rounded px-1"
                     th:data-name="${slice.charityName}" th:data-percentage="${slice.percentage}">
@@ -31,12 +38,77 @@
 
     <div class="flex flex-wrap items-center gap-3 border-t border-stone-100 pt-3 text-sm">
         <span th:if="${pie.mine}" class="rounded-full bg-stone-100 px-3 py-1 text-xs font-medium text-stone-600">Your pie</span>
-        <a th:if="${canCopy and !pie.mine}" th:href="@{/(draft='pie:' + ${pie.id})}"
+        <!--/* On the Pies page this opens the "Your pies" editor in place (data-draft); from a pie's own page it goes there */-->
+        <a th:if="${canCopy and !pie.mine}" th:href="@{/pies(draft='pie:' + ${pie.id})}" th:data-draft="'pie:' + ${pie.id}"
            class="rounded-md bg-emerald-600 px-3 py-1.5 font-medium text-white hover:bg-emerald-700">Copy to my pies</a>
         <button type="button" class="copy-link ml-auto text-stone-600 hover:text-stone-900"
                 th:data-url="@{/pies/{id}(id=${pie.id})}">Copy link</button>
     </div>
 </article>
+
+<!--
+    "Your pies" (users only), shared by the home page and the Pies page: the editor for a new or existing pie, the
+    list of the user's pies and the empty state. /js/my-pies.js fills it in. The page puts it in its own section,
+    with a heading and a "+ New pie" button (id="new-pie").
+-->
+<th:block th:fragment="myPies">
+    <!-- Editor for a new or existing pie -->
+    <form id="pie-editor" class="mt-4 hidden rounded-xl border border-stone-200 bg-white p-6 shadow-sm" novalidate>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 id="pie-editor-title" class="font-semibold">New pie</h3>
+            <input id="pie-name" maxlength="50" placeholder="Pie name, e.g. Monthly giving" aria-label="Pie name"
+                   class="w-full rounded-md border border-stone-300 px-3 py-2 text-sm sm:w-72">
+        </div>
+        <p id="pie-editor-source" class="mt-2 hidden text-sm text-stone-500"></p>
+        <label class="mt-3 flex items-center gap-2 text-sm text-stone-600">
+            <input id="pie-public" type="checkbox" class="h-4 w-4 accent-emerald-600">
+            <span>Share on the <a href="/pies" class="text-emerald-700 hover:underline">Pies page</a>
+                so others can copy it (shows your username)</span>
+        </label>
+
+        <div class="mt-6 grid items-start gap-8 md:grid-cols-[12rem_1fr]">
+            <div class="mx-auto text-center">
+                <div class="relative h-48 w-48">
+                    <svg id="pie-editor-chart" viewBox="0 0 42 42" class="h-full w-full -rotate-90" role="img"></svg>
+                    <div class="pointer-events-none absolute inset-0 grid place-items-center">
+                        <span id="pie-editor-total" class="text-2xl font-semibold tabular-nums"></span>
+                    </div>
+                </div>
+                <p id="pie-editor-status" class="mt-3 text-sm" aria-live="polite"></p>
+            </div>
+
+            <div>
+                <ul id="pie-editor-rows" class="space-y-2"></ul>
+                <p id="pie-editor-no-charities" class="hidden text-sm text-stone-500">
+                    Save charities from their pages to add them to a pie.
+                </p>
+                <div class="mt-3 flex flex-wrap gap-2">
+                    <button type="button" id="pie-add-slice"
+                            class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:border-emerald-500 disabled:opacity-40">
+                        + Add charity
+                    </button>
+                    <button type="button" id="pie-split-evenly"
+                            class="rounded-md border border-stone-300 px-3 py-1.5 text-sm hover:border-emerald-500 disabled:opacity-40">
+                        Split evenly
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-6 flex justify-end gap-2 border-t border-stone-100 pt-4">
+            <button type="button" id="pie-cancel" class="rounded-md px-4 py-2 text-sm text-stone-600 hover:text-stone-900">Cancel</button>
+            <button id="pie-save"
+                    class="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40">
+                Save pie
+            </button>
+        </div>
+    </form>
+
+    <div id="pie-list" class="mt-4 grid gap-4 md:grid-cols-2"></div>
+    <div id="pie-empty" class="mt-4 hidden rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500">
+        No pies yet. Make one to split a donation across the charities you care about.
+    </div>
+</th:block>
 
 <!-- Draws every .pie-card's donut and wires up its "Copy link" button. Needs /js/pie-chart.js first. -->
 <th:block th:fragment="scripts">

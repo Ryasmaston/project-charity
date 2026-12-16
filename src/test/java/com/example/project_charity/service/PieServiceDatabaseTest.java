@@ -199,6 +199,71 @@ class PieServiceDatabaseTest {
                 .isInstanceOf(PieNotFoundException.class);
     }
 
+    // ----- Curated pies (db/migration/R__curated_pies.sql, applied to the test database by Flyway) -----
+
+    // Every curated pie in the file is there: Project Charity's own (no owner), public, with a cause or who it helps,
+    // a description, and adding up to 100% (so every charity number in the file was found)
+    @Test
+    void theCuratedPiesInTheFileAreAllThere() {
+        List<Pie> curated = pieService.curatedPies();
+
+        assertThat(curated).extracting(Pie::getCuratedKey).containsExactly(
+                "animals", "environment", "health", "mental-health", "poverty", "housing", "overseas-aid",
+                "education", "human-rights", "forces", "disability", "arts", "children", "later-life");
+        assertThat(curated).allSatisfy(pie -> {
+            assertThat(pie.getUser()).isNull();
+            assertThat(pie.getVisibility()).isEqualTo(PieVisibility.PUBLIC);
+            assertThat(pie.getCategory() != null || pie.getBeneficiary() != null).as(pie.getCuratedKey()).isTrue();
+            assertThat(pie.getDescription()).isNotBlank();
+            assertThat(pie.getSlices().stream().mapToInt(PieSlice::getPercentage).sum()).as(pie.getCuratedKey()).isEqualTo(100);
+        });
+        Number slices = (Number) entityManager.getEntityManager().createNativeQuery(
+                "SELECT COUNT(*) FROM pie_slices s JOIN pies p ON p.id = s.pie_id WHERE p.curated_key IS NOT NULL")
+                .getSingleResult();
+        assertThat(slices.intValue()).isEqualTo(48);   // every row in the file's slice list
+    }
+
+    // Popular and New are pies users shared
+    @Test
+    void curatedPiesAreNotInPopularOrNew() {
+        assertThat(pieService.publicPies(PublicPieSort.POPULAR, 50)).allSatisfy(pie -> assertThat(pie.getUser()).isNotNull());
+        assertThat(pieService.publicPies(PublicPieSort.NEW, 50)).allSatisfy(pie -> assertThat(pie.getCuratedKey()).isNull());
+    }
+
+    // A curated pie has no owner, so anyone can copy it, and the copy counts
+    @Test
+    void anyoneCanCopyACuratedPie() {
+        Pie animals = pieService.curatedPies().getFirst();
+        List<PieSliceRequest> slices = animals.getSlices().stream()
+                .map(s -> new PieSliceRequest(s.getCharity().getId(), s.getPercentage())).toList();
+
+        Pie copy = pieService.createPie(alice.getId(), "My animals", slices, PieVisibility.PRIVATE, animals.getId());
+        reload();
+
+        assertThat(pieService.getPie(alice.getId(), copy.getId()).getCopiedFromPieId()).isEqualTo(animals.getId());
+        assertThat(pieService.copyCounts(List.of(animals.getId()))).containsEntry(animals.getId(), 1L);
+    }
+
+    // Running the file again (as Flyway does when it changes) updates the pies in place: same ids, so share links
+    // and copies keep pointing at them
+    @Test
+    void rerunningTheListKeepsThePiesAndTheirCopies() throws Exception {
+        List<Long> before = pieService.curatedPies().stream().map(Pie::getId).toList();
+        Pie animals = pieService.curatedPies().getFirst();
+        Pie copy = pieService.createPie(alice.getId(), "My animals",
+                List.of(new PieSliceRequest(oxfam.getId(), 100)), PieVisibility.PRIVATE, animals.getId());
+        reload();
+
+        String sql = new String(getClass().getResourceAsStream("/db/migration/R__curated_pies.sql").readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        entityManager.getEntityManager().unwrap(org.hibernate.Session.class)
+                .doWork(connection -> connection.createStatement().execute(sql));
+        reload();
+
+        assertThat(pieService.curatedPies()).extracting(Pie::getId).containsExactlyElementsOf(before);
+        assertThat(pieService.getPie(alice.getId(), copy.getId()).getCopiedFromPieId()).isEqualTo(animals.getId());
+    }
+
     private Pie share(User owner, String name) {
         Pie pie = pieService.createPie(owner.getId(), name, List.of(new PieSliceRequest(oxfam.getId(), 100)),
                 PieVisibility.PUBLIC, null);
