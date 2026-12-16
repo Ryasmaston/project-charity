@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Pies · Project Charity</title>
+    <title>Pies · Slice</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/images/favicon-32.png">
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="/css/motion.css">
 </head>
@@ -37,7 +40,7 @@
         <th:block th:replace="~{pies/fragments :: myPies}"></th:block>
     </section>
 
-    <!-- Other people's pies. Tabs: Curated (Project Charity's own pies, the default), then pies users shared.
+    <!-- Other people's pies. Tabs: Curated (Slice's own pies, the default), then pies users shared.
          The tab links land back on this section. -->
     <section id="other-pies" class="scroll-mt-6 space-y-4" aria-labelledby="other-pies-title">
         <div>
@@ -78,6 +81,7 @@
         </div>
     </section>
 </main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 
 <div id="toast" class="pointer-events-none fixed bottom-6 left-1/2 hidden -translate-x-1/2 rounded-lg px-4 py-2 text-sm text-white shadow-lg"></div>
 

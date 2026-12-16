@@ -28,6 +28,7 @@ public class GivingPageController {
         User me = userRepository.findByAuth0Id(principal.getSubject())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         model.addAttribute("portfolio", givingService.portfolioFor(me.getId()));
+        model.addAttribute("recentDonations", givingService.recentDonationsFor(me.getId()));
         model.addAttribute("giftAidPence", givingService.giftAidPenceFor(me.getId()));
         model.addAttribute("giftAidDeclared", me.getGiftAidDeclaredAt() != null);
         // For the share card, which can name the user (giving/index.html, #share-card)

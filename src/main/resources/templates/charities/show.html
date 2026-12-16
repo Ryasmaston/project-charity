@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${charity.name} + ' · Project Charity'">Charity · Project Charity</title>
+    <title th:text="${charity.name} + ' · Slice'">Charity · Slice</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/images/favicon-32.png">
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <!-- Retries failed logo loads in the charity avatars; in <head>, so it is listening before any logo can fail -->
     <script src="/js/charity-avatar.js"></script>
@@ -34,7 +37,7 @@
                 </p>
             </div>
         </div>
-        <!-- Only for charities on Project Charity, and user accounts (navUser comes from NavModelAdvice) -->
+        <!-- Only for charities on Slice, and user accounts (navUser comes from NavModelAdvice) -->
         <div th:if="${navUser and platformCharityId != null}" class="mt-4 flex flex-wrap items-center gap-3">
             <a th:href="@{/profile(schedule='charity:' + ${platformCharityId})} + '#schedules'"
                class="inline-block rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
@@ -69,7 +72,7 @@
         <p th:if="${navUser}" id="donate-status" class="mt-2 text-sm" role="status" aria-live="polite"></p>
     </section>
     <section th:unless="${registeredCharity}" class="rounded-xl border border-stone-200 bg-stone-100 p-4 text-sm text-stone-600">
-        <span th:text="${charity.name}">Charity</span> isn't registered with Project Charity yet, so you can't donate to it here.
+        <span th:text="${charity.name}">Charity</span> isn't registered with Slice yet, so you can't donate to it here.
     </section>
 
     <section th:if="${!#lists.isEmpty(charity.warnings)}" class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
@@ -355,6 +358,7 @@
         Data from the Charity Commission Register of Charities, under the Open Government Licence v3.0.
     </p>
 </main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 
 <script th:if="${navUser and platformCharityId != null}" src="/js/save-charity.js" defer></script>
 
@@ -371,6 +375,30 @@
         function say(message, ok) {
             status.textContent = message;
             status.className = 'mt-2 text-sm ' + (ok ? 'text-emerald-800' : 'text-red-700');
+        }
+
+        // A success banner after a donation: hard to miss, with a link to see it on Your giving
+        function thank(donation) {
+            status.replaceChildren();
+            status.className = 'mt-4 flex items-start gap-3 rounded-lg bg-emerald-600 p-4 text-white shadow-sm';
+            const tick = document.createElement('span');
+            tick.setAttribute('aria-hidden', 'true');
+            tick.className = 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-base font-bold text-emerald-700';
+            tick.textContent = '✓';
+            const body = document.createElement('div');
+            const heading = document.createElement('p');
+            heading.className = 'text-base font-semibold';
+            heading.textContent = 'Thank you!';
+            const detail = document.createElement('p');
+            detail.className = 'text-sm text-emerald-50';
+            detail.textContent = `You donated ${gbp(donation.amountPence)} to ${donation.charityName}.`;
+            const link = document.createElement('a');
+            link.href = '/giving';
+            link.className = 'mt-1 inline-block text-sm font-medium underline underline-offset-2 hover:text-emerald-100';
+            link.textContent = 'See it in Your giving';
+            body.append(heading, detail, link);
+            status.append(tick, body);
+            status.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
         form.addEventListener('submit', async (ev) => {
@@ -396,7 +424,7 @@
                     return;
                 }
                 const donation = await res.json();
-                say(`Donated ${gbp(donation.amountPence)} to ${donation.charityName}. Thank you!`, true);
+                thank(donation);
                 amount.value = '';
                 message.value = '';
                 anonymous.checked = false;

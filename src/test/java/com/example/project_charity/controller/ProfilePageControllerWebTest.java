@@ -161,7 +161,7 @@ class ProfilePageControllerWebTest {
                 .andExpect(content().string(containsString("<a href=\"/profile\" class=\"block rounded-md px-3 py-2 font-medium text-stone-900 hover:bg-stone-100\" aria-current=\"page\">Profile</a>")))
                 .andExpect(content().string(containsString("<a href=\"/pies\" class=\"text-stone-500 hover:text-stone-900\">Pies</a>")))
                 .andExpect(content().string(containsString(">£15.00</span>")))
-                .andExpect(content().string(containsString("<section id=\"top-up\"")))
+                .andExpect(content().string(containsString("<section id=\"wallet\"")))
                 // Dashboard is only for charity accounts
                 .andExpect(content().string(not(containsString("href=\"/dashboard\""))));
     }
@@ -274,10 +274,10 @@ class ProfilePageControllerWebTest {
     void pausedScheduleShowsWhyAndAResumeButton() throws Exception {
         when(preferenceService.preferencesFor(1L)).thenReturn(UserPreferences.none());
         when(scheduledDonationService.summariesFor(1L)).thenReturn(List.of(
-                weeklyToOxfam(7L, ScheduleStatus.PAUSED, "The charity this paid has left Project Charity.")));
+                weeklyToOxfam(7L, ScheduleStatus.PAUSED, "The charity this paid has left Slice.")));
 
         mvc.perform(get("/profile").with(asAlice()))
-                .andExpect(content().string(containsString("The charity this paid has left Project Charity.")))
+                .andExpect(content().string(containsString("The charity this paid has left Slice.")))
                 .andExpect(content().string(containsString("action=\"/profile/schedules/7/resume\"")))
                 .andExpect(content().string(not(containsString("action=\"/profile/schedules/7/pay-now\""))));
     }
@@ -402,7 +402,7 @@ class ProfilePageControllerWebTest {
                 .andExpect(content().string(matchesPattern("(?s).*value=\"ANIMALS\"\\s+class=\"[^\"]*\" checked=\"checked\".*")))
                 .andExpect(content().string(matchesPattern("(?s).*value=\"Leeds City\"\\s+class=\"[^\"]*\" checked=\"checked\".*")))
                 // the page doesn't need the profile's other sections
-                .andExpect(content().string(not(containsString("<section id=\"top-up\""))));
+                .andExpect(content().string(not(containsString("<section id=\"wallet\""))));
 
         verify(savedCharityService, never()).savedCharities(anyLong());
     }
@@ -561,6 +561,6 @@ class ProfilePageControllerWebTest {
 
         mvc.perform(get("/profile").with(asAlice()))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString(">(anonymous)<")));
+                .andExpect(content().string(containsString(">anonymous<")));
     }
 }

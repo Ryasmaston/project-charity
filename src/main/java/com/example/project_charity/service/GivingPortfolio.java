@@ -1,5 +1,7 @@
 package com.example.project_charity.service;
 
+import com.example.project_charity.model.CharityInitials;
+
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
@@ -31,6 +33,10 @@ public record GivingPortfolio(long totalGivenPence, int donationCount, int chari
     /** One charity the user has given to. charityNumber is null for a charity not on the register. */
     public record CharityGiving(Long charityId, String name, Long charityNumber, long totalPence, int donations,
                                 Instant lastDonatedAt) {
+        /** For its avatar (fragments/charity-avatar.html) */
+        public String initials() {
+            return CharityInitials.of(name);
+        }
     }
 
     /** What went to one cause, with each charity's giving shared evenly between its causes. */

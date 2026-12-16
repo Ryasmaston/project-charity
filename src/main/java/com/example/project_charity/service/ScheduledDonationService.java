@@ -292,7 +292,7 @@ public class ScheduledDonationService {
                 return pieIncompleteMessage(schedule.getPie());
             }
         } else if (schedule.getCharity() == null) {
-            return "The charity this paid has left Project Charity.";
+            return "The charity this paid has left Slice.";
         }
         return null;
     }

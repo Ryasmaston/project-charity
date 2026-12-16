@@ -72,7 +72,7 @@ class CharityPageScheduleButtonWebTest {
         when(charityProfileService.findClassicCharity(202918)).thenReturn(Optional.of(OXFAM));
     }
 
-    // Found by its registered number; the link uses the charity's id on Project Charity
+    // Found by its registered number; the link uses the charity's id on Slice
     @Test
     void charityOnProjectCharityHasAScheduleButtonForUsers() throws Exception {
         Charity joined = new Charity(null, "Oxfam", 202918L, 0);

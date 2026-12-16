@@ -3,6 +3,7 @@ package com.example.project_charity.service;
 import com.example.project_charity.market.MarketDataService;
 import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.CharityCategory;
+import com.example.project_charity.model.CharityInitials;
 import com.example.project_charity.model.Transaction;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.GivingPortfolio.CauseGiving;
@@ -31,6 +32,16 @@ public class GivingService {
     // Same as the pie charts' colours (static/js/pie-chart.js): beyond that, the smallest go into "Other"
     static final int MAX_SLICES = 8;
     static final int UPCOMING_SHOWN = 5;
+    static final int RECENT_SHOWN = 10;
+
+    /** One donation in the "Recent donations" list. charityNumber is null for a charity not on the register. */
+    public record RecentDonation(String charityName, Long charityNumber, long amountPence, Instant createdAt,
+                                 String message) {
+        /** For its avatar (fragments/charity-avatar.html) */
+        public String initials() {
+            return CharityInitials.of(charityName);
+        }
+    }
 
     private final TransactionService transactionService;
     private final ScheduledDonationService scheduledDonationService;
@@ -84,13 +95,20 @@ public class GivingService {
                         milestonesReached(userId)));
     }
 
-    // The Gift Aid charities can claim on the user's donations: 25% of the eligible ones
+    // The user's latest donations, newest first, with the message they added (if any)
     @Transactional(readOnly = true)
+    public List<RecentDonation> recentDonationsFor(Long userId) {
+        return transactionService.donationsBy(userId).stream()
+                .filter(t -> t.getCharity() != null && t.getAmountPence() != null)
+                .limit(RECENT_SHOWN)
+                .map(t -> new RecentDonation(t.getCharity().getName(), t.getCharity().getCharityNumber(),
+                        t.getAmountPence(), t.getCreatedAt(), t.getMessage()))
+                .toList();
+    }
+
+    // The Gift Aid charities can claim on the user's donations: 25% of the eligible ones
     public long giftAidPenceFor(Long userId) {
-        return Money.giftAid(transactionService.donationsBy(userId).stream()
-                .filter(t -> t.isGiftAid() && t.getAmountPence() != null)
-                .mapToLong(Transaction::getAmountPence)
-                .sum());
+        return Money.giftAid(transactionService.giftAidEligiblePence(userId));
     }
 
     // Largest total first (then A-Z), with each charity's number of donations and latest one

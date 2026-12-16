@@ -21,7 +21,7 @@ public class Pie {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Null for a curated pie (Project Charity's own; see curatedKey)
+    // Null for a curated pie (Slice's own; see curatedKey)
     @ManyToOne
     @JoinColumn(name = "user_id")
     private User user;

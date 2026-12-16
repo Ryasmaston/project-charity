@@ -100,7 +100,7 @@
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         const blocks = [];
-        blocks.push({ font: `600 26px ${FONT}`, color: '#a7f3d0', lines: ['PROJECT CHARITY'], gap: 28, lineHeight: 34 });
+        blocks.push({ font: `600 26px ${FONT}`, color: '#a7f3d0', lines: ['SLICE'], gap: 28, lineHeight: 34 });
         blocks.push({ font: `700 76px ${FONT}`, color: '#ffffff', lines: [card.label], gap: 22, lineHeight: 84 });
         ctx.font = `italic 400 36px ${FONT}`;
         blocks.push({ font: ctx.font, color: '#ecfdf5', lines: wrap(ctx, card.tagline, width), gap: 30, lineHeight: 46 });
@@ -124,11 +124,11 @@
         }
 
         canvas.setAttribute('aria-label',
-            [`Card: ${card.label}.`, card.tagline, footer ? `${footer}.` : null, 'Project Charity.'].filter(Boolean).join(' '));
+            [`Card: ${card.label}.`, card.tagline, footer ? `${footer}.` : null, 'Slice.'].filter(Boolean).join(' '));
     }
 
-    const fileName = () => `project-charity-${ringName.toLowerCase()}-giver.png`;
-    const shareText = () => `I'm a ${card.label} on Project Charity. ${card.tagline}`;
+    const fileName = () => `slice-${ringName.toLowerCase()}-giver.png`;
+    const shareText = () => `I'm a ${card.label} on Slice. ${card.tagline}`;
     const pngBlob = () => new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
 
     downloadButton.addEventListener('click', async () => {

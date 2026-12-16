@@ -289,9 +289,7 @@ class GivingServiceTest {
 
     @Test
     void giftAidIsAQuarterOfTheEligibleDonations() {
-        Transaction giftAided = donation(oxfam, 2000, "2026-06-01T10:00:00Z");
-        giftAided.setGiftAid(true);
-        given(giftAided, donation(rspca, 5000, "2026-07-01T10:00:00Z"));
+        when(transactionService.giftAidEligiblePence(7L)).thenReturn(2000L);
 
         assertThat(service.giftAidPenceFor(7L)).isEqualTo(500);
     }

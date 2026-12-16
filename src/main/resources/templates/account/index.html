@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Account settings · Project Charity</title>
+    <title>Account settings · Slice</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/images/favicon-32.png">
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="/css/motion.css">
 </head>
@@ -26,7 +29,7 @@
     <!-- Username: user accounts only, and works for social logins too (it never goes to Auth0) -->
     <section th:if="${username != null}" class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
         <h2 class="text-lg font-semibold text-stone-900">Username</h2>
-        <p class="mt-1 text-sm text-stone-500">How you appear on Project Charity.</p>
+        <p class="mt-1 text-sm text-stone-500">How you appear on Slice.</p>
         <form method="post" action="/account/username" class="mt-4 flex flex-wrap items-end gap-2">
             <div class="w-full max-w-sm">
                 <label for="username" class="block text-sm font-medium text-stone-700">New username</label>
@@ -107,6 +110,7 @@
         </p>
     </section>
 </main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 
 </body>
 </html>

@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>About Slice · Project Charity</title>
+    <title>About Slice · Slice</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/images/favicon-32.png">
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="/css/motion.css">
 </head>
@@ -12,10 +15,10 @@
 <header th:replace="~{fragments/nav :: header('about')}"></header>
 
 <main class="mx-auto w-full max-w-5xl flex-1 space-y-8 px-6 py-10">
-    <h1 class="text-3xl font-semibold text-stone-900">About Slice</h1>
+    <h1 class="text-3xl font-semibold text-stone-900">About</h1>
 
     <section class="space-y-3">
-        <h2 class="text-lg font-semibold text-stone-900">What is Slice?</h2>
+        <h2 class="text-xl font-semibold text-stone-900 pb-2">What is Slice?</h2>
         <p>There are over 170,000 registered charities in England and Wales.</p>
         <p>So quite a lot.</p>
         <p>Most people only ever hear about a handful of the biggest, and although they are worthy causes to
@@ -45,7 +48,7 @@
     </section>
 
     <section class="space-y-3">
-        <h2 class="text-lg font-semibold text-stone-900">How to use Slice</h2>
+        <h2 class="text-xl font-semibold text-stone-900 pb-2">How it works</h2>
         <ol class="list-decimal space-y-2 pl-5">
             <li><strong class="font-semibold text-stone-900">Tell us what you care about.</strong> When you sign up,
                 pick your causes, the people you'd like to help and the places you care about. You can change these
@@ -70,7 +73,7 @@
     </section>
 
     <section class="space-y-3">
-        <h2 class="text-lg font-semibold text-stone-900">Who built Slice</h2>
+        <h2 class="text-xl font-semibold text-stone-900 pb-2">Meet the team</h2>
         <p>Slice was built during the Makers Bootcamp as our final project. We are:</p>
         <ul class="list-disc space-y-1 pl-5">
             <li><a href="https://github.com/Ryasmaston" target="_blank" rel="noopener noreferrer" class="text-emerald-700 hover:underline">Ryan Osmaston</a></li>
@@ -84,6 +87,7 @@
     <p class="text-xs text-stone-500">Charity information comes from the Charity Commission for England and Wales,
         under the Open Government Licence v3.0.</p>
 </main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 
 </body>
 </html>

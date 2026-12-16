@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Discover · Project Charity</title>
+    <title>Discover · Slice</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/images/favicon-32.png">
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <!-- Retries failed logo loads in the charity avatars; in <head>, so it is listening before any logo can fail -->
     <script src="/js/charity-avatar.js"></script>
@@ -28,7 +31,7 @@
     <div class="grid gap-6">
         <section th:each="box : ${boxes}" class="lift flex flex-col rounded-xl border border-stone-200 bg-white shadow-sm">
             <div class="border-b border-stone-100 p-5">
-                <h2 class="text-xl font-semibold text-stone-900" th:text="${box.name}">Hidden Gems</h2>
+                <h2 class="text-2xl font-semibold text-stone-900" th:text="${box.name}">Hidden Gems</h2>
                 <p class="mt-1 text-sm text-stone-500" th:text="${box.description}">Description</p>
             </div>
             <p th:if="${box.needsPreferences}" class="p-5 text-sm">
@@ -45,17 +48,20 @@
         </section>
     </div>
 
-    <section class="space-y-3">
-        <h2 class="text-lg font-semibold text-stone-900">Causes</h2>
-        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <section class="lift rounded-xl border border-stone-200 bg-white shadow-sm">
+        <div class="border-b border-stone-100 p-5">
+            <h2 class="text-2xl font-semibold text-stone-900">Causes</h2>
+            <p class="mt-1 text-sm text-stone-500">Find charities working on the things you care about most.</p>
+        </div>
+        <ul class="grid grid-cols-2 gap-3 p-5 sm:grid-cols-3 lg:grid-cols-5">
             <li th:each="cause : ${causes}"><a th:href="@{/discover/causes/{slug}(slug=${cause.key})}" th:text="${cause.value}"
-                   class="block rounded-full bg-emerald-50 px-4 py-3 text-center text-base font-medium text-emerald-700 hover:bg-emerald-100">Animals</a></li>
+                                               class="block rounded-full bg-emerald-50 px-4 py-3 text-center text-base font-medium text-emerald-700 hover:bg-emerald-100">Animals</a></li>
         </ul>
     </section>
 
     <p th:replace="~{discover/fragments :: attribution}"></p>
 </main>
-
+<footer th:replace="~{fragments/footer :: footer}"></footer>
 
 <script th:if="${navUser}" src="/js/save-charity.js" defer></script>
 </body>

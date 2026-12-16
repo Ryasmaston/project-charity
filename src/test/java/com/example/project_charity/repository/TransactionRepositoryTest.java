@@ -57,6 +57,22 @@ class TransactionRepositoryTest {
         assertThat(userRepository.totalGivenPence(bob.getId())).isEqualTo(9999);
     }
 
+    // TransactionService.giftAidEligiblePence: only that user's donations marked for Gift Aid
+    @Test
+    void giftAidEligiblePenceSumsOnlyThatUsersGiftAidedDonations() {
+        Transaction giftAided = new Transaction(alice, charity, 2000);
+        giftAided.setGiftAid(true);
+        transactionRepository.save(giftAided);
+        transactionRepository.save(new Transaction(alice, otherCharity, 5000));
+        Transaction bobs = new Transaction(bob, charity, 9999);
+        bobs.setGiftAid(true);
+        transactionRepository.save(bobs);
+        entityManager.flush();
+
+        assertThat(transactionRepository.giftAidEligiblePence(alice.getId())).isEqualTo(2000);
+        assertThat(transactionRepository.giftAidEligiblePence(insertUser("carol").getId())).isZero();
+    }
+
     @Test
     void totalGivenPenceIsZeroWithNoDonations() {
         assertThat(userRepository.totalGivenPence(alice.getId())).isZero();

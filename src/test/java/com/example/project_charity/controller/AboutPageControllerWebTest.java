@@ -1,6 +1,7 @@
 package com.example.project_charity.controller;
 
 import com.example.project_charity.config.SecurityConfig;
+import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.security.AccountRoleResolver;
 import org.junit.jupiter.api.Test;
@@ -17,8 +18,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.stringContainsInOrder;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
@@ -26,7 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// The About page, and its link at the top of the account menu
+// The About page, its link in the header bar, and the account menu starting with Top up
 @WebMvcTest(AboutPageController.class)
 @Import({SecurityConfig.class, UserControllerWebTest.TestOAuthConfig.class})
 @TestPropertySource(properties = {
@@ -54,7 +58,7 @@ class AboutPageControllerWebTest {
         mvc.perform(get("/about").with(as(AccountRoleResolver.ROLE_USER)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(stringContainsInOrder(List.of(
-                        ">What is Slice?</h2>", ">How to use Slice</h2>", ">Who built Slice</h2>"))));
+                        ">What is Slice?</h2>", ">How it works</h2>", ">Meet the team</h2>"))));
     }
 
     @ParameterizedTest
@@ -71,16 +75,28 @@ class AboutPageControllerWebTest {
                         + " class=\"text-emerald-700 hover:underline\">" + text + "</a>")));
     }
 
-    // Every account type gets About at the top of its menu, highlighted while on /about
+    // About is in the bar for every account type (not the menu), highlighted while on /about
     @ParameterizedTest
     @ValueSource(strings = {AccountRoleResolver.ROLE_USER, AccountRoleResolver.ROLE_CHARITY})
-    void accountMenuStartsWithAboutHighlighted(String role) throws Exception {
+    void aboutIsInTheBarHighlighted(String role) throws Exception {
         String body = mvc.perform(get("/about").with(as(role)))
                 .andReturn().getResponse().getContentAsString();
 
+        String bar = body.substring(0, body.indexOf("<details id=\"nav-account\""));
         String menu = body.substring(body.indexOf("</summary>"));
-        assertThat(menu.indexOf("<a ")).isEqualTo(menu.indexOf("<a href=\"/about\""));
-        assertThat(menu).contains("<a href=\"/about\" class=\"block rounded-md px-3 py-2 font-medium text-stone-900 hover:bg-stone-100\""
-                + " aria-current=\"page\">About</a>");
+        assertThat(bar).contains("<a href=\"/about\" class=\"font-medium text-stone-900\" aria-current=\"page\">About</a>");
+        assertThat(menu).doesNotContain("href=\"/about\"");
+    }
+
+    // A user's menu starts with Top up
+    @Test
+    void userMenuStartsWithTopUp() throws Exception {
+        when(userRepository.findByAuth0Id(anyString()))
+                .thenReturn(Optional.of(new User(1L, "auth0|alice", "alice", "alice@example.com", 1000)));
+        String body = mvc.perform(get("/about").with(as(AccountRoleResolver.ROLE_USER)))
+                .andReturn().getResponse().getContentAsString();
+
+        String menu = body.substring(body.indexOf("</summary>"));
+        assertThat(menu.indexOf("<a ")).isEqualTo(menu.indexOf("<a href=\"/profile#top-up\""));
     }
 }

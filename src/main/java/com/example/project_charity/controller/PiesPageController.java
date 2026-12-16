@@ -28,7 +28,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 // The /pies pages: pies people have shared, and a page per shared pie (its share link).
-// Tabs are server-rendered like /markets: Curated (Project Charity's own pies), Popular and New.
+// Tabs are server-rendered like /markets: Curated (Slice's own pies), Popular and New.
 @Controller
 @RequiredArgsConstructor
 public class PiesPageController {

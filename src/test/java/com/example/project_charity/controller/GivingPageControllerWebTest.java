@@ -146,9 +146,22 @@ class GivingPageControllerWebTest {
                 .andExpect(content().string(containsString("Every Monday")))
                 .andExpect(content().string(containsString("Mon 14 Dec 2026")))
                 // the charities table: a charity off the register has no link
-                .andExpect(content().string(containsString("<span>Local Friends</span>")))
+                .andExpect(content().string(containsString("block truncate font-medium text-stone-900\">Local Friends</span>")))
                 .andExpect(content().string(containsString("20 Nov 2026")))
                 .andExpect(content().string(not(containsString("id=\"no-giving\""))));
+    }
+
+    @Test
+    void recentDonationsShowTheDonorsMessage() throws Exception {
+        when(givingService.portfolioFor(7L)).thenReturn(portfolio());
+        when(givingService.recentDonationsFor(7L)).thenReturn(List.of(
+                new GivingService.RecentDonation("Oxfam", 202918L, 1250, Instant.parse("2026-12-01T10:00:00Z"), "Keep it up"),
+                new GivingService.RecentDonation("Local Friends", null, 500, Instant.parse("2026-11-20T10:00:00Z"), null)));
+
+        mvc.perform(get("/giving").with(asAlice()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"recent-donations\"")))
+                .andExpect(content().string(containsString("“Keep it up”")));
     }
 
     @Test
@@ -187,7 +200,7 @@ class GivingPageControllerWebTest {
         when(givingService.portfolioFor(7L)).thenReturn(portfolio());   // causes chosen and £17.50 given: 2 of 4
 
         mvc.perform(get("/giving").with(asAlice()))
-                .andExpect(content().string(containsString("<div id=\"total-given-tile\" class=\"rounded-xl bg-emerald-600 p-6 text-white shadow-sm\">")))
+                .andExpect(content().string(containsString("<div id=\"total-given-tile\" class=\"rounded-2xl bg-emerald-800 p-6 text-white shadow-sm\">")))
                 .andExpect(content().string(not(containsString("id=\"giver-tier\""))))
                 .andExpect(content().string(progressLink("2 of 4 steps to Bronze")))
                 .andExpect(content().string(not(containsString("id=\"tier-tagline\""))));
@@ -218,7 +231,7 @@ class GivingPageControllerWebTest {
         when(givingService.portfolioFor(7L)).thenReturn(withStanding(124_000, ALL));   // £1,240: Gold
 
         mvc.perform(get("/giving").with(asAlice()))
-                .andExpect(content().string(containsString("class=\"rounded-xl bg-emerald-600 p-6 text-white shadow-sm tier-tile tier-gold\"")))
+                .andExpect(content().string(containsString("class=\"rounded-2xl bg-emerald-800 p-6 text-white shadow-sm tier-tile tier-gold\"")))
                 .andExpect(content().string(containsString(">Gold giver</p>")))
                 .andExpect(content().string(progressLink("£3,760.00 to Diamond")))
                 .andExpect(content().string(containsString(
