@@ -43,7 +43,7 @@ public class SecurityConfig {
                 // Accounts still choosing a type are kept on the home page until they've chosen
                 .addFilterBefore(new PendingAccountRedirectFilter(), AuthorizationFilter.class)
                 .authorizeHttpRequests(authorize -> authorize
-                        .requestMatchers("/images/**", "/error").permitAll()
+                        .requestMatchers("/images/**", "/favicon.ico", "/error").permitAll()
                         // The profile page belongs to user accounts (it always shows the logged-in user's own profile),
                         // as does the first-login welcome page that sets their causes
                         .requestMatchers("/profile", "/profile/**", "/welcome").hasAuthority(ROLE_USER)
