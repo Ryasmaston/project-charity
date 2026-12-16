@@ -10,6 +10,7 @@ import com.example.project_charity.security.AccountRoleResolver;
 import com.example.project_charity.service.CategoryPreferenceService;
 import com.example.project_charity.service.SavedCharityService;
 import com.example.project_charity.service.UserPreferences;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Controller;
@@ -34,6 +35,10 @@ public class HomePageController {
     private final MarketIndexService marketIndexService;
     private final SavedCharityService savedCharityService;
 
+    // Experimental: shows "Describe a pie" in Your pies (PieGeneratorController)
+    @Value("${pie-generator.enabled:false}")
+    private boolean pieGeneratorEnabled;
+
     public HomePageController(UserRepository userRepository, CategoryPreferenceService preferences,
                               MarketIndexService marketIndexService, SavedCharityService savedCharityService) {
         this.userRepository = userRepository;
@@ -55,6 +60,7 @@ public class HomePageController {
         if (userAccount) {
             userRepository.findByAuth0Id(principal.getSubject()).ifPresent(user -> recommend(user, model));
         }
+        model.addAttribute("pieGenerator", pieGeneratorEnabled);
         return "index";
     }
 

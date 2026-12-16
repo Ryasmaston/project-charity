@@ -29,9 +29,12 @@
                 <h2 id="your-pies-title" class="text-xl font-semibold text-stone-900">Your pies</h2>
                 <p class="text-sm text-stone-500">Here are your current pies.</p>
             </div>
-            <button id="new-pie" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:border-emerald-500">
-                + New pie
-            </button>
+            <div class="flex shrink-0 gap-2">
+                <th:block th:replace="~{pies/fragments :: describePieButton}"></th:block>
+                <button id="new-pie" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:border-emerald-500">
+                    + New pie
+                </button>
+            </div>
         </div>
 
         <th:block th:replace="~{pies/fragments :: myPies}"></th:block>
