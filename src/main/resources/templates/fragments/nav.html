@@ -5,14 +5,15 @@
 <!--
     The site header, shared by every page. Use it with:
         <header th:replace="~{fragments/nav :: header('markets')}"></header>
-    The argument is the current page (home, markets, pies, profile, dashboard or about): its link is highlighted. Pages without a
+    The argument is the current page (about, discover, pies, giving, profile, dashboard or account): its link is highlighted. Pages without a
     nav link of their own (such as a charity's page) pass something else, e.g. 'charities'.
 
     The search box finds charities on the register as you type (static/js/nav-search.js).
 
     navUser, navCharity, navBalancePence and navStanding (the giver tier, static/css/tiers.css) come from NavModelAdvice.
-    About, Your giving, Profile, Dashboard, Account settings and Log out live in the account menu on the right. About is
-    for every account; Dashboard is only for charity accounts; Your giving, Profile, Top up and the balance only for user
+    The bar has About, Discover and Pies (and Dashboard first for charity accounts); there's no Home link, the logo goes
+    home. Top up (first), Your giving, Profile, Dashboard, Account settings and Log out live in the account menu on the
+    right. Dashboard is only for charity accounts; Your giving, Profile, Top up and the balance only for user
     accounts (charity and pending accounts have no profile page or money to spend; their menu button says "Account").
     Balances are kept in pence and shown in pounds. #nav-balance (the menu button for users) holds just the amount
     (e.g. "£12.50"), for the pages' JS to update after a donation. The giver tier rings the menu button.
@@ -33,12 +34,11 @@
                 class="absolute inset-x-0 top-full z-10 mt-2 hidden max-h-80 space-y-0.5 overflow-y-auto rounded-lg border border-stone-200 bg-white p-1 text-sm shadow-xl shadow-stone-900/10"></ul>
         </form>
         <div class="flex flex-1 items-center justify-end gap-5 text-sm">
-            <th:block th:unless="${navCharity}">
-                <a th:replace="~{fragments/nav :: link('/', 'Home', ${active == 'home'})}"></a>
-            </th:block>
+            <!-- No Home link: the logo goes home. Charity accounts get their Dashboard first -->
             <th:block th:if="${navCharity}">
                 <a th:replace="~{fragments/nav :: link('/dashboard', 'Dashboard', ${active == 'dashboard'})}"></a>
             </th:block>
+            <a th:replace="~{fragments/nav :: link('/about', 'About', ${active == 'about'})}"></a>
             <a th:replace="~{fragments/nav :: link('/discover', 'Discover', ${active == 'discover'})}"></a>
             <a th:replace="~{fragments/nav :: link('/pies', 'Pies', ${active == 'pies'})}"></a>
             <!-- Account menu: a <details> so it opens without JS -->
@@ -67,18 +67,16 @@
                     </svg>
                 </summary>
                 <div class="absolute right-0 top-full z-10 mt-2 w-44 rounded-lg border border-stone-200 bg-white p-1 shadow-xl shadow-stone-900/10">
-                    <!-- About, for every account -->
-                    <a th:replace="~{fragments/nav :: menuLink('/about', 'About', ${active == 'about'})}"></a>
-                    <!-- User account links -->
+                    <!-- User account links: Top up always first -->
                     <th:block th:if="${navUser}">
-                        <a th:replace="~{fragments/nav :: menuLink('/giving', 'Your giving', ${active == 'giving'})}"></a>
-
-                        <a th:replace="~{fragments/nav :: menuLink('/profile', 'Profile', ${active == 'profile'})}"></a>
-
                         <a th:if="${navBalancePence != null}" href="/profile#top-up"
                            class="block rounded-md px-3 py-2 text-emerald-700 hover:bg-emerald-50">
                             Top up
                         </a>
+
+                        <a th:replace="~{fragments/nav :: menuLink('/giving', 'Your giving', ${active == 'giving'})}"></a>
+
+                        <a th:replace="~{fragments/nav :: menuLink('/profile', 'Profile', ${active == 'profile'})}"></a>
                     </th:block>
                     <!-- Charity account links -->
                     <th:block th:if="${navCharity}">
