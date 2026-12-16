@@ -188,7 +188,7 @@ class HomePageControllerWebTest {
     // The Slice logo is the home link, in place of the old "PC" square
     @Test
     void headerHomeLinkIsTheSliceLogo() throws Exception {
-        mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
+        mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
                 .andExpect(content().string(stringContainsInOrder(
                         "<a href=\"/\" class=\"flex flex-1 items-center justify-center\">",
                         "<img src=\"/images/slice-logo.png\" alt=\"Slice\"",
