@@ -288,7 +288,7 @@ public class CharitiesPageControllerTest {
                 .andExpect(content().string(containsString("/api/users/me/donations")))
                 .andExpect(content().string(not(containsString("disabled=\"disabled\""))))
                 .andExpect(content().string(not(containsString("Only user accounts can donate"))))
-                .andExpect(content().string(not(containsString("isn't registered with Project Charity"))));
+                .andExpect(content().string(not(containsString("isn't registered with Slice"))));
     }
 
     @Test
@@ -315,7 +315,7 @@ public class CharitiesPageControllerTest {
         mockMvc.perform(get("/charities/202918"))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("registeredCharity", (Object) null))
-                .andExpect(content().string(containsString("isn't registered with Project Charity yet")))
+                .andExpect(content().string(containsString("isn't registered with Slice yet")))
                 .andExpect(content().string(not(containsString("donate-form"))))
                 .andExpect(content().string(not(containsString("/api/users/me/donations"))));
     }

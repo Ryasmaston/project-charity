@@ -429,7 +429,7 @@ async function openDraft(spec) {
                 toast('That pie is already yours');
                 return;
             }
-            const owner = pie.ownerName ?? 'Project Charity';
+            const owner = pie.ownerName ?? 'Slice';
             const taken = myPies.some(p => p.name.toLowerCase() === pie.name.toLowerCase());
             addSliceCharities(pie.slices);
             openEditor(null, {

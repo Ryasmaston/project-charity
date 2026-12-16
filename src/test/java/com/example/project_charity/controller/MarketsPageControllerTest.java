@@ -362,7 +362,7 @@ public class MarketsPageControllerTest {
                 .andExpect(view().name("discover/cause"))
                 .andExpect(content().string(stringContainsInOrder("<head>", "<script src=\"/js/charity-avatar.js\"></script>", "</head>")))
                 .andExpect(content().string(stringContainsInOrder(
-                        "<title>" + name + " · Project Charity</title>",
+                        "<title>" + name + " · Slice</title>",
                         "<h1", name + "</h1>", description,
                         "1,879 charities",
                         "Bristol Bees", "5 of 6 trust checks")));

@@ -199,7 +199,7 @@ class PiesPageControllerWebTest {
                 .andExpect(model().attribute("view", "curated"))
                 .andExpect(content().string(containsString("font-medium bg-emerald-600 text-white\" aria-current=\"page\">Curated</a>")))
                 .andExpect(content().string(containsString("Pies we&#39;ve put together for common causes.")))
-                .andExpect(content().string(containsString("by <span>Project Charity</span>")))
+                .andExpect(content().string(containsString("by <span>Slice</span>")))
                 .andExpect(content().string(containsString("About Furry Friends.")))
                 .andExpect(content().string(containsString(">Animals</span>")))
                 .andExpect(content().string(containsString("href=\"/pies?draft=pie:31\"")))
@@ -259,7 +259,7 @@ class PiesPageControllerWebTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(">Animals</span>")))
                 .andExpect(content().string(containsString("About Furry Friends.")))
-                .andExpect(content().string(containsString("by <span>Project Charity</span>")))
+                .andExpect(content().string(containsString("by <span>Slice</span>")))
                 .andExpect(content().string(containsString("Copy to my pies")));
     }
 

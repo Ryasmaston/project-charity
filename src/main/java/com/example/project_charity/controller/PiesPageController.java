@@ -27,7 +27,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 // The /pies pages: pies people have shared, and a page per shared pie (its share link).
-// Tabs are server-rendered like /markets: Curated (Project Charity's own pies), Popular and New.
+// Tabs are server-rendered like /markets: Curated (Slice's own pies), Popular and New.
 @Controller
 @RequiredArgsConstructor
 public class PiesPageController {
@@ -40,7 +40,7 @@ public class PiesPageController {
     private final UserRepository userRepository;
     private final CategoryPreferenceService categoryPreferenceService;
 
-    // Curated (Project Charity's own pies) is the default. Popular and New are pies users shared.
+    // Curated (Slice's own pies) is the default. Popular and New are pies users shared.
     // An unknown ?view= (e.g. edited in the address bar) shows Curated rather than an error page.
     @GetMapping("/pies")
     public String pies(@AuthenticationPrincipal OidcUser principal,

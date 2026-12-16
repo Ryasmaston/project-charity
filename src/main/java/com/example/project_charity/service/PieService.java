@@ -127,7 +127,7 @@ public class PieService {
         };
     }
 
-    // Project Charity's own pies, one per common cause, for the Curated tab
+    // Slice's own pies, one per common cause, for the Curated tab
     public List<Pie> curatedPies() {
         return pieRepository.findCurated();
     }

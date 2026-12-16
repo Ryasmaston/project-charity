@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Project Charity</title>
+    <title>Slice</title>
     <!-- Tailwind's browser build: fine for an MVP mock-up, swap for a proper build before production -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <!-- Retries failed logo loads in the charity avatars; in <head>, so it is listening before any logo can fail -->
@@ -33,7 +33,7 @@
          charities answer one more question here, their registered number. Motion: static/js/onboarding.js. -->
     <section id="onboarding" th:class="${navPending} ? '' : 'hidden'">
         <div id="onboarding-type" class="onboarding-step setup-step is-entering">
-            <p class="step-kicker text-base font-medium text-emerald-700">Welcome to Project Charity</p>
+            <p class="step-kicker text-base font-medium text-emerald-700">Welcome to Slice</p>
             <h1 class="step-question mt-3" tabindex="-1">Are you here to give, or to receive?</h1>
             <div class="type-choices mt-10 space-y-3">
                 <button id="choose-user" type="button" class="type-choice">

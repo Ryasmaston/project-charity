@@ -274,10 +274,10 @@ class ProfilePageControllerWebTest {
     void pausedScheduleShowsWhyAndAResumeButton() throws Exception {
         when(preferenceService.preferencesFor(1L)).thenReturn(UserPreferences.none());
         when(scheduledDonationService.summariesFor(1L)).thenReturn(List.of(
-                weeklyToOxfam(7L, ScheduleStatus.PAUSED, "The charity this paid has left Project Charity.")));
+                weeklyToOxfam(7L, ScheduleStatus.PAUSED, "The charity this paid has left Slice.")));
 
         mvc.perform(get("/profile").with(asAlice()))
-                .andExpect(content().string(containsString("The charity this paid has left Project Charity.")))
+                .andExpect(content().string(containsString("The charity this paid has left Slice.")))
                 .andExpect(content().string(containsString("action=\"/profile/schedules/7/resume\"")))
                 .andExpect(content().string(not(containsString("action=\"/profile/schedules/7/pay-now\""))));
     }

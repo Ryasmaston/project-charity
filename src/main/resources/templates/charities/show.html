@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${charity.name} + ' · Project Charity'">Charity · Project Charity</title>
+    <title th:text="${charity.name} + ' · Slice'">Charity · Slice</title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <!-- Retries failed logo loads in the charity avatars; in <head>, so it is listening before any logo can fail -->
     <script src="/js/charity-avatar.js"></script>
@@ -34,7 +34,7 @@
                 </p>
             </div>
         </div>
-        <!-- Only for charities on Project Charity, and user accounts (navUser comes from NavModelAdvice) -->
+        <!-- Only for charities on Slice, and user accounts (navUser comes from NavModelAdvice) -->
         <div th:if="${navUser and platformCharityId != null}" class="mt-4 flex flex-wrap items-center gap-3">
             <a th:href="@{/profile(schedule='charity:' + ${platformCharityId})} + '#schedules'"
                class="inline-block rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
@@ -69,7 +69,7 @@
         <p th:if="${navUser}" id="donate-status" class="mt-2 text-sm" role="status" aria-live="polite"></p>
     </section>
     <section th:unless="${registeredCharity}" class="rounded-xl border border-stone-200 bg-stone-100 p-4 text-sm text-stone-600">
-        <span th:text="${charity.name}">Charity</span> isn't registered with Project Charity yet, so you can't donate to it here.
+        <span th:text="${charity.name}">Charity</span> isn't registered with Slice yet, so you can't donate to it here.
     </section>
 
     <section th:if="${!#lists.isEmpty(charity.warnings)}" class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
@@ -420,7 +420,7 @@
                     return;
                 }
                 const donation = await res.json();
-                say(`Donated ${gbp(donation.amountPence)} to ${donation.charityName}. Thank you!`, true);
+                thank(donation);
                 amount.value = '';
                 message.value = '';
                 anonymous.checked = false;

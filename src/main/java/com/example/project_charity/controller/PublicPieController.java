@@ -38,7 +38,7 @@ public class PublicPieController {
     private final UserRepository userRepository;
 
     // Only the owner's username is shown, never their email or Auth0 id.
-    // ownerName can be null, for pies the site itself provides in future (shown as "Project Charity").
+    // ownerName can be null, for pies the site itself provides in future (shown as "Slice").
     // mine: whether the logged-in user owns it, so the page can hide "Copy".
     // Curated pies (no owner) also have a description and cause: a short name, e.g. "Animals", or who the pie
     // helps, e.g. "Children". forYou says it's one the user chose. All three are null/false for users' pies.
