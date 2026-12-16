@@ -283,7 +283,7 @@ class ScheduledDonationServiceTest {
         assertThat(service.runIfDue(7L)).isEqualTo(ScheduleRunOutcome.PAUSED_TARGET_GONE);
 
         assertThat(s.getStatus()).isEqualTo(ScheduleStatus.PAUSED);
-        assertThat(s.getPausedReason()).isEqualTo("The charity this paid has left Project Charity.");
+        assertThat(s.getPausedReason()).isEqualTo("The charity this paid has left Slice.");
         assertThat(savedRun().getOutcome()).isEqualTo(ScheduleRunOutcome.PAUSED_TARGET_GONE);
         verify(transactionService, never()).donate(anyLong(), anyLong(), anyInt());
     }
@@ -392,7 +392,7 @@ class ScheduledDonationServiceTest {
         assertThatThrownBy(() -> service.payNow(1L, 7L)).isInstanceOf(InvalidScheduleException.class)
                 .hasMessage("Resume this schedule before paying it");
         assertThatThrownBy(() -> service.payNow(1L, 8L)).isInstanceOf(InvalidScheduleException.class)
-                .hasMessage("The charity this paid has left Project Charity.");
+                .hasMessage("The charity this paid has left Slice.");
         verify(runRepository, never()).save(any());
     }
 

@@ -3,23 +3,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Your giving · Project Charity</title>
+    <title>Your giving · Slice</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/images/favicon-32.png">
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- Retries failed logo loads in the charity avatars -->
+    <script src="/js/charity-avatar.js"></script>
 </head>
 <body class="flex min-h-screen flex-col bg-stone-50 text-stone-800 antialiased">
 
 <header th:replace="~{fragments/nav :: header('giving')}"></header>
 
 <!-- A user's portfolio of donations (GivingPageController, GivingService). Amounts are in pence, shown in pounds -->
-<main class="mx-auto w-full max-w-5xl flex-1 space-y-8 px-6 py-10" th:with="p=${portfolio}">
+<main class="mx-auto w-full max-w-5xl flex-1 space-y-6 px-6 py-10" th:with="p=${portfolio}">
     <section>
         <h1 class="text-3xl font-semibold text-stone-900">Your giving</h1>
-        <p class="mt-1 text-sm text-stone-500">Everything you've given through Project Charity, and what's coming up.</p>
+        <p class="mt-1 text-sm text-stone-500">Everything you've given through Slice, and what's coming up.</p>
     </section>
 
-    <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <section class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         <!-- The giver tier rings this tile (static/css/tiers.css), with its name and how far it is to the next -->
-        <div id="total-given-tile" class="rounded-xl bg-emerald-600 p-6 text-white shadow-sm"
+        <div id="total-given-tile" class="rounded-2xl bg-emerald-800 p-6 text-white shadow-sm"
              th:with="standing=${p.standing()}, tier=${p.standing().tier()}"
              th:classappend="${tier.cssClass != null} ? ${'tier-tile ' + tier.cssClass}">
             <div class="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -43,15 +48,15 @@
             <p th:if="${tier.tagline != null}" id="tier-tagline" class="mt-2 text-xs italic text-emerald-50"
                th:text="${tier.tagline}">The golden crust: you hold good causes together.</p>
         </div>
-        <div class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <div class="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
             <p class="text-sm text-stone-500">Charities supported</p>
             <p id="charity-count" class="text-3xl font-semibold tabular-nums text-stone-900" th:text="${p.charityCount()}">0</p>
         </div>
-        <div class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <div class="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
             <p class="text-sm text-stone-500">Donations</p>
             <p id="donation-count" class="text-3xl font-semibold tabular-nums text-stone-900" th:text="${p.donationCount()}">0</p>
         </div>
-        <div class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <div class="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
             <p class="text-sm text-stone-500">From schedules</p>
             <p id="monthly-scheduled" class="text-3xl font-semibold tabular-nums text-stone-900"
                th:text="'£' + ${#numbers.formatDecimal(p.monthlyScheduledPence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</p>
@@ -59,9 +64,207 @@
         </div>
     </section>
 
+    <!-- Nothing given yet: the sections below would all be empty -->
+    <section th:unless="${p.hasGiven()}" id="no-giving"
+             class="rounded-2xl border border-dashed border-stone-300 bg-white p-8 text-center">
+        <h2 class="text-lg font-semibold text-stone-900">You haven't given yet</h2>
+        <p class="mt-1 text-sm text-stone-500">Once you donate, you'll see where your money went and how it adds up.</p>
+        <a href="/" class="mt-4 inline-block rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+            Find a charity
+        </a>
+    </section>
+
+    <!-- The page in rows: where it went beside what's coming up; over time; your charities beside recent donations;
+         then the tier ladder -->
+    <div class="grid gap-6 lg:grid-cols-5">
+    <th:block th:if="${p.hasGiven()}">
+        <!-- Where it went: a donut by charity or by cause. The legend lists hold the data;
+             static/js/giving-allocation.js draws the donut from them (with static/js/pie-chart.js) -->
+        <section id="allocation" class="lg:col-span-3 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-lg font-semibold text-stone-900">Where it went</h2>
+                <div role="group" aria-label="Group by" class="flex rounded-lg border border-stone-300 p-0.5 text-sm">
+                    <button type="button" data-view="charity" aria-pressed="true"
+                            class="rounded-md px-3 py-1 text-stone-600 aria-pressed:bg-emerald-600 aria-pressed:text-white">By charity</button>
+                    <button type="button" data-view="cause" aria-pressed="false"
+                            class="rounded-md px-3 py-1 text-stone-600 aria-pressed:bg-emerald-600 aria-pressed:text-white">By cause</button>
+                </div>
+            </div>
+            <div class="mt-6 flex flex-col items-center gap-8 sm:flex-row sm:items-start">
+                <svg viewBox="0 0 42 42" role="img" class="allocation-chart h-48 w-48 shrink-0 -rotate-90"></svg>
+                <div class="w-full min-w-0 flex-1">
+                    <ul th:each="view : ${ {'charity', 'cause'} }" th:attr="data-view=${view}"
+                        th:with="slices=${view == 'charity'} ? ${p.charitySlices()} : ${p.causeSlices()}"
+                        th:classappend="${view == 'cause'} ? 'hidden'" class="space-y-1 text-sm">
+                        <li th:each="s : ${slices}" class="flex items-center gap-3 rounded-md px-2 py-1.5"
+                            th:attr="data-label=${s.label()},data-percentage=${s.percentage()},data-muted=${s.muted()}">
+                            <span class="swatch h-3 w-3 shrink-0 rounded-sm bg-stone-300" aria-hidden="true"></span>
+                            <a th:if="${s.href() != null}" th:href="${s.href()}" th:text="${s.label()}"
+                               class="min-w-0 flex-1 truncate text-stone-900 hover:underline">Charity</a>
+                            <span th:unless="${s.href() != null}" th:text="${s.label()}"
+                                  class="min-w-0 flex-1 truncate text-stone-900">Cause</span>
+                            <span class="tabular-nums text-stone-500"
+                                  th:text="'£' + ${#numbers.formatDecimal(s.pence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</span>
+                            <span class="w-10 text-right tabular-nums font-medium text-stone-900" th:text="${s.percentage()} + '%'">0%</span>
+                        </li>
+                    </ul>
+                    <p th:if="${!#lists.isEmpty(p.causeSlices())}" class="mt-3 hidden text-xs text-stone-500" data-view-note="cause">
+                        A charity with several causes counts equally towards each.
+                    </p>
+                </div>
+            </div>
+        </section>
+    </th:block>
+
+    <!-- The next payments of active schedules (managed on the profile page), as date cards -->
+    <section id="upcoming" th:classappend="${p.hasGiven()} ? 'lg:col-span-2' : 'lg:col-span-5'" class="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+        <div class="flex items-baseline justify-between gap-3">
+            <h2 class="text-lg font-semibold text-stone-900">Coming up</h2>
+            <a href="/profile#schedules" class="text-sm text-emerald-700 hover:underline">Manage schedules</a>
+        </div>
+        <p th:if="${#lists.isEmpty(p.upcoming())}" class="mt-3 text-sm text-stone-500">
+            No scheduled donations.
+            <a href="/profile#schedules" class="text-emerald-700 hover:underline">Set one up</a>
+            to give regularly without thinking about it.
+        </p>
+        <ul th:unless="${#lists.isEmpty(p.upcoming())}" th:classappend="${p.hasGiven()} ? 'lg:grid-cols-1' : 'lg:grid-cols-3'" class="mt-4 grid gap-3 sm:grid-cols-2">
+            <li th:each="s : ${p.upcoming()}" class="flex items-center gap-4 rounded-xl bg-stone-50 p-4 ring-1 ring-stone-200/70">
+                <!-- A little calendar page; the full date is read out instead -->
+                <div aria-hidden="true" class="flex w-14 shrink-0 flex-col items-center overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-stone-200">
+                    <span class="w-full bg-emerald-600 py-0.5 text-center text-[10px] font-semibold uppercase tracking-wider text-white"
+                          th:text="${#temporals.format(s.nextRunOn(), 'MMM')}">Dec</span>
+                    <span class="pt-1 text-xl font-semibold leading-none tabular-nums text-stone-900"
+                          th:text="${#temporals.format(s.nextRunOn(), 'd')}">14</span>
+                    <span class="pb-1 text-[10px] text-stone-500" th:text="${#temporals.format(s.nextRunOn(), 'EEE')}">Mon</span>
+                </div>
+                <div class="min-w-0">
+                    <p class="truncate font-medium text-stone-900"
+                       th:text="'£' + ${#numbers.formatDecimal(s.amountPence() / 100.0, 1, 'COMMA', 2, 'POINT')} + ' to ' + ${s.targetLabel()}">£5.00 to Oxfam</p>
+                    <p class="text-xs text-stone-500" th:text="${s.frequencyLabel()}">Every Monday</p>
+                    <p class="sr-only" th:text="${#temporals.format(s.nextRunOn(), 'EEE d MMM yyyy')}">Mon 14 Dec 2026</p>
+                </div>
+            </li>
+        </ul>
+    </section>
+    </div>
+
+    <th:block th:if="${p.hasGiven()}">
+        <!-- Over time. The tables below hold the data (DonationTimeline), newest first; static/js/dashboard-chart.js
+             (shared with the charity dashboard) draws the charts from them. -->
+        <section id="charts" class="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="text-lg font-semibold text-stone-900">Over time</h2>
+                <div role="group" aria-label="Time range" class="flex rounded-lg border border-stone-300 p-0.5 text-sm">
+                    <button type="button" data-range="daily" aria-pressed="false"
+                            class="rounded-md px-3 py-1 text-stone-600 aria-pressed:bg-emerald-600 aria-pressed:text-white">Last 30 days</button>
+                    <button type="button" data-range="monthly" aria-pressed="true"
+                            class="rounded-md px-3 py-1 text-stone-600 aria-pressed:bg-emerald-600 aria-pressed:text-white">Last 12 months</button>
+                </div>
+            </div>
+
+            <div class="mt-6 grid gap-8 lg:grid-cols-2">
+                <figure>
+                    <figcaption class="text-sm font-medium text-stone-700">Given per <span data-unit>month</span></figcaption>
+                    <div id="raised-chart" class="relative mt-3 h-56"></div>
+                </figure>
+                <figure>
+                    <figcaption class="text-sm font-medium text-stone-700">Total given</figcaption>
+                    <div id="cumulative-chart" class="relative mt-3 h-56"></div>
+                </figure>
+            </div>
+
+            <details class="mt-6 text-sm">
+                <summary class="cursor-pointer text-stone-500 hover:text-stone-900">View as table</summary>
+                <table th:each="range : ${ {'daily', 'monthly'} }" th:attr="data-timeline=${range}"
+                       th:with="points=${range == 'daily'} ? ${p.timeline().daily().reversed()} : ${p.timeline().monthly().reversed()}"
+                       th:classappend="${range == 'daily'} ? 'hidden'" class="mt-3 w-full">
+                    <thead>
+                    <tr class="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
+                        <th class="py-2 font-semibold" th:text="${range == 'daily'} ? 'Day' : 'Month'">Month</th>
+                        <th class="py-2 text-right font-semibold">Donations</th>
+                        <th class="py-2 text-right font-semibold">Given</th>
+                        <th class="py-2 text-right font-semibold">Total given</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="pt : ${points}" class="border-b border-stone-100 last:border-0"
+                        th:attr="data-label=${pt.label()},data-raised=${pt.raisedPence()},data-donations=${pt.donations()},data-cumulative=${pt.cumulativePence()}">
+                        <td class="py-1.5" th:text="${pt.label()}">Dec 2026</td>
+                        <td class="py-1.5 text-right tabular-nums" th:text="${pt.donations()}">0</td>
+                        <td class="py-1.5 text-right tabular-nums"
+                            th:text="'£' + ${#numbers.formatDecimal(pt.raisedPence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</td>
+                        <td class="py-1.5 text-right tabular-nums"
+                            th:text="'£' + ${#numbers.formatDecimal(pt.cumulativePence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </details>
+        </section>
+
+        <div class="grid gap-6 lg:grid-cols-3">
+    <!-- Each charity given to, largest total first, as cards: its avatar, total and share of everything given -->
+    <section id="charities" class="lg:col-span-2 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-stone-900">Your charities</h2>
+        <ul class="mt-4 grid gap-4 sm:grid-cols-2">
+            <li th:each="c : ${p.byCharity()}"
+                th:with="share=${p.totalGivenPence() > 0} ? ${c.totalPence() * 100 / p.totalGivenPence()} : 0"
+                class="flex flex-col rounded-xl bg-stone-50 p-5 ring-1 ring-stone-200/70">
+                <div class="flex items-center gap-3">
+                    <span th:replace="~{fragments/charity-avatar :: avatar(${c.initials()}, ${c.charityNumber()}, 'h-11 w-11 rounded-xl text-sm')}"></span>
+                    <div class="min-w-0">
+                        <a th:if="${c.charityNumber() != null}" th:href="@{/charities/{n}(n=${c.charityNumber()})}"
+                           th:text="${c.name()}" class="block truncate font-medium text-stone-900 hover:underline">Charity</a>
+                        <span th:unless="${c.charityNumber() != null}" th:text="${c.name()}"
+                              class="block truncate font-medium text-stone-900">Charity</span>
+                        <p class="text-xs text-stone-500"
+                           th:text="${c.donations()} + (${c.donations() == 1} ? ' donation' : ' donations')">2 donations</p>
+                    </div>
+                </div>
+                <p class="mt-4 text-2xl font-semibold tabular-nums tracking-tight text-stone-900"
+                   th:text="'£' + ${#numbers.formatDecimal(c.totalPence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</p>
+                <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-stone-100" aria-hidden="true">
+                    <div class="h-full rounded-full bg-emerald-500" th:style="'width: ' + ${share} + '%'"></div>
+                </div>
+                <p class="mt-2 text-xs text-stone-500">
+                    <span th:text="${share < 1} ? 'Under 1% of your giving' : ${share} + '% of your giving'">71% of your giving</span>
+                    <th:block th:if="${c.lastDonatedAt() != null}"> · last
+                        <span class="tabular-nums" th:text="${#temporals.format(c.lastDonatedAt(), 'd MMM yyyy', 'Europe/London')}">1 Dec 2026</span>
+                    </th:block>
+                </p>
+            </li>
+        </ul>
+    </section>
+
+    <!-- The latest donations one by one, newest first, as a timeline with the message the user added in a bubble
+         (GivingService.recentDonationsFor) -->
+    <section th:unless="${#lists.isEmpty(recentDonations)}" id="recent-donations" class="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-stone-900">Recent donations</h2>
+        <ol class="relative mt-5 space-y-6 before:absolute before:inset-y-3 before:left-5 before:w-px before:bg-stone-200">
+            <li th:each="d : ${recentDonations}" class="relative flex gap-4">
+                <span th:replace="~{fragments/charity-avatar :: avatar(${d.initials()}, ${d.charityNumber()}, 'h-10 w-10 rounded-xl text-xs ring-4 ring-white')}"></span>
+                <div class="min-w-0 flex-1 pt-0.5">
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <a th:if="${d.charityNumber() != null}" th:href="@{/charities/{n}(n=${d.charityNumber()})}"
+                           th:text="${d.charityName()}" class="font-medium text-stone-900 hover:underline">Charity</a>
+                        <span th:unless="${d.charityNumber() != null}" th:text="${d.charityName()}" class="font-medium text-stone-900">Charity</span>
+                        <span class="font-semibold tabular-nums text-stone-900"
+                              th:text="'£' + ${#numbers.formatDecimal(d.amountPence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</span>
+                    </div>
+                    <p class="text-xs tabular-nums text-stone-500"
+                       th:text="${d.createdAt() == null} ? '-' : ${#temporals.format(d.createdAt(), 'd MMM yyyy', 'Europe/London')}">1 Dec 2026</p>
+                    <p th:if="${d.message() != null}"
+                       class="donation-message mt-2 inline-block max-w-prose rounded-2xl rounded-tl-sm bg-emerald-50 px-3 py-2 text-sm text-emerald-900 ring-1 ring-emerald-100"
+                       th:text="'“' + ${d.message()} + '”'">“Keep up the good work”</p>
+                </div>
+            </li>
+        </ol>
+    </section>
+        </div>
+    </th:block>
+
     <!-- The tier ladder (GiverTierThresholds.Standing.ladder): every tier, what it needs, what's done and what's next.
          Status is written out ("Earned", "Next"), not shown by colour alone -->
-    <section id="tiers" class="scroll-mt-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm"
+    <section id="tiers" class="scroll-mt-6 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"
              th:with="standing=${p.standing()}">
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -74,7 +277,7 @@
                 Share your tier
             </button>
         </div>
-        <ol id="tier-ladder" class="mt-5 space-y-3">
+        <ol id="tier-ladder" class="mt-5 grid gap-3 md:grid-cols-2">
             <li th:each="rung : ${standing.ladder()}" th:attr="data-tier=${rung.tier().name()}"
                 class="rounded-lg border p-4"
                 th:classappend="${rung.next()} ? 'border-emerald-500 bg-emerald-50/40 ring-1 ring-emerald-500'
@@ -95,7 +298,7 @@
                     </span>
                     <span th:if="${rung.next()}" class="rung-status rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">Next</span>
                 </div>
-                <ul class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                <ul class="mt-3 grid gap-2 text-sm">
                     <li th:each="req : ${rung.requirements()}" class="flex items-start gap-2">
                         <span th:if="${req.done()}" aria-hidden="true"
                               class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-[10px] text-white">✓</span>
@@ -164,159 +367,6 @@
             </div>
         </form>
     </dialog>
-
-    <!-- Nothing given yet: the sections below would all be empty -->
-    <section th:unless="${p.hasGiven()}" id="no-giving"
-             class="rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center">
-        <h2 class="text-lg font-semibold text-stone-900">You haven't given yet</h2>
-        <p class="mt-1 text-sm text-stone-500">Once you donate, you'll see where your money went and how it adds up.</p>
-        <a href="/" class="mt-4 inline-block rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
-            Find a charity
-        </a>
-    </section>
-
-    <th:block th:if="${p.hasGiven()}">
-        <!-- Where it went: a donut by charity or by cause. The legend lists hold the data;
-             static/js/giving-allocation.js draws the donut from them (with static/js/pie-chart.js) -->
-        <section id="allocation" class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 class="text-lg font-semibold text-stone-900">Where it went</h2>
-                <div role="group" aria-label="Group by" class="flex rounded-lg border border-stone-300 p-0.5 text-sm">
-                    <button type="button" data-view="charity" aria-pressed="true"
-                            class="rounded-md px-3 py-1 text-stone-600 aria-pressed:bg-emerald-600 aria-pressed:text-white">By charity</button>
-                    <button type="button" data-view="cause" aria-pressed="false"
-                            class="rounded-md px-3 py-1 text-stone-600 aria-pressed:bg-emerald-600 aria-pressed:text-white">By cause</button>
-                </div>
-            </div>
-            <div class="mt-6 flex flex-col items-center gap-8 sm:flex-row sm:items-start">
-                <svg viewBox="0 0 42 42" role="img" class="allocation-chart h-48 w-48 shrink-0 -rotate-90"></svg>
-                <div class="w-full min-w-0 flex-1">
-                    <ul th:each="view : ${ {'charity', 'cause'} }" th:attr="data-view=${view}"
-                        th:with="slices=${view == 'charity'} ? ${p.charitySlices()} : ${p.causeSlices()}"
-                        th:classappend="${view == 'cause'} ? 'hidden'" class="space-y-1 text-sm">
-                        <li th:each="s : ${slices}" class="flex items-center gap-3 rounded-md px-2 py-1.5"
-                            th:attr="data-label=${s.label()},data-percentage=${s.percentage()},data-muted=${s.muted()}">
-                            <span class="swatch h-3 w-3 shrink-0 rounded-sm bg-stone-300" aria-hidden="true"></span>
-                            <a th:if="${s.href() != null}" th:href="${s.href()}" th:text="${s.label()}"
-                               class="min-w-0 flex-1 truncate text-stone-900 hover:underline">Charity</a>
-                            <span th:unless="${s.href() != null}" th:text="${s.label()}"
-                                  class="min-w-0 flex-1 truncate text-stone-900">Cause</span>
-                            <span class="tabular-nums text-stone-500"
-                                  th:text="'£' + ${#numbers.formatDecimal(s.pence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</span>
-                            <span class="w-10 text-right tabular-nums font-medium text-stone-900" th:text="${s.percentage()} + '%'">0%</span>
-                        </li>
-                    </ul>
-                    <p th:if="${!#lists.isEmpty(p.causeSlices())}" class="mt-3 hidden text-xs text-stone-500" data-view-note="cause">
-                        A charity with several causes counts equally towards each.
-                    </p>
-                </div>
-            </div>
-        </section>
-
-        <!-- Over time. The tables below hold the data (DonationTimeline), newest first; static/js/dashboard-chart.js
-             (shared with the charity dashboard) draws the charts from them. -->
-        <section id="charts" class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 class="text-lg font-semibold text-stone-900">Over time</h2>
-                <div role="group" aria-label="Time range" class="flex rounded-lg border border-stone-300 p-0.5 text-sm">
-                    <button type="button" data-range="daily" aria-pressed="false"
-                            class="rounded-md px-3 py-1 text-stone-600 aria-pressed:bg-emerald-600 aria-pressed:text-white">Last 30 days</button>
-                    <button type="button" data-range="monthly" aria-pressed="true"
-                            class="rounded-md px-3 py-1 text-stone-600 aria-pressed:bg-emerald-600 aria-pressed:text-white">Last 12 months</button>
-                </div>
-            </div>
-
-            <div class="mt-6 grid gap-8 lg:grid-cols-2">
-                <figure>
-                    <figcaption class="text-sm font-medium text-stone-700">Given per <span data-unit>month</span></figcaption>
-                    <div id="raised-chart" class="relative mt-3 h-56"></div>
-                </figure>
-                <figure>
-                    <figcaption class="text-sm font-medium text-stone-700">Total given</figcaption>
-                    <div id="cumulative-chart" class="relative mt-3 h-56"></div>
-                </figure>
-            </div>
-
-            <details class="mt-6 text-sm">
-                <summary class="cursor-pointer text-stone-500 hover:text-stone-900">View as table</summary>
-                <table th:each="range : ${ {'daily', 'monthly'} }" th:attr="data-timeline=${range}"
-                       th:with="points=${range == 'daily'} ? ${p.timeline().daily().reversed()} : ${p.timeline().monthly().reversed()}"
-                       th:classappend="${range == 'daily'} ? 'hidden'" class="mt-3 w-full">
-                    <thead>
-                    <tr class="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
-                        <th class="py-2 font-semibold" th:text="${range == 'daily'} ? 'Day' : 'Month'">Month</th>
-                        <th class="py-2 text-right font-semibold">Donations</th>
-                        <th class="py-2 text-right font-semibold">Given</th>
-                        <th class="py-2 text-right font-semibold">Total given</th>
-                    </tr>
-                    </thead>
-                    <tbody>
-                    <tr th:each="pt : ${points}" class="border-b border-stone-100 last:border-0"
-                        th:attr="data-label=${pt.label()},data-raised=${pt.raisedPence()},data-donations=${pt.donations()},data-cumulative=${pt.cumulativePence()}">
-                        <td class="py-1.5" th:text="${pt.label()}">Dec 2026</td>
-                        <td class="py-1.5 text-right tabular-nums" th:text="${pt.donations()}">0</td>
-                        <td class="py-1.5 text-right tabular-nums"
-                            th:text="'£' + ${#numbers.formatDecimal(pt.raisedPence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</td>
-                        <td class="py-1.5 text-right tabular-nums"
-                            th:text="'£' + ${#numbers.formatDecimal(pt.cumulativePence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</td>
-                    </tr>
-                    </tbody>
-                </table>
-            </details>
-        </section>
-    </th:block>
-
-    <!-- The next payments of active schedules (managed on the profile page) -->
-    <section id="upcoming" class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
-        <div class="flex items-baseline justify-between gap-3">
-            <h2 class="text-lg font-semibold text-stone-900">Coming up</h2>
-            <a href="/profile#schedules" class="text-sm text-emerald-700 hover:underline">Manage schedules</a>
-        </div>
-        <p th:if="${#lists.isEmpty(p.upcoming())}" class="mt-3 text-sm text-stone-500">
-            No scheduled donations.
-            <a href="/profile#schedules" class="text-emerald-700 hover:underline">Set one up</a>
-            to give regularly without thinking about it.
-        </p>
-        <ul th:unless="${#lists.isEmpty(p.upcoming())}" class="mt-3 divide-y divide-stone-100 text-sm">
-            <li th:each="s : ${p.upcoming()}" class="flex flex-wrap items-baseline justify-between gap-2 py-2.5">
-                <div class="min-w-0">
-                    <span class="font-medium text-stone-900"
-                          th:text="'£' + ${#numbers.formatDecimal(s.amountPence() / 100.0, 1, 'COMMA', 2, 'POINT')} + ' to ' + ${s.targetLabel()}">£5.00 to Oxfam</span>
-                    <span class="block text-xs text-stone-500" th:text="${s.frequencyLabel()}">Every Monday</span>
-                </div>
-                <span class="tabular-nums text-stone-600" th:text="${#temporals.format(s.nextRunOn(), 'EEE d MMM yyyy')}">Mon 14 Dec 2026</span>
-            </li>
-        </ul>
-    </section>
-
-    <!-- Each charity given to, largest total first -->
-    <section th:if="${p.hasGiven()}" id="charities" class="rounded-xl border border-stone-200 bg-white shadow-sm">
-        <h2 class="px-6 pt-6 text-lg font-semibold text-stone-900">Your charities</h2>
-        <table class="mt-3 w-full text-sm">
-            <thead>
-            <tr class="border-y border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
-                <th class="px-6 py-3 font-semibold">Charity</th>
-                <th class="px-6 py-3 text-right font-semibold">Donations</th>
-                <th class="px-6 py-3 font-semibold">Last donation</th>
-                <th class="px-6 py-3 text-right font-semibold">Total given</th>
-            </tr>
-            </thead>
-            <tbody>
-            <tr th:each="c : ${p.byCharity()}" class="border-b border-stone-100 last:border-0">
-                <td class="px-6 py-3 font-medium text-stone-900">
-                    <a th:if="${c.charityNumber() != null}" th:href="@{/charities/{n}(n=${c.charityNumber()})}"
-                       th:text="${c.name()}" class="hover:underline">Charity</a>
-                    <span th:unless="${c.charityNumber() != null}" th:text="${c.name()}">Charity</span>
-                </td>
-                <td class="px-6 py-3 text-right tabular-nums" th:text="${c.donations()}">1</td>
-                <td class="px-6 py-3 tabular-nums text-stone-500"
-                    th:text="${c.lastDonatedAt() == null} ? '-' : ${#temporals.format(c.lastDonatedAt(), 'd MMM yyyy', 'Europe/London')}">1 Dec 2026</td>
-                <td class="px-6 py-3 text-right tabular-nums"
-                    th:text="'£' + ${#numbers.formatDecimal(c.totalPence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</td>
-            </tr>
-            </tbody>
-        </table>
-    </section>
 </main>
 <footer th:replace="~{fragments/footer :: footer}"></footer>
 

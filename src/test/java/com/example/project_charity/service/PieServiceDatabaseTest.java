@@ -201,7 +201,7 @@ class PieServiceDatabaseTest {
 
     // ----- Curated pies (db/migration/R__curated_pies.sql, applied to the test database by Flyway) -----
 
-    // Every curated pie in the file is there: Project Charity's own (no owner), public, with a cause or who it helps,
+    // Every curated pie in the file is there: Slice's own (no owner), public, with a cause or who it helps,
     // a description, and adding up to 100% (so every charity number in the file was found)
     @Test
     void theCuratedPiesInTheFileAreAllThere() {

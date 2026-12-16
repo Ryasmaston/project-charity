@@ -19,7 +19,7 @@
                 <a th:href="@{/pies/{id}(id=${pie.id})}" th:text="${pie.name}" class="hover:underline">Pie name</a>
             </h3>
             <p class="text-xs text-stone-500">
-                by <span th:text="${pie.ownerName ?: 'Project Charity'}">alice</span>
+                by <span th:text="${pie.ownerName ?: 'Slice'}">alice</span>
                 · <span th:text="${pie.copyCount == 0 ? 'not copied yet'
                                   : (pie.copyCount == 1 ? 'copied once' : 'copied ' + pie.copyCount + ' times')}">copied 3 times</span>
             </p>
