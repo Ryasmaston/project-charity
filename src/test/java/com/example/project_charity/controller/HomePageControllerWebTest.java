@@ -14,8 +14,6 @@ import com.example.project_charity.service.CategoryPreferenceService;
 import com.example.project_charity.service.SavedCharityService;
 import com.example.project_charity.service.UserPreferences;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -87,7 +85,7 @@ class HomePageControllerWebTest {
 
     @Test
     void homePageRendersWithHomeMarkedAsTheCurrentPage() throws Exception {
-        mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
+        mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
                 .andExpect(status().isOk())
                 .andExpect(view().name("index"))
                 .andExpect(content().string(containsString("<a href=\"/\" class=\"font-medium text-stone-900\" aria-current=\"page\">Home</a>")))
@@ -108,14 +106,11 @@ class HomePageControllerWebTest {
                 .andExpect(content().string(containsString("<span class=\"sr-only\">, account menu</span>")));
     }
 
-    // Charity and pending accounts have no profile page or money to spend
+    // The home page is for givers: charity accounts go straight to their dashboard
     @Test
-    void headerHasNoProfileLinkForCharityAccountsAndDoesNotLookThemUp() throws Exception {
+    void charityAccountsAreSentToTheirDashboard() throws Exception {
         mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
-                .andExpect(model().attribute("navUser", false))
-                .andExpect(model().attribute("navBalancePence", (Object) null))
-                .andExpect(content().string(not(containsString(PROFILE_LINK))))
-                .andExpect(content().string(not(containsString("id=\"nav-balance\""))));
+                .andExpect(redirectedUrl("/dashboard"));
         verify(userRepository, never()).findByAuth0Id(any());
     }
 
@@ -183,7 +178,7 @@ class HomePageControllerWebTest {
     // Charity search lives in the header now, and the charities list page is gone
     @Test
     void headerHasCharitySearchAndNoCharitiesLink() throws Exception {
-        mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
+        mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
                 .andExpect(content().string(containsString("id=\"nav-search\"")))
                 .andExpect(content().string(containsString("id=\"nav-search-results\"")))
                 .andExpect(content().string(containsString("src=\"/js/nav-search.js\"")))
@@ -231,9 +226,7 @@ class HomePageControllerWebTest {
     }
 
     @Test
-    void charityAndPendingAccountsDoNotSeeGettingStarted() throws Exception {
-        mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
-                .andExpect(content().string(not(containsString("id=\"getting-started\""))));
+    void pendingAccountsDoNotSeeGettingStarted() throws Exception {
         mvc.perform(get("/").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
                 .andExpect(content().string(not(containsString("id=\"getting-started\""))));
     }
@@ -328,12 +321,11 @@ class HomePageControllerWebTest {
     }
 
     // They can't save charities
-    @ParameterizedTest
-    @ValueSource(strings = {AccountRoleResolver.ROLE_CHARITY, AccountRoleResolver.ROLE_PENDING})
-    void noRecommendationsForCharityOrPendingAccounts(String role) throws Exception {
+    @Test
+    void noRecommendationsForPendingAccounts() throws Exception {
         givenList("for-you", false, summary(1L, "FOR YOU CHARITY", 11L));
 
-        String page = homeAs(as("auth0|other", role));
+        String page = homeAs(as("auth0|other", AccountRoleResolver.ROLE_PENDING));
 
         assertThat(page).doesNotContain(RECOMMENDED, "id=\"recommended-section\"", "FOR YOU CHARITY",
                 "src=\"/js/save-charity.js\"");
