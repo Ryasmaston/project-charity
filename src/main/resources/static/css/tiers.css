@@ -61,5 +61,5 @@
 .tier-tile.tier-gold,
 .tier-tile.tier-diamond,
 .tier-tile:hover {
-    --tier-fill: #059669; /* emerald-600 */
+    --tier-fill: #065f46; /* emerald-800, the same green as the home page welcome box */
 }

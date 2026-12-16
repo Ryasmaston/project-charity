@@ -20,7 +20,7 @@
     <header th:replace="~{fragments/nav :: header('home')}"></header>
 </th:block>
 
-<main th:class="${navPending} ? 'setup-main setup-home' : 'mx-auto w-full max-w-5xl flex-1 space-y-10 px-6 py-10'">
+<main th:class="${navPending} ? 'setup-main setup-home' : 'mx-auto w-full max-w-5xl flex-1 space-y-6 px-6 py-10'">
 
     <!-- Set when the random charity button couldn't find one (see CharitiesPageController) -->
     <p th:if="${message}" role="status" th:text="${message}"
@@ -66,80 +66,105 @@
         </form>
     </section>
 
-    <!-- Hero: user -->
-    <!-- A gradient card with a soft glow and a faint "pie with a slice out" (the Slice mark) behind it; the balance
-         and top-up sit together on a frosted panel -->
-    <section id="user-hero"
-             class="hidden relative isolate overflow-hidden rounded-3xl bg-linear-to-br from-emerald-500 via-emerald-600 to-teal-700 p-8 text-white shadow-lg shadow-emerald-900/15 sm:p-10">
-        <div aria-hidden="true" class="pointer-events-none absolute -left-20 -top-24 -z-10 h-72 w-72 rounded-full bg-emerald-300/30 blur-3xl"></div>
-        <svg aria-hidden="true" viewBox="0 0 100 100"
-             class="pointer-events-none absolute -bottom-20 -right-10 -z-10 h-72 w-72 text-white sm:-bottom-16">
-            <path d="M50 50 L84.64 30 A40 40 0 1 1 50 10 Z" fill="currentColor" fill-opacity="0.08"/>
-            <path d="M50 50 L50 10 A40 40 0 0 1 84.64 30 Z" fill="currentColor" fill-opacity="0.16"
-                  transform="translate(3 -5.2)"/>
-        </svg>
 
-        <div class="grid gap-8 md:grid-cols-[1fr_auto] md:items-end">
-            <div>
-                <p class="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-medium uppercase tracking-wider text-emerald-50 ring-1 ring-white/25">
-                    Welcome back
-                </p>
-                <h1 id="user-name" class="mt-4 break-words text-4xl font-semibold tracking-tight sm:text-5xl"></h1>
+
+
+
+
+
+    <!-- The page in rows: welcome, then Get started (new users) underneath; saved charities beside recent donations;
+         then pies and recommendations across the full width -->
+    <!-- Hero: user. One card in two parts: the wallet (welcome, balance, top-up) on deep green, and the user's
+         giving as a pie on white, one slice per charity, drawn by renderGivingPie() with /js/pie-chart.js -->
+    <section id="user-hero"
+             class="hidden overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm">
+        <div class="grid h-full sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <div class="flex flex-col justify-between gap-8 bg-emerald-800 p-6 text-white">
+                <h1 class="text-2xl font-semibold tracking-tight">
+                    Welcome back, <span id="user-name" class="break-words"></span>
+                </h1>
+                <div>
+                    <p id="user-balance" class="text-4xl font-semibold tabular-nums tracking-tight"></p>
+                    <p class="mt-1 text-sm text-emerald-200">ready to give</p>
+                    <form id="top-up" class="mt-5 flex gap-2">
+                        <label for="top-up-amount" class="sr-only">Amount to add, in pounds</label>
+                        <div class="relative min-w-0 flex-1">
+                            <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-stone-500">£</span>
+                            <input id="top-up-amount" name="amount" type="number" min="0.01" max="100" step="0.01" required
+                                   class="w-full rounded-lg border-0 bg-white py-2 pl-7 pr-3 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-emerald-300">
+                        </div>
+                        <button class="shrink-0 rounded-lg bg-emerald-300 px-4 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                            Top up
+                        </button>
+                    </form>
+                </div>
             </div>
 
-            <div class="rounded-2xl bg-white/10 p-5 ring-1 ring-white/20 backdrop-blur-sm md:min-w-72">
-                <p class="text-sm text-emerald-100">Your balance</p>
-                <p id="user-balance" class="mt-1 text-4xl font-semibold tabular-nums tracking-tight"></p>
-                <form id="top-up" class="mt-4 flex gap-2">
-                    <label for="top-up-amount" class="sr-only">Amount to add, in pounds</label>
-                    <div class="relative min-w-0 flex-1">
-                        <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-stone-500">£</span>
-                        <input id="top-up-amount" name="amount" type="number" min="0.01" max="100" step="0.01" required
-                               class="w-full rounded-lg border-0 bg-white py-2 pl-7 pr-3 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-white/60">
+            <!-- Your giving as a pie: hovering a slice or a row highlights both (linkedDonut) -->
+            <div class="flex flex-col justify-center gap-6 p-6 md:flex-row md:items-center">
+                <div class="relative mx-auto h-36 w-36 shrink-0 md:mx-0">
+                    <svg id="hero-pie" viewBox="0 0 42 42" role="img" class="h-full w-full -rotate-90"></svg>
+                    <div class="pointer-events-none absolute inset-0 grid place-content-center text-center">
+                        <p id="hero-given" class="text-lg font-semibold tabular-nums leading-tight text-stone-900">£0.00</p>
+                        <p class="text-xs text-stone-500">given</p>
                     </div>
-                    <button class="shrink-0 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-                        Top up
-                    </button>
-                </form>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <ul id="hero-pie-legend" class="space-y-0.5 text-sm"></ul>
+                    <p id="hero-pie-empty" class="hidden text-sm text-stone-500">
+                        Each charity you give to becomes a slice here.
+                    </p>
+                    <a href="/giving" class="mt-3 inline-block text-sm font-medium text-emerald-700 hover:underline">See your giving</a>
+                </div>
             </div>
         </div>
     </section>
-
     <!-- Getting started: users below Bronze earn it by doing each of these once (docs/specs/giver-tiers.md).
          Rendered from navStanding (NavModelAdvice); refreshStanding() below ticks steps off after a donation or a new
          pie, and swaps in a "you're Bronze" message when the last one is done. Steps still to do come first. -->
     <section id="getting-started" th:if="${navStanding != null and navStanding.gettingStarted()}"
-             class="scroll-mt-6 rounded-xl border border-stone-200 bg-white p-6 shadow-sm" aria-labelledby="getting-started-title">
+             class="scroll-mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-6 shadow-sm" aria-labelledby="getting-started-title">
         <div id="getting-started-body">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                    <h2 id="getting-started-title" class="text-lg font-semibold">Get started</h2>
-                    <p class="mt-1 text-sm text-stone-500">Try each of these once to earn your Bronze Badge.</p>
+                    <h2 id="getting-started-title" class="text-lg font-semibold text-emerald-950">Get started</h2>
+                    <p class="mt-1 text-sm text-emerald-900/70">Try each of these once to earn your Bronze Badge.</p>
                 </div>
                 <span aria-hidden="true" class="tier-bronze rounded-full px-3 py-1 text-sm font-medium text-emerald-700">Bronze</span>
             </div>
-            <div class="mt-4 flex items-center gap-3">
-                <div class="h-2 flex-1 overflow-hidden rounded-full bg-stone-100" role="progressbar" aria-label="Getting started"
+            <div class="mt-4 flex items-center gap-3 sm:max-w-md">
+                <div class="h-2.5 flex-1 overflow-hidden rounded-full bg-white ring-1 ring-emerald-200" role="progressbar" aria-label="Getting started"
                      aria-valuemin="0" th:attr="aria-valuemax=${navStanding.steps().size()},aria-valuenow=${navStanding.stepsDone()}">
                     <div id="getting-started-bar" class="h-full rounded-full bg-emerald-600 transition-all"
                          th:style="'width: ' + ${navStanding.stepsDone() * 100 / navStanding.steps().size()} + '%'"></div>
                 </div>
-                <p id="getting-started-count" class="text-sm tabular-nums text-stone-500"
+                <p id="getting-started-count" class="text-sm font-medium tabular-nums text-emerald-900"
                    th:text="${navStanding.stepsDone()} + ' of ' + ${navStanding.steps().size()} + ' done'">2 of 4 done</p>
             </div>
-            <ol id="getting-started-steps" class="mt-4 space-y-2 text-sm">
+            <!-- The first step still to do is a card with a button (the call to action); the rest are links, done ones last.
+                 stepItem() in the script below builds the same markup when the list refreshes. -->
+            <ol id="getting-started-steps" class="mt-5 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4"
+                th:with="todo=${navStanding.steps().?[!done()]}, next=${todo.isEmpty()} ? null : ${todo[0]}">
+                <li th:if="${next != null}" th:attr="data-step=${next.step().name()}"
+                    class="flex flex-col rounded-xl bg-white p-4 shadow-sm ring-2 ring-emerald-500">
+                    <p class="text-xs font-medium text-emerald-700">Next step</p>
+                    <p class="mt-1 mb-3 text-stone-700" th:text="${next.step().description}">Split one donation across several charities you choose.</p>
+                    <a th:href="${next.step().href}" th:text="${next.step().label}"
+                       class="mt-auto inline-flex self-start rounded-lg bg-emerald-600 px-3.5 py-2 font-medium text-white hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600">Make a pie</a>
+                </li>
                 <th:block th:each="pass : ${ {false, true} }">
-                    <li th:each="s : ${navStanding.steps()}" th:if="${s.done() == pass}" th:attr="data-step=${s.step().name()}"
-                        class="flex items-start gap-3">
+                    <li th:each="s : ${navStanding.steps()}" th:if="${s.done() == pass and s != next}" th:attr="data-step=${s.step().name()}"
+                        class="flex items-start gap-3 rounded-xl p-4 ring-1"
+                        th:classappend="${s.done()} ? 'bg-emerald-100/40 ring-emerald-200/50' : 'bg-white/70 ring-emerald-200'">
                         <span th:if="${s.done()}" class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs text-white">✓</span>
-                        <span th:unless="${s.done()}" class="h-6 w-6 shrink-0 rounded-full border-2 border-stone-300"></span>
-                        <span th:if="${s.done()}" class="leading-6 text-stone-400 line-through">
+                        <span th:unless="${s.done()}" class="h-6 w-6 shrink-0 rounded-full border-2 border-emerald-300 bg-white"></span>
+                        <span th:if="${s.done()}" class="leading-6 text-emerald-900/50 line-through">
                             <span th:text="${s.step().label}">Make a pie</span><span class="sr-only">, done</span>
                         </span>
                         <div th:unless="${s.done()}">
                             <a th:href="${s.step().href}" th:text="${s.step().label}"
                                class="font-medium leading-6 text-emerald-700 hover:underline">Make a pie</a>
-                            <p class="text-stone-500" th:text="${s.step().description}">Split one donation across several charities you choose.</p>
+                            <p class="text-emerald-900/70" th:text="${s.step().description}">Split one donation across several charities you choose.</p>
                         </div>
                     </li>
                 </th:block>
@@ -147,24 +172,8 @@
         </div>
     </section>
 
-    <!-- Pies: saved splits of money across several charities (users only) -->
-    <section id="pies-section" class="hidden">
-        <div class="flex items-baseline justify-between">
-            <div>
-                <h2 class="text-xl font-semibold">Your pies</h2>
-                <p class="text-sm text-stone-500">Pies are where you split one donation across several charities, in the slices you choose.<br>
-                    Want some inspiration? <a href="/pies" class="text-emerald-700 hover:underline">Explore Pies</a> to see how others have donated.</p>
-            </div>
-            <button id="new-pie" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:border-emerald-500">
-                + New pie
-            </button>
-        </div>
-
-        <th:block th:replace="~{pies/fragments :: myPies}"></th:block>
-    </section>
-
     <!-- Hero: charity -->
-    <section id="charity-hero" class="hidden rounded-2xl bg-stone-900 p-8 text-white">
+    <section id="charity-hero" class="hidden rounded-2xl bg-stone-900 p-6 text-white">
         <div class="flex flex-wrap items-end justify-between gap-6">
             <div>
                 <p class="text-sm text-stone-400">Your charity</p>
@@ -177,17 +186,44 @@
         </div>
     </section>
 
+    <div class="grid gap-6 lg:grid-cols-3">
     <!-- Charities to support: a user's saved charities; charity accounts see the most-supported charities -->
-    <section id="charities-section" class="hidden">
-        <h2 id="charities-title" class="text-xl font-semibold" tabindex="-1">Charities</h2>
-        <div id="charity-grid" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+    <section id="charities-section" class="hidden lg:col-span-2 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+        <h2 id="charities-title" class="text-lg font-semibold text-stone-900" tabindex="-1">Charities</h2>
+        <div id="charity-grid" class="mt-4 grid gap-4 sm:grid-cols-2"></div>
+    </section>
+    <!-- Recent activity, in the side column: a user's own donations as a compact timeline (charities see a placeholder for now) -->
+    <section id="activity-section" class="hidden rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+        <h2 id="activity-title" class="text-lg font-semibold text-stone-900">Recent donations</h2>
+        <p id="activity-subtitle" class="mt-1 hidden text-sm text-stone-500">Your 10 most recent.
+            <a href="/giving" class="text-emerald-700 hover:underline">See all your giving</a></p>
+        <ol id="activity-list"
+            class="relative mt-4 hidden space-y-4 before:absolute before:inset-y-2 before:left-[5px] before:w-px before:bg-stone-200"></ol>
+        <div id="activity-empty" class="mt-4 rounded-xl border border-dashed border-stone-300 p-6 text-center text-sm text-stone-500"></div>
+    </section>
+    </div>
+
+    <!-- Pies: saved splits of money across several charities (users only) -->
+    <section id="pies-section" class="hidden rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+        <div class="flex items-start justify-between gap-4">
+            <div>
+                <h2 class="text-lg font-semibold text-stone-900">Your pies</h2>
+                <p class="mt-1 text-sm text-stone-500">Pies are where you split one donation across several charities, in the slices you choose.<br>
+                    Want some inspiration? <a href="/pies" class="text-emerald-700 hover:underline">Explore Pies</a> to see how others have donated.</p>
+            </div>
+            <button id="new-pie" class="shrink-0 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium hover:border-emerald-500">
+                + New pie
+            </button>
+        </div>
+
+        <th:block th:replace="~{pies/fragments :: myPies}"></th:block>
     </section>
 
     <!-- Recommended charities (users only): today's For You, topped up from Hidden Gems (see HomePageController).
          Rendered here, shown by render() with the sections above so the page doesn't shift as they load. -->
-    <section id="recommended-section" th:if="${navUser}" class="hidden">
-        <h2 class="text-xl font-semibold">Recommended charities</h2>
-        <p class="text-sm text-stone-500">Picked from your preferences and refreshed daily.<br>
+    <section id="recommended-section" th:if="${navUser}" class="hidden rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-stone-900">Recommended charities</h2>
+        <p class="mt-1 text-sm text-stone-500">Picked from your preferences and refreshed daily.<br>
             Want more recommendations? Make sure to <a href="/discover" class="text-emerald-700 hover:underline">Explore Discover</a>,
             or <a href="/charities/random" class="text-emerald-700 hover:underline">find a random charity</a>.</p>
 
@@ -196,7 +232,7 @@
 
         <div th:unless="${needsCauses}" class="mt-4 grid gap-4 sm:grid-cols-3">
             <th:block th:each="row : ${recommended}">
-                <div class="flex flex-col gap-2 rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
+                <div class="flex flex-col gap-2 rounded-xl bg-stone-50 p-5 ring-1 ring-stone-200/70">
                     <span th:replace="~{fragments/charity-avatar :: avatar(${row.initials}, ${row.registeredNumber}, 'h-10 w-10 rounded-xl')}"></span>
                     <h3 class="font-semibold">
                         <a th:href="${row.profileUrl}" th:text="${row.name}"
@@ -217,27 +253,6 @@
                 </div>
             </th:block>
         </div>
-    </section>
-
-    <!-- Recent activity: a user's own donations (charities see a placeholder for now) -->
-    <section id="activity-section" class="hidden">
-        <h2 id="activity-title" class="text-xl font-semibold">Recent donations</h2>
-        <p id="activity-subtitle" class="hidden text-sm text-stone-500">Your 10 most recent donations.<br>
-            View more transactions in your <a href="/profile#history" class="text-emerald-700 hover:underline">Profile</a></p>
-        <!-- Same layout as the Transaction history table on the profile page (profile/index.html) -->
-        <div id="activity-table" class="mt-4 hidden rounded-xl border border-stone-200 bg-white shadow-sm">
-            <table class="w-full text-sm">
-                <thead>
-                <tr class="border-b border-stone-200 text-left text-xs uppercase tracking-wide text-stone-500">
-                    <th class="px-6 py-3 font-semibold">Date</th>
-                    <th class="px-6 py-3 font-semibold">Charity</th>
-                    <th class="px-6 py-3 text-right font-semibold">Amount</th>
-                </tr>
-                </thead>
-                <tbody id="activity-list"></tbody>
-            </table>
-        </div>
-        <div id="activity-empty" class="mt-4 rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-500"></div>
     </section>
 </main>
 
@@ -310,7 +325,7 @@
 
         for (const charity of others) {
             const card = document.createElement('div');
-            card.className = 'flex flex-col rounded-xl border border-stone-200 bg-white p-5 shadow-sm';
+            card.className = 'flex flex-col rounded-xl bg-stone-50 p-5 ring-1 ring-stone-200/70';
 
             const top = document.createElement('div');
             top.className = 'flex items-start justify-between gap-2';
@@ -341,6 +356,24 @@
                 card.append(donateForm(charity), scheduleLink(`charity:${charity.id}`, charity.name, 'mt-2 self-start'));
             }
             grid.append(card);
+        }
+
+        // A user's last tile: where to find more, so the grid never ends on an empty half-row
+        if (me.type === 'USER') {
+            const more = document.createElement('a');
+            more.href = '/discover';
+            more.className = 'flex min-h-40 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-stone-300 p-5 text-center text-sm text-stone-500 hover:border-emerald-500 hover:text-emerald-700';
+            const plus = document.createElement('span');
+            plus.setAttribute('aria-hidden', 'true');
+            plus.className = 'text-2xl leading-none';
+            plus.textContent = '+';
+            const label = document.createElement('span');
+            label.className = 'font-medium';
+            label.textContent = 'Find another charity';
+            const hint = document.createElement('span');
+            hint.textContent = 'Save it on its page and it shows up here';
+            more.append(plus, label, hint);
+            grid.append(more);
         }
     }
 
@@ -441,16 +474,83 @@
         return form;
     }
 
+    // The hero's pie: what the user has given, one slice per charity (the biggest five, the rest as "Others").
+    // Whole percentages that add up to 100, so the ring is full (pie-chart.js draws any shortfall as "Unassigned").
+    const OTHERS_COLOUR = '#a8a29e';
+    function renderGivingPie(donations) {
+        const byCharity = new Map();
+        for (const d of donations) {
+            byCharity.set(d.charityName, (byCharity.get(d.charityName) ?? 0) + d.amountPence);
+        }
+        const total = [...byCharity.values()].reduce((a, b) => a + b, 0);
+        $('hero-given').textContent = gbp(total);
+
+        let parts = [...byCharity].map(([name, pence]) => ({ name, pence })).sort((a, b) => b.pence - a.pence);
+        if (parts.length > 6) {
+            const rest = parts.slice(5);
+            parts = [...parts.slice(0, 5), { name: `${rest.length} others`, pence: rest.reduce((a, p) => a + p.pence, 0), others: true }];
+        }
+        // Largest remainder: round each share down, then hand the missing points to the biggest remainders
+        const exact = parts.map(p => total ? p.pence * 100 / total : 0);
+        const whole = exact.map(Math.floor);
+        [...exact.keys()].sort((i, j) => (exact[j] - whole[j]) - (exact[i] - whole[i]))
+            .slice(0, total ? 100 - whole.reduce((a, b) => a + b, 0) : 0)
+            .forEach(i => whole[i]++);
+        const slices = parts.map((p, i) => ({
+            name: p.name, percentage: whole[i], colour: p.others ? OTHERS_COLOUR : PIE_COLOURS[i],
+        })).filter(s => s.percentage > 0);
+
+        const legend = $('hero-pie-legend');
+        legend.replaceChildren(...slices.map(s => {
+            const row = document.createElement('li');
+            row.className = 'flex items-start gap-2 rounded-md px-2 py-1';
+            const swatch = document.createElement('span');
+            swatch.className = 'mt-1.5 h-2.5 w-2.5 shrink-0 rounded-sm';
+            swatch.style.background = s.colour;
+            const name = document.createElement('span');
+            name.className = 'min-w-0 flex-1 leading-snug text-stone-700';
+            name.textContent = s.name;
+            const pct = document.createElement('span');
+            pct.className = 'tabular-nums font-medium text-stone-900';
+            pct.textContent = `${s.percentage}%`;
+            row.append(swatch, name, pct);
+            return row;
+        }));
+        show('hero-pie-legend', slices.length > 0);
+        show('hero-pie-empty', slices.length === 0);
+        if (slices.length) {
+            linkedDonut($('hero-pie'), slices, [...legend.children]);
+        } else {
+            drawDonut($('hero-pie'), []);
+        }
+    }
+
     function renderActivity(donations) {
         const list = $('activity-list');
         list.replaceChildren();
-        // Rows match the Transaction history table on the profile page (profile/index.html)
+        // A dot on the timeline, then the charity and amount, when, and any message in a bubble
         for (const d of donations.slice(0, 10)) {
-            const row = document.createElement('tr');
-            row.className = 'border-b border-stone-100 last:border-0';
+            const item = document.createElement('li');
+            item.className = 'relative flex gap-3';
 
-            const when = document.createElement('td');
-            when.className = 'px-6 py-3 tabular-nums text-stone-500';
+            const dot = document.createElement('span');
+            dot.setAttribute('aria-hidden', 'true');
+            dot.className = 'mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full bg-emerald-500 ring-4 ring-white';
+
+            const body = document.createElement('div');
+            body.className = 'min-w-0 flex-1 text-sm';
+            const top = document.createElement('div');
+            top.className = 'flex items-baseline justify-between gap-2';
+            const name = document.createElement('span');
+            name.className = 'truncate font-medium text-stone-900';
+            name.textContent = d.charityName;
+            const amount = document.createElement('span');
+            amount.className = 'shrink-0 font-semibold tabular-nums text-stone-900';
+            amount.textContent = gbp(d.amountPence);
+            top.append(name, amount);
+
+            const when = document.createElement('p');
+            when.className = 'text-xs tabular-nums text-stone-500';
             // e.g. "1 Jan 2026, 14:05", the same as the profile page's 'd MMM yyyy, HH:mm' in Europe/London
             when.textContent = d.createdAt
                 ? new Date(d.createdAt).toLocaleString('en-GB', {
@@ -458,35 +558,21 @@
                     hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London',
                 })
                 : '-';
+            if (d.anonymous) when.textContent += ' · anonymous';
 
-            const what = document.createElement('td');
-            what.className = 'px-6 py-3 font-medium text-stone-900';
-            const name = document.createElement('span');
-            name.textContent = d.charityName;
-            what.append(name);
-            if (d.anonymous) {
-                const tag = document.createElement('span');
-                tag.className = 'ml-1 text-xs font-normal text-stone-500';
-                tag.textContent = '(anonymous)';
-                what.append(tag);
-            }
+            body.append(top, when);
             if (d.message) {
                 const note = document.createElement('p');
-                note.className = 'mt-0.5 text-xs font-normal text-stone-500';
+                note.className = 'mt-1.5 rounded-2xl rounded-tl-sm bg-emerald-50 px-3 py-1.5 text-xs text-emerald-900 ring-1 ring-emerald-100';
                 note.textContent = d.message;
-                what.append(note);
+                body.append(note);
             }
-
-            const amount = document.createElement('td');
-            amount.className = 'px-6 py-3 text-right tabular-nums';
-            amount.textContent = gbp(d.amountPence);
-
-            row.append(when, what, amount);
-            list.append(row);
+            item.append(dot, body);
+            list.append(item);
         }
-        show('activity-table', donations.length > 0);
+        show('activity-list', donations.length > 0);
         show('activity-empty', donations.length === 0);
-        $('activity-empty').textContent = 'No donations yet. Pick a charity above to get started.';
+        $('activity-empty').textContent = 'No donations yet. Pick a charity to get started.';
     }
 
     // ---------- Page ----------
@@ -518,35 +604,52 @@
         $('getting-started-count').textContent = `${standing.stepsDone} of ${total} done`;
         card.querySelector('[role=progressbar]').setAttribute('aria-valuenow', standing.stepsDone);
         const ordered = [...standing.steps.filter(s => !s.done), ...standing.steps.filter(s => s.done)];
-        $('getting-started-steps').replaceChildren(...ordered.map(stepItem));
+        $('getting-started-steps').replaceChildren(...ordered.map((s, i) => stepItem(s, i === 0 && !s.done)));
         donationStepLink();
     }
 
     // One step, as the server renders it (index.html, #getting-started-steps)
-    function stepItem(step) {
+    // One Getting started step. next: the first one still to do, shown as a card with a button
+    function stepItem(step, next = false) {
         const li = document.createElement('li');
-        li.className = 'flex items-start gap-3';
         li.dataset.step = step.step;
+        if (next) {
+            li.className = 'flex flex-col rounded-xl bg-white p-4 shadow-sm ring-2 ring-emerald-500';
+            const kicker = document.createElement('p');
+            kicker.className = 'text-xs font-medium text-emerald-700';
+            kicker.textContent = 'Next step';
+            const description = document.createElement('p');
+            description.className = 'mt-1 mb-3 text-stone-700';
+            description.textContent = step.description;
+            const button = document.createElement('a');
+            button.href = step.href;
+            button.className = 'mt-auto inline-flex self-start rounded-lg bg-emerald-600 px-3.5 py-2 font-medium text-white hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600';
+            button.textContent = step.label;
+            li.append(kicker, description, button);
+            return li;
+        }
+        li.className = 'flex items-start gap-3 rounded-xl p-4 ring-1 '
+            + (step.done ? 'bg-emerald-100/40 ring-emerald-200/50' : 'bg-white/70 ring-emerald-200');
         const mark = document.createElement('span');
         if (step.done) {
             mark.className = 'grid h-6 w-6 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs text-white';
             mark.textContent = '✓';
             const label = document.createElement('span');
-            label.className = 'leading-6 text-stone-400 line-through';
+            label.className = 'leading-6 text-emerald-900/50 line-through';
             const sr = document.createElement('span');
             sr.className = 'sr-only';
             sr.textContent = ', done';
             label.append(step.label, sr);
             li.append(mark, label);
         } else {
-            mark.className = 'h-6 w-6 shrink-0 rounded-full border-2 border-stone-300';
+            mark.className = 'h-6 w-6 shrink-0 rounded-full border-2 border-emerald-300 bg-white';
             const text = document.createElement('div');
             const link = document.createElement('a');
             link.href = step.href;
             link.className = 'font-medium leading-6 text-emerald-700 hover:underline';
             link.textContent = step.label;
             const description = document.createElement('p');
-            description.className = 'text-stone-500';
+            description.className = 'text-emerald-900/70';
             description.textContent = step.description;
             text.append(link, description);
             li.append(mark, text);
@@ -619,13 +722,15 @@
             if ($('nav-balance')) $('nav-balance').textContent = gbp(me.data.balancePence);
             $('activity-title').textContent = 'Recent donations';
             show('activity-subtitle');
-            renderActivity(await api('GET', '/api/users/me/donations'));
+            const donations = await api('GET', '/api/users/me/donations');
+            renderGivingPie(donations);
+            renderActivity(donations);
         } else if (me.type === 'CHARITY') {
             $('charity-name').textContent = me.data.name;
             $('charity-raised').textContent = gbp(me.data.raisedPence);
             $('activity-title').textContent = 'Recent donations received';
             show('activity-subtitle', false);
-            show('activity-table', false);
+            show('activity-list', false);
             show('activity-empty');
             $('activity-empty').textContent = "Nothing here yet. Donations you receive will show up here soon.";
         }

@@ -1,6 +1,7 @@
 package com.example.project_charity.controller;
 
 import com.example.project_charity.auth0.Auth0ManagementClient;
+import com.example.project_charity.model.CharityInitials;
 import com.example.project_charity.model.Transaction;
 import com.example.project_charity.model.User;
 import com.example.project_charity.repository.UserRepository;
@@ -84,6 +85,11 @@ public class UserController {
         static DonationSummary from(Transaction t) {
             return new DonationSummary(t.getId(), t.getCharity().getId(), t.getCharity().getName(),
                     t.getAmountPence(), t.getCreatedAt(), t.getMessage(), t.isAnonymous());
+        }
+
+        // For its avatar on the profile page (not a getter, so it stays out of the JSON)
+        public String initials() {
+            return CharityInitials.of(charityName);
         }
     }
 

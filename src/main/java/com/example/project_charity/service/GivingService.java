@@ -3,6 +3,7 @@ package com.example.project_charity.service;
 import com.example.project_charity.market.MarketDataService;
 import com.example.project_charity.model.Charity;
 import com.example.project_charity.model.CharityCategory;
+import com.example.project_charity.model.CharityInitials;
 import com.example.project_charity.model.Transaction;
 import com.example.project_charity.repository.UserRepository;
 import com.example.project_charity.service.GivingPortfolio.CauseGiving;
@@ -36,6 +37,10 @@ public class GivingService {
     /** One donation in the "Recent donations" list. charityNumber is null for a charity not on the register. */
     public record RecentDonation(String charityName, Long charityNumber, long amountPence, Instant createdAt,
                                  String message) {
+        /** For its avatar (fragments/charity-avatar.html) */
+        public String initials() {
+            return CharityInitials.of(charityName);
+        }
     }
 
     private final TransactionService transactionService;

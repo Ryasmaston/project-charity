@@ -84,11 +84,12 @@ class HomePageControllerWebTest {
     }
 
     @Test
-    void homePageRendersWithHomeMarkedAsTheCurrentPage() throws Exception {
+    void homePageRendersWithNoHomeLinkSinceTheLogoGoesHome() throws Exception {
         mvc.perform(get("/").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
                 .andExpect(status().isOk())
                 .andExpect(view().name("index"))
-                .andExpect(content().string(containsString("<a href=\"/\" class=\"font-medium text-stone-900\" aria-current=\"page\">Home</a>")))
+                .andExpect(content().string(not(containsString(">Home</a>"))))
+                .andExpect(content().string(containsString("<a href=\"/about\" class=\"text-stone-500 hover:text-stone-900\">About</a>")))
                 .andExpect(content().string(containsString("<a href=\"/pies\" class=\"text-stone-500 hover:text-stone-900\">Pies</a>")));
     }
 
@@ -208,10 +209,10 @@ class HomePageControllerWebTest {
                 .andExpect(content().string(containsString("2 of 4 done")))
                 .andExpect(content().string(containsString("aria-valuemax=\"4\" aria-valuenow=\"2\"")))
                 .andExpect(content().string(containsString("style=\"width: 50%\"")))
-                // Steps to do link to where they're done, with a line saying how; Discover for finding charities
+                // The first step to do is the call to action: a line saying how, then a button to where it's done
                 .andExpect(content().string(matchesPattern(
-                        "(?s).*<a href=\"/discover\"\\s+class=\"[^\"]*\">Save a charity</a>\\s*"
-                                + "<p class=\"text-stone-500\">Find one you like on Discover and press Save.</p>.*")))
+                        "(?s).*Next step</p>\\s*<p class=\"[^\"]*\">Find one you like on Discover and press Save.</p>\\s*"
+                                + "<a href=\"/discover\"\\s+class=\"[^\"]*bg-emerald-600[^\"]*\">Save a charity</a>.*")))
                 .andExpect(content().string(matchesPattern(
                         "(?s).*<a href=\"/discover\"\\s+class=\"[^\"]*\">Make a donation</a>.*")))
                 // Done steps are just crossed through, without the description
@@ -280,7 +281,7 @@ class HomePageControllerWebTest {
     }
 
     @Test
-    void recommendedShowsTheFirstThreeForYouCharitiesBetweenSavedAndDonations() throws Exception {
+    void recommendedShowsTheFirstThreeForYouCharitiesAfterSavedAndDonations() throws Exception {
         givenAliceWithCauses();
         givenList("for-you", false, summary(1L, "FIRST CHARITY", 11L), summary(2L, "SECOND CHARITY", 12L),
                 summary(3L, "THIRD CHARITY", 13L));
@@ -290,12 +291,11 @@ class HomePageControllerWebTest {
 
         String page = homeAs(as("auth0|alice", AccountRoleResolver.ROLE_USER));
 
-        assertThat(page).containsSubsequence("id=\"charities-section\"", RECOMMENDED,
+        assertThat(page).containsSubsequence("id=\"charities-section\"", "id=\"activity-section\"", RECOMMENDED,
                 "Picked from your preferences and refreshed daily.", "<a href=\"/discover\"", "Explore Discover",
                 "aria-hidden=\"true\"><span>FC</span>", "href=\"/charities/1\"", "First Charity", ">Environment</li>", "Bristol City", "☆ Save",
                 "aria-hidden=\"true\"><span>SC</span>", "href=\"/charities/2\"", "Second Charity", ">Environment</li>", "Bristol City", "★ Saved",
-                "aria-hidden=\"true\"><span>TC</span>", "href=\"/charities/3\"", "Third Charity", ">Environment</li>", "Bristol City", "☆ Save",
-                "id=\"activity-section\"");
+                "aria-hidden=\"true\"><span>TC</span>", "href=\"/charities/3\"", "Third Charity", ">Environment</li>", "Bristol City", "☆ Save");
         assertThat(count(page, "data-charity-id=")).isEqualTo(3);
         assertThat(page).contains("src=\"/js/save-charity.js\"");
         // Retries failed logo loads; in <head>, so it's listening before any logo can fail
