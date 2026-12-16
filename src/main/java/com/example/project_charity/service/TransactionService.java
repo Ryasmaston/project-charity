@@ -68,4 +68,10 @@ public class TransactionService {
     public List<Transaction> donationsBy(Long userId) {
         return transactionRepository.findByUserIdOrderByCreatedAtDesc(userId);
     }
+
+    // What a user has given that Gift Aid can be claimed on, in pence: summed in the database, not by loading
+    // every donation
+    public long giftAidEligiblePence(Long userId) {
+        return transactionRepository.giftAidEligiblePence(userId);
+    }
 }
