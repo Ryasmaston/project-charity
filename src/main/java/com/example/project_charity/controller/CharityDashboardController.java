@@ -6,6 +6,7 @@ import com.example.project_charity.repository.CharityRepository;
 import com.example.project_charity.repository.SavedCharityRepository;
 import com.example.project_charity.repository.TransactionRepository;
 import com.example.project_charity.service.DonationTimeline;
+import com.example.project_charity.service.Money;
 import com.example.project_charity.service.SocialLinks;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -43,11 +44,11 @@ public class CharityDashboardController {
 
     // One row of the donations table. An anonymous donation never carries the donor's name
     public record DashboardDonation(String username, int amountPence, Instant createdAt, String message,
-                                    boolean anonymous) {
+                                    boolean anonymous, boolean giftAid) {
         static DashboardDonation from(Transaction t) {
             String username = t.isAnonymous() || t.getUser() == null ? null : t.getUser().getUsername();
             return new DashboardDonation(username, t.getAmountPence() == null ? 0 : t.getAmountPence(),
-                    t.getCreatedAt(), t.getMessage(), t.isAnonymous());
+                    t.getCreatedAt(), t.getMessage(), t.isAnonymous(), t.isGiftAid());
         }
     }
 
@@ -66,6 +67,10 @@ public class CharityDashboardController {
         model.addAttribute("donorCount", donations.stream()
                 .filter(t -> t.getUser() != null).map(t -> t.getUser().getId()).distinct().count());
         model.addAttribute("savedCount", savedCharityRepository.countByCharityId(me.getId()));
+        long giftAidEligible = donations.stream()
+                .filter(t -> t.isGiftAid() && t.getAmountPence() != null).mapToLong(Transaction::getAmountPence).sum();
+        model.addAttribute("giftAidEligiblePence", giftAidEligible);
+        model.addAttribute("giftAidPence", Money.giftAid(giftAidEligible));
         model.addAttribute("timeline", DonationTimeline.of(donations, clock.instant()));
         model.addAttribute("donations", donations.stream().map(DashboardDonation::from).toList());
         return "dashboard/index";

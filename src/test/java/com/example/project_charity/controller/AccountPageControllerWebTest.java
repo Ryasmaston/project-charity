@@ -25,6 +25,10 @@ import org.springframework.web.client.HttpClientErrorException;
 
 import java.util.Optional;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -53,6 +57,11 @@ class AccountPageControllerWebTest {
 
     @TestConfiguration
     static class TestOAuthConfig {
+        @Bean
+        Clock clock() {
+            return Clock.fixed(Instant.parse("2026-12-10T12:00:00Z"), ZoneOffset.UTC);
+        }
+
         @Bean
         ClientRegistrationRepository clientRegistrationRepository() {
             return new InMemoryClientRegistrationRepository(ClientRegistration.withRegistrationId("okta")
@@ -107,6 +116,21 @@ class AccountPageControllerWebTest {
         verify(auth0Client).updateEmail("auth0|alice", "new@example.com");
         verify(userRepository).save(alice);
         assertThat(alice.getEmail()).isEqualTo("new@example.com");
+    }
+
+    @Test
+    void declaringAndWithdrawingGiftAid() throws Exception {
+        User alice = new User(1L, "auth0|alice", "alice", "alice@example.com", 0);
+        when(userRepository.findByAuth0Id("auth0|alice")).thenReturn(Optional.of(alice));
+
+        mvc.perform(post("/account/gift-aid").param("declared", "true")
+                        .with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
+                .andExpect(redirectedUrl("/account"));
+        assertThat(alice.getGiftAidDeclaredAt()).isEqualTo(Instant.parse("2026-12-10T12:00:00Z"));
+
+        mvc.perform(post("/account/gift-aid").with(as("auth0|alice", AccountRoleResolver.ROLE_USER)))
+                .andExpect(redirectedUrl("/account"));
+        assertThat(alice.getGiftAidDeclaredAt()).isNull();
     }
 
     @Test

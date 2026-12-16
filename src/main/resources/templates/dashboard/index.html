@@ -29,6 +29,9 @@
             <p class="text-sm text-emerald-100">Total raised</p>
             <p id="raised" class="text-3xl font-semibold tabular-nums"
                th:text="'£' + ${#numbers.formatDecimal(raisedPence / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</p>
+            <!-- 25% of the donations marked for Gift Aid (declared donors, not anonymous) -->
+            <p th:if="${giftAidPence > 0}" id="gift-aid" class="mt-1 text-xs text-emerald-100"
+               th:text="'+£' + ${#numbers.formatDecimal(giftAidPence / 100.0, 1, 'COMMA', 2, 'POINT')} + ' Gift Aid you can claim'">+£0.00 Gift Aid you can claim</p>
         </div>
         <div class="rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
             <p class="text-sm text-stone-500">Donations</p>
@@ -124,8 +127,10 @@
                     <span th:text="${d.anonymous()} ? 'Anonymous' : (${d.username()} ?: 'Deleted user')">username</span>
                     <p th:if="${d.message()}" class="donation-message mt-0.5 text-xs font-normal text-stone-500" th:text="${d.message()}">Message</p>
                 </td>
-                <td class="px-6 py-3 text-right tabular-nums"
-                    th:text="'£' + ${#numbers.formatDecimal(d.amountPence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</td>
+                <td class="px-6 py-3 text-right tabular-nums">
+                    <span th:if="${d.giftAid()}" class="gift-aid-badge mr-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800">Gift Aid</span>
+                    <span th:text="'£' + ${#numbers.formatDecimal(d.amountPence() / 100.0, 1, 'COMMA', 2, 'POINT')}">£0.00</span>
+                </td>
             </tr>
             </tbody>
         </table>

@@ -35,6 +35,10 @@ public class Transaction {
     @Column(nullable = false)
     private boolean anonymous;
 
+    // Gift Aid can be claimed on it: the donor had declared and it isn't anonymous. Fixed when the donation is made.
+    @Column(name = "gift_aid", nullable = false)
+    private boolean giftAid;
+
     public Transaction() {}
 
     public Transaction(User user, Charity charity, Integer amountPence) {

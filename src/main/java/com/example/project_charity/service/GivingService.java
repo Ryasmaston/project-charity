@@ -84,6 +84,15 @@ public class GivingService {
                         milestonesReached(userId)));
     }
 
+    // The Gift Aid charities can claim on the user's donations: 25% of the eligible ones
+    @Transactional(readOnly = true)
+    public long giftAidPenceFor(Long userId) {
+        return Money.giftAid(transactionService.donationsBy(userId).stream()
+                .filter(t -> t.isGiftAid() && t.getAmountPence() != null)
+                .mapToLong(Transaction::getAmountPence)
+                .sum());
+    }
+
     // Largest total first (then A-Z), with each charity's number of donations and latest one
     // When each known milestone was reached; names no longer in Milestone are skipped
     private Map<Milestone, Instant> milestonesReached(Long userId) {
