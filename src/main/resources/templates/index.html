@@ -67,28 +67,42 @@
     </section>
 
     <!-- Hero: user -->
-    <section id="user-hero" class="hidden rounded-2xl bg-emerald-600 p-8 text-white">
-        <div class="flex flex-wrap items-end justify-between gap-6">
+    <!-- A gradient card with a soft glow and a faint "pie with a slice out" (the Slice mark) behind it; the balance
+         and top-up sit together on a frosted panel -->
+    <section id="user-hero"
+             class="hidden relative isolate overflow-hidden rounded-3xl bg-linear-to-br from-emerald-500 via-emerald-600 to-teal-700 p-8 text-white shadow-lg shadow-emerald-900/15 sm:p-10">
+        <div aria-hidden="true" class="pointer-events-none absolute -left-20 -top-24 -z-10 h-72 w-72 rounded-full bg-emerald-300/30 blur-3xl"></div>
+        <svg aria-hidden="true" viewBox="0 0 100 100"
+             class="pointer-events-none absolute -bottom-20 -right-10 -z-10 h-72 w-72 text-white sm:-bottom-16">
+            <path d="M50 50 L84.64 30 A40 40 0 1 1 50 10 Z" fill="currentColor" fill-opacity="0.08"/>
+            <path d="M50 50 L50 10 A40 40 0 0 1 84.64 30 Z" fill="currentColor" fill-opacity="0.16"
+                  transform="translate(3 -5.2)"/>
+        </svg>
+
+        <div class="grid gap-8 md:grid-cols-[1fr_auto] md:items-end">
             <div>
-                <p class="text-sm text-emerald-100">Welcome back</p>
-                <h1 id="user-name" class="text-3xl font-semibold"></h1>
+                <p class="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-medium uppercase tracking-wider text-emerald-50 ring-1 ring-white/25">
+                    Welcome back
+                </p>
+                <h1 id="user-name" class="mt-4 break-words text-4xl font-semibold tracking-tight sm:text-5xl"></h1>
             </div>
-            <div class="text-right">
+
+            <div class="rounded-2xl bg-white/10 p-5 ring-1 ring-white/20 backdrop-blur-sm md:min-w-72">
                 <p class="text-sm text-emerald-100">Your balance</p>
-                <p id="user-balance" class="text-4xl font-semibold tabular-nums"></p>
+                <p id="user-balance" class="mt-1 text-4xl font-semibold tabular-nums tracking-tight"></p>
+                <form id="top-up" class="mt-4 flex gap-2">
+                    <label for="top-up-amount" class="sr-only">Amount to add, in pounds</label>
+                    <div class="relative min-w-0 flex-1">
+                        <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-stone-500">£</span>
+                        <input id="top-up-amount" name="amount" type="number" min="0.01" max="100" step="0.01" required
+                               class="w-full rounded-lg border-0 bg-white py-2 pl-7 pr-3 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-white/60">
+                    </div>
+                    <button class="shrink-0 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-emerald-700 shadow-sm transition hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                        Top up
+                    </button>
+                </form>
             </div>
         </div>
-        <form id="top-up" class="mt-6 flex flex-wrap gap-2">
-            <label for="top-up-amount" class="sr-only">Amount to add, in pounds</label>
-            <div class="relative">
-                <span aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-stone-500">£</span>
-                <input id="top-up-amount" name="amount" type="number" min="0.01" max="100" step="0.01" required
-                       class="w-36 rounded-lg border-0 bg-white py-2 pl-7 pr-3 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-white/60">
-            </div>
-            <button class="rounded-lg bg-white px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50">
-                Top up
-            </button>
-        </form>
     </section>
 
     <!-- Getting started: users below Bronze earn it by doing each of these once (docs/specs/giver-tiers.md).
