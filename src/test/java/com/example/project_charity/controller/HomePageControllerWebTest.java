@@ -126,6 +126,7 @@ class HomePageControllerWebTest {
                 .andExpect(model().attribute("navPending", true))
                 .andExpect(content().string(containsString("<main class=\"setup-main setup-home\">")))
                 .andExpect(content().string(not(containsString("<header"))))
+                .andExpect(content().string(not(containsString("<footer"))))
                 .andExpect(content().string(not(containsString(">Discover</a>"))))
                 .andExpect(content().string(not(containsString("id=\"nav-search\""))))
                 .andExpect(content().string(not(containsString(PROFILE_LINK))));
@@ -247,6 +248,14 @@ class HomePageControllerWebTest {
                 .andExpect(content().string(not(containsString("id=\"getting-started\""))));
         mvc.perform(get("/").with(as("auth0|pending", AccountRoleResolver.ROLE_PENDING)))
                 .andExpect(content().string(not(containsString("id=\"getting-started\""))));
+    }
+
+    // The shared footer (templates/fragments/footer.html) that every page with the header uses
+    @Test
+    void pageHasTheSharedFooter() throws Exception {
+        mvc.perform(get("/").with(as("auth0|charity", AccountRoleResolver.ROLE_CHARITY)))
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<footer[^>]*>.*A Makers Bootcamp project from Aaron, Ryan, Sam and Scott\\..*</footer>.*")));
     }
 
     @Test
